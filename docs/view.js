@@ -1,7 +1,7 @@
 // Draws the island, the sea, the cannons and the explosions, and shows the list of events the host sends (see sim.js).
 import * as T from './lib/three.js?h=865732442';
-import { N, SIZE, CELL, HALF, COLORS, BED, seat, points, muzzle, lowest, rng, INSTANT, weapon, kill, KILL_S } from './sim.js?v=2701010445';
-import { play as sound } from './sound.js?v=2701010445';
+import { N, SIZE, CELL, HALF, COLORS, BED, seat, points, muzzle, lowest, rng, INSTANT, weapon, kill, KILL_S } from './sim.js?v=2701010459';
+import { play as sound } from './sound.js?v=2701010459';
 
 // The three kinds of weather: the sky from top to horizon, the three layers of a cloud, the haze, the light, and the sea (shallow, deep).
 const LOOKS = {
@@ -69,7 +69,7 @@ export class View {
   #alive(dt) {
     const f = this.flagged; this.pole.visible = !!f && !this.run && this.mode === 'aim'; if (this.pole.visible) { this.pole.position.set(f.x, Math.max(this.w.at(f.x, f.z), this.w.liquid(f.x, f.z) || 0), f.z); this.pole.rotation.y = Math.atan2(-this.w.wind.z, this.w.wind.x); }
     this.#wind(dt);
-    const a = this.time * 0.035, R = 92, s = this.ship; s.position.set(Math.sin(a) * R, Math.sin(this.time * 0.9) * 0.25 - 0.2, Math.cos(a) * R); s.rotation.set(Math.sin(this.time * 0.7) * 0.03, a + Math.PI / 2, Math.sin(this.time * 0.8) * 0.05);
+    const a = this.time * 0.035, R = 92 * (this.big || 1), s = this.ship; s.position.set(Math.sin(a) * R, Math.sin(this.time * 0.9) * 0.25 - 0.2, Math.cos(a) * R); s.rotation.set(Math.sin(this.time * 0.7) * 0.03, a + Math.PI / 2, Math.sin(this.time * 0.8) * 0.05);
     for (const b of this.gulls) { const q = b.a + this.time * b.v; b.g.visible = this.now !== 'storm'; b.g.position.set(Math.sin(q) * b.r, b.h + Math.sin(this.time + b.a) * 1.5, Math.cos(q) * b.r); b.g.rotation.y = q + Math.PI / 2; const f = Math.sin(this.time * 7 + b.a * 5) * 0.5 * (Math.sin(this.time * 0.6 + b.a) > -0.2 ? 1 : 0.1); b.wings[0].rotation.z = -f; b.wings[1].rotation.z = f; }
     if (this.now === 'storm') {
       const o = this.tmp, e = this.eye, w = this.w ? this.w.wind : { x: 0, z: 0 }; o.rotation.set(w.z * 0.05, 0, -w.x * 0.05); this.drops.forEach((d, i) => { d[1] -= 30 * dt; if (d[1] < -8) d[1] += 24; o.position.set(e.x + d[0], e.y + d[1], e.z + d[2]); o.scale.setScalar(Math.hypot(d[0], d[2]) < 8 ? 0 : 1); o.updateMatrix(); this.rain.setMatrixAt(i, o.matrix); }); this.rain.instanceMatrix.needsUpdate = true;
@@ -79,16 +79,16 @@ export class View {
   }
   #sea() {
     this.deep = new T.DataTexture(new Float32Array(N * N), N, N, T.RedFormat, T.FloatType); this.deep.minFilter = this.deep.magFilter = T.NearestFilter;
-    this.water = new T.Mesh(new T.PlaneGeometry(1500, 1500).rotateX(-Math.PI / 2), new T.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: { time: { value: 0 }, deep: { value: this.deep }, eye: { value: V(0, 0, 0) }, near: { value: V(0, 0, 0) }, off: { value: V(0, 0, 0) }, haze: { value: V(0, 0, 0) }, rings: { value: this.rings = Array.from({ length: 4 }, () => V(0, 0, -99)) } },
+    this.water = new T.Mesh(new T.PlaneGeometry(1500, 1500).rotateX(-Math.PI / 2), new T.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: { cells: { value: N }, half_: { value: HALF }, time: { value: 0 }, deep: { value: this.deep }, eye: { value: V(0, 0, 0) }, near: { value: V(0, 0, 0) }, off: { value: V(0, 0, 0) }, haze: { value: V(0, 0, 0) }, rings: { value: this.rings = Array.from({ length: 4 }, () => V(0, 0, -99)) } },
       vertexShader: 'varying vec3 p; void main(){ p=(modelMatrix*vec4(position,1.)).xyz; gl_Position=projectionMatrix*viewMatrix*vec4(p,1.); }',
       // The depth is mixed by hand between four spots: phones do not all smooth this kind of picture themselves.
-      fragmentShader: `precision highp float; varying vec3 p; uniform float time; uniform sampler2D deep; uniform vec3 eye,near,off,haze; uniform vec3 rings[4];
+      fragmentShader: `precision highp float; varying vec3 p; uniform float time; uniform sampler2D deep; uniform vec3 eye,near,off,haze; uniform float cells,half_; uniform vec3 rings[4];
         float h(vec2 a){ return fract(sin(dot(mod(a,289.),vec2(12.9898,78.233)))*43758.5453); }
         float n(vec2 a){ vec2 i=floor(a),f=fract(a); f=f*f*(3.-2.*f); return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+1.),f.x),f.y); }
-        float g(vec2 i){ return texture2D(deep,(i+.5)/${N}.).r; }
+        float g(vec2 i){ return texture2D(deep,(i+.5)/cells).r; }
         void main(){
-          vec2 u=(p.xz+${HALF}.)/${CELL.toFixed(4)}; float d=${(-BED).toFixed(2)};
-          if(u.x>0.&&u.y>0.&&u.x<${N - 1}.&&u.y<${N - 1}.){ vec2 i=floor(u),f=fract(u); d=-mix(mix(g(i),g(i+vec2(1,0)),f.x),mix(g(i+vec2(0,1)),g(i+1.),f.x),f.y); }
+          vec2 u=(p.xz+half_)/${CELL.toFixed(4)}; float d=${(-BED).toFixed(2)};
+          if(u.x>0.&&u.y>0.&&u.x<cells-1.&&u.y<cells-1.){ vec2 i=floor(u),f=fract(u); d=-mix(mix(g(i),g(i+vec2(1,0)),f.x),mix(g(i+vec2(0,1)),g(i+1.),f.x),f.y); }
           float far=length(p-eye), calm=exp(-far*.012), w=n(p.xz*.35+time*vec2(.5,.3))+.5*n(p.xz*.9-time*vec2(.4,.6));
           vec3 c=mix(near,off,smoothstep(0.,3.4,d+(w-.75)*.8)); c+=(w-.75)*.14*calm;
           c+=smoothstep(.80,.92,n(p.xz*1.3+time*vec2(.7,-.4))*n(p.xz*.7-time*.35)*1.5)*.5*calm;
@@ -97,9 +97,16 @@ export class View {
           for(int i=0;i<4;i++){ float a=time-rings[i].z, q=length(p.xz-rings[i].xy); if(a>0.&&a<4.) c+=(1.-a*.25)*(1.-smoothstep(0.,2.2,abs(q-a*7.)))*(.3+.15*sin(q*3.-a*16.)); }
           c=mix(c,haze,1.-exp(-far*.0035)); gl_FragColor=vec4(c,mix(.6,.9,smoothstep(0.,2.6,d)));
         }` }));
-    // The bottom of the sea goes on around the map.
-    const far = 700, mid = (far + HALF) / 2, long = far - HALF, sand = new T.MeshLambertMaterial({ color: 0xedc778 }); for (const [x, z, w, d] of [[0, mid, far * 2, long], [0, -mid, far * 2, long], [mid, 0, long, SIZE], [-mid, 0, long, SIZE]]) { const m = new T.Mesh(new T.PlaneGeometry(w, d).rotateX(-Math.PI / 2), sand); m.position.set(x, BED, z); this.scene.add(m); }
     this.water.renderOrder = 1; this.scene.add(this.water);
+  }
+  /** Everything that has to be as big as the map: the bottom of the sea around it, the depth of the water, and how far the sun's shadows go. */
+  #span(w) {
+    const { N, SIZE, HALF } = w; this.big = SIZE / 128; const u = this.water.material.uniforms, sun = this.sun;
+    sun.position.set(...LOOKS[this.now].at).multiplyScalar(this.big); const r = 72 * this.big; if (sun.shadow.camera.right !== r) { Object.assign(sun.shadow.camera, { left: -r, right: r, top: r, bottom: -r, near: 10, far: 230 * this.big }); sun.shadow.camera.updateProjectionMatrix(); }
+    if (this.spanned === N) return; this.spanned = N; if (this.bed) { this.scene.remove(this.bed); this.bed.traverse(m => { if (m.geometry) m.geometry.dispose(); }); }
+    this.deep.dispose(); this.deep = new T.DataTexture(new Float32Array(N * N), N, N, T.RedFormat, T.FloatType); this.deep.minFilter = this.deep.magFilter = T.NearestFilter; u.deep.value = this.deep; u.cells.value = N; u.half_.value = HALF;
+    const far = 700, mid = (far + HALF) / 2, long = far - HALF, sand = this.bottom ||= new T.MeshLambertMaterial({ color: 0xedc778 }); this.bed = new T.Group(); this.scene.add(this.bed);
+    for (const [x, z, wide, d] of [[0, mid, far * 2, long], [0, -mid, far * 2, long], [mid, 0, long, SIZE], [-mid, 0, long, SIZE]]) { const m = new T.Mesh(new T.PlaneGeometry(wide, d).rotateX(-Math.PI / 2), sand); m.position.set(x, BED, z); this.bed.add(m); }
   }
   /** A wave runs out from here. */
   ripple(x, z) { this.rings[this.ringNext = ((this.ringNext || 0) + 1) % 4].set(x, z, this.time); }
@@ -114,21 +121,25 @@ export class View {
   /** Shows [w], this device's own copy of the match. */
   open(w) { this.flagged = null; this.dotted.visible = this.faint.visible = false;
     if (this.stage) this.scene.remove(this.stage); this.stage = new T.Group(); this.scene.add(this.stage); this.w = w; this.teams = w.players.length === 4 && w.players[0].team === w.players[2].team; this.cannons.clear(); this.balls = []; this.run = null; this.focus = null;
-    const geo = this.geo = new T.PlaneGeometry(SIZE, SIZE, N - 1, N - 1).rotateX(-Math.PI / 2); geo.setAttribute('color', new T.BufferAttribute(new Float32Array(N * N * 3), 3));
-    const grain = new T.CanvasTexture(paint(128, 128, g => { const r = rng(4); g.fillStyle = '#e9e9e9'; g.fillRect(0, 0, 128, 128); for (let i = 0; i < 1500; i++) { const v = 200 + r() * 55 | 0; g.fillStyle = `rgb(${v},${v},${v})`; g.fillRect(r() * 128, r() * 128, 1 + r() * 3, 1 + r() * 5); } })); grain.wrapS = grain.wrapT = T.RepeatWrapping; grain.repeat.set(26, 26); grain.colorSpace = T.SRGBColorSpace;
+    const { N, SIZE } = w, geo = this.geo = new T.PlaneGeometry(SIZE, SIZE, N - 1, N - 1).rotateX(-Math.PI / 2); geo.setAttribute('color', new T.BufferAttribute(new Float32Array(N * N * 3), 3));
+    const grain = new T.CanvasTexture(paint(128, 128, g => { const r = rng(4); g.fillStyle = '#e9e9e9'; g.fillRect(0, 0, 128, 128); for (let i = 0; i < 1500; i++) { const v = 200 + r() * 55 | 0; g.fillStyle = `rgb(${v},${v},${v})`; g.fillRect(r() * 128, r() * 128, 1 + r() * 3, 1 + r() * 5); } })); grain.wrapS = grain.wrapT = T.RepeatWrapping; grain.repeat.set(26 * SIZE / 128, 26 * SIZE / 128); grain.colorSpace = T.SRGBColorSpace;
     this.land = new T.Mesh(geo, new T.MeshLambertMaterial({ vertexColors: true, map: grain })); this.land.receiveShadow = this.land.castShadow = true; this.stage.add(this.land);
-    for (const p of w.players) this.#clear(p.x, p.z); this.#palms(); this.weather(w.sky); this.hot = this.flow = this.sheet = null; if (w.lava) { this.hot = new T.Mesh(new T.CylinderGeometry(w.lava.r, w.lava.r, 0.2, 40), new T.MeshBasicMaterial({ color: 0xff5a10 })); this.hot.position.set(w.lava.x, w.lava.y - 0.1, w.lava.z); this.stage.add(this.hot); } for (const p of w.players) this.#cannon(p); this.chests = []; this.ground(); this.setChests();
+    for (const p of w.players) this.#clear(p.x, p.z); this.#palms(); this.weather(w.sky); this.#span(w); this.hot = this.flow = this.sheet = null; if (w.lava) { this.hot = new T.Mesh(new T.CylinderGeometry(w.lava.r, w.lava.r, 0.2, 40), new T.MeshBasicMaterial({ color: 0xff5a10 })); this.hot.position.set(w.lava.x, w.lava.y - 0.1, w.lava.z); this.stage.add(this.hot); } for (const p of w.players) this.#cannon(p); this.chests = []; this.ground(); this.setChests();
   }
   /** The ground as it is now. */
   ground() {
     this.rise = null;
-    const w = this.w, pos = this.geo.attributes.position, nor = this.geo.attributes.normal, col = this.geo.attributes.color, h = w.h;
+    const w = this.w, { N } = w, desert = w.map === 'desert', pos = this.geo.attributes.position, nor = this.geo.attributes.normal, col = this.geo.attributes.color, h = w.h;
     for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
       const k = j * N + i, y = h[k]; pos.array[k * 3 + 1] = y;
       const nx = h[i ? k - 1 : k] - h[i < N - 1 ? k + 1 : k], nz = h[j ? k - N : k] - h[j < N - 1 ? k + N : k], l = 1 / Math.sqrt(nx * nx + nz * nz + 4 * CELL * CELL), up = 2 * CELL * l; nor.array[k * 3] = nx * l; nor.array[k * 3 + 1] = up; nor.array[k * 3 + 2] = nz * l;
       const v = ((i * 7919 + j * 104729) % 13) / 13, grass = clamp((y - 1 - v * 0.5) / 0.7, 0, 1), rock = clamp((0.8 - up) / 0.12, 0, 1), high = clamp((y - 6) / 8, 0, 1), d = w.dirt[k];
       let r = mix(0.93, mix(0.30, 0.52, high) + v * 0.05, grass), g = mix(0.78, mix(0.62, 0.66, high) + v * 0.05, grass), b = mix(0.47, mix(0.14, 0.2, high), grass);
-      r = mix(r, 0.50 + v * 0.05, rock); g = mix(g, 0.42 + v * 0.04, rock); b = mix(b, 0.34, rock); r = mix(r, 0.42, d); g = mix(g, 0.27, d); b = mix(b, 0.15, d); if (w.ash[k]) { const a = Math.min(1, w.ash[k]); r = mix(r, 0.2 + v * 0.07, a); g = mix(g, 0.17 + v * 0.05, a); b = mix(b, 0.18 + v * 0.05, a); }
+      if (desert) {      // sand, darker up the dunes, green only by the water, and red rock in layers
+        const x = i * CELL - w.HALF, z = j * CELL - w.HALF, green = clamp((19 - Math.sqrt(x * x + z * z) + v * 3) / 5, 0, 1) * clamp((y - 0.5) / 0.4, 0, 1), dune = clamp((y - 1.5) / 6, 0, 1), mesa = clamp((y - 9.5) / 2, 0, 1), layer = [0.06, -0.05, 0.02, -0.09][((Math.floor(y * 1.15 + v * 0.35) % 4) + 4) % 4], steep = clamp((0.74 - up) / 0.12, 0, 1);
+        r = mix(mix(0.95, 0.93, dune), 0.84, mesa); g = mix(mix(0.81, 0.69, dune) + v * 0.02, 0.58, mesa); b = mix(mix(0.52, 0.38, dune), 0.38, mesa); r = mix(r, 0.36 + v * 0.05, green); g = mix(g, 0.62, green); b = mix(b, 0.2, green);
+        r = mix(r, 0.74 + layer, steep); g = mix(g, 0.43 + layer, steep); b = mix(b, 0.28 + layer * 0.7, steep); r = mix(r, 0.66, d); g = mix(g, 0.44, d); b = mix(b, 0.25, d);
+      } else { r = mix(r, 0.50 + v * 0.05, rock); g = mix(g, 0.42 + v * 0.04, rock); b = mix(b, 0.34, rock); r = mix(r, 0.42, d); g = mix(g, 0.27, d); b = mix(b, 0.15, d); } if (w.ash[k]) { const a = Math.min(1, w.ash[k]); r = mix(r, 0.2 + v * 0.07, a); g = mix(g, 0.17 + v * 0.05, a); b = mix(b, 0.18 + v * 0.05, a); }
       col.array[k * 3] = r * r; col.array[k * 3 + 1] = g * g; col.array[k * 3 + 2] = b * b;
     }
     pos.needsUpdate = nor.needsUpdate = col.needsUpdate = true; this.geo.computeBoundingSphere(); this.deep.image.data.set(h); this.deep.needsUpdate = true; this.#pools(); this.setPalms(); this.mapOld = true; this.setChests();
@@ -139,11 +150,15 @@ export class View {
     for (let n = 0; n < 9; n++) { const a = n / 9 * 6.283 + (n % 2) * 0.2, dx = Math.cos(a), dz = Math.sin(a), at = (f, s) => { const w = Math.sin(Math.min(1, f * 1.15 + 0.12) * 3.05) * 0.42 * s; return [0.9 + dx * f * 2.7 - dz * w, 5 + f * 1.1 - f * f * 2.5 - Math.abs(w) * 0.45, dz * f * 2.7 + dx * w]; };
       for (let i = 0; i < 5; i++) for (const s of [-1, 1]) { const f = i / 5, e = (i + 1) / 5, c = s > 0 ? [0.12, 0.45, 0.1] : [0.2, 0.58, 0.14]; tri(leaf, at(f, 0), at(e, 0), at(e, s), c); tri(leaf, at(f, 0), at(e, s), at(f, s), c); } }
     const make = (list, side) => { const g = new T.BufferGeometry(), p = [], c = []; for (const [a, b, d, tint] of list) { p.push(...a, ...b, ...d); c.push(...tint, ...tint, ...tint); } g.setAttribute('position', new T.BufferAttribute(new Float32Array(p), 3)); g.setAttribute('color', new T.BufferAttribute(new Float32Array(c.map(v => v * v)), 3)); g.computeVertexNormals(); const m = new T.InstancedMesh(g, new T.MeshLambertMaterial({ vertexColors: true, side }), Math.max(1, this.w.palms.length)); m.castShadow = true; m.frustumCulled = false; this.stage.add(m); return m; };
-    this.trees = [make(trunk, T.DoubleSide), make(leaf, T.DoubleSide)];
+    this.trees = [make(trunk, T.DoubleSide), make(leaf, T.DoubleSide)]; this.cacti = []; if (!this.w.palms.some(p => p.c)) return;
+    // A cactus: a ribbed trunk with two arms that bend up. Each limb is a row of rings through [x, y, how thick].
+    const green = [], limb = pts => { const ring = (i, a) => { const [x, y, r] = pts[i], p = pts[Math.max(0, i - 1)], q = pts[Math.min(pts.length - 1, i + 1)], dx = q[0] - p[0], dy = q[1] - p[1], l = Math.hypot(dx, dy) || 1, k = Math.cos(a) * r; return [x - dy / l * k, y + dx / l * k, Math.sin(a) * r]; }; for (let i = 0; i < pts.length - 1; i++) for (let s = 0; s < 8; s++) { const a = s / 8 * 6.283, b = (s + 1) / 8 * 6.283, c = s % 2 ? [0.2, 0.47, 0.2] : [0.3, 0.6, 0.27]; tri(green, ring(i, a), ring(i + 1, a), ring(i + 1, b), c); tri(green, ring(i, a), ring(i + 1, b), ring(i, b), c); } };
+    limb([[0, 0, 0.4], [0, 1.6, 0.46], [0, 3.3, 0.42], [0, 3.7, 0.28], [0, 3.85, 0.02]]); limb([[0.2, 1.5, 0.24], [0.8, 1.55, 0.27], [1.1, 1.85, 0.27], [1.12, 2.8, 0.25], [1.12, 3.02, 0.02]]); limb([[-0.2, 1.1, 0.22], [-0.7, 1.15, 0.24], [-0.95, 1.4, 0.24], [-0.97, 2.1, 0.22], [-0.97, 2.3, 0.02]]);
+    this.cacti = [make(green, T.DoubleSide)];
   }
   /** No palm stands between a cannon and whoever looks over it. Only for the eye: palms do not matter to the rules. */
   #clear(x, z) { for (const t of this.w.palms) if ((t.x - x) ** 2 + (t.z - z) ** 2 < 100) t.up = false; }
-  setPalms() { const o = new T.Object3D(); this.w.palms.forEach((p, i) => { o.position.set(p.x, this.w.at(p.x, p.z) - 0.15, p.z); o.rotation.y = p.turn; o.scale.setScalar(p.up ? p.s : 0); o.updateMatrix(); for (const t of this.trees) t.setMatrixAt(i, o.matrix); }); for (const t of this.trees) t.instanceMatrix.needsUpdate = true; }
+  setPalms() { const o = new T.Object3D(); this.w.palms.forEach((p, i) => { o.position.set(p.x, this.w.at(p.x, p.z) - 0.15, p.z); o.rotation.y = p.turn; const size = p.up ? p.s : 0; o.scale.setScalar(p.c ? 0 : size); o.updateMatrix(); for (const t of this.trees) t.setMatrixAt(i, o.matrix); if (this.cacti.length) { o.scale.setScalar(p.c ? size : 0); o.updateMatrix(); for (const t of this.cacti) t.setMatrixAt(i, o.matrix); } }); for (const t of [...this.trees, ...this.cacti]) t.instanceMatrix.needsUpdate = true; }
   #cannon(p) {
     const g = new T.Group(), base = new T.Group(), arm = new T.Group(), add = (to, geo, mat, x = 0, y = 0, z = 0) => { const m = new T.Mesh(geo, mat); m.position.set(x, y, z); m.castShadow = true; m.receiveShadow = true; to.add(m); return m; };
     const wood = new T.MeshLambertMaterial({ color: 0x7a4a22 }), dark = new T.MeshLambertMaterial({ color: 0x3c2614 }), gold = new T.MeshPhongMaterial({ color: 0xe0a92b, shininess: 90, specular: 0xfff0b0 }), body = new T.MeshPhongMaterial({ color: COLORS[p.color], shininess: 70, specular: 0x99a0aa }), black = new T.MeshLambertMaterial({ color: 0x101010 });
@@ -268,7 +283,7 @@ export class View {
     const k = e.c[Math.floor(n * 0.6)]; this.seen = V((k % N) * CELL - HALF, this.w.h[k], Math.floor(k / N) * CELL - HALF); this.shake = Math.max(this.shake, 0.6); sound.rumble(); sound.sizzle();
   }
   /** The lava that lies on the ground: one thin sheet over its spots, whose edges go under the earth. */
-  #pools() {
+  #pools() { const { N, HALF } = this.w;
     const w = this.w, h = w.h, m = w.molten; if (this.sheet) { this.stage.remove(this.sheet); this.sheet.geometry.dispose(); this.sheet.material.dispose(); this.sheet = null; } this.embers = []; if (!w.burning) return;
     const p = [], c = [], put = k => { const i = k % N, j = (k - i) / N, v = ((i * 7919 + j * 104729) % 13) / 13; p.push(i * CELL - HALF, h[k] + (m[k] ? 0.22 : -0.2), j * CELL - HALF); if (v < 0.2) c.push(0.3, 0.03, 0.01); else c.push(1, 0.1 + v * 0.3, 0.01); };
     for (let j = 0; j < N - 1; j++) for (let i = 0; i < N - 1; i++) { const k = j * N + i; if (m[k]) this.embers.push(k); if (m[k] || m[k + 1] || m[k + N] || m[k + N + 1]) for (const q of [k, k + N, k + 1, k + 1, k + N, k + N + 1]) put(q); }
@@ -295,33 +310,34 @@ export class View {
     if (r.f >= 1) this.rise = null;
   }
   /** Behind a cannon, as far away as it goes with nothing but air in between: in a hole or against a hill it comes nearer and looks from higher up. */
-  #behind(c, a, b, away) {
+  #behind(c, d, u, away) {
     const free = e => { for (let f = 0.15; f <= 1; f += 0.085) { const x = mix(c.x, e.x, f), z = mix(c.z, e.z, f); if (mix(c.y + 1.6, e.y, f) < this.w.at(x, z) + 0.6 * f) return false; } return true; };
-    let e; for (let f = 1; f > 0.25; f -= 0.125) for (const up of [5, 8]) { e = V(c.x - a * 8.2 * away * f, c.y + up * (away * f + (1 - f) * 0.8), c.z - b * 8.2 * away * f); if (free(e)) return e; } return V(c.x - a * 2.2, c.y + 9, c.z - b * 2.2);
+    let e; for (let f = 1; f > 0.25; f -= 0.125) for (const up of [5, 8]) { const back = 8.2 * away * f, high = up * (away * f + (1 - f) * 0.8); e = V(c.x - d.x * back + u.x * high, c.y - d.y * back + u.y * high, c.z - d.z * back + u.z * high); if (free(e)) return e; } return V(c.x - d.x * 2.2 + u.x * 9, c.y - d.y * 2.2 + u.y * 9, c.z - d.z * 2.2 + u.z * 9);
   }
   #camera(dt) {
-    let eye, look, pace = 4; const c = this.focus && this.cannons.get(this.focus), down = this.sights && c && !this.run && !this.above && this.mode === 'aim', big = this.magnify, zoom = down ? 0.72 : 1 / Math.max(1, big), away = 1 / Math.min(1, big);
+    let eye, look, pace = 4, head = null; const c = this.focus && this.cannons.get(this.focus), down = this.sights && c && !this.run && !this.above && this.mode === 'aim', big = this.magnify, zoom = down ? 0.72 : 1 / Math.max(1, big), away = 1 / Math.min(1, big);
     if (this.zoom !== zoom) { this.zoom = Math.abs(this.zoom - zoom) < 0.002 ? zoom : mix(this.zoom, zoom, 1 - Math.exp(-9 * dt)); this.cam.fov = this.wide * this.zoom; this.cam.updateProjectionMatrix(); }
     if (!down) this.near = 0;
     if (down) {      // iron sights: a camera on the mouth of the barrel, at the very spot and in the very direction the ball leaves, as tilted as the cannon is. It is fixed there once it has arrived
       const d = points(this.w, c, c.yaw, c.tilt), u = points(this.w, c, c.yaw, c.tilt + Math.PI / 2), at = muzzle(this.w, c, c.yaw, c.tilt);
       this.near = Math.min(1, this.near + dt * 2.5); const k = this.near >= 1 ? 1 : 1 - Math.exp(-20 * dt); this.eye.lerp(at, k); this.look.lerp(V(at.x + d.x * 40, at.y + d.y * 40, at.z + d.z * 40), k); this.cam.up.lerp(V(u.x, u.y, u.z), k).normalize(); this.cam.position.copy(this.eye); this.cam.lookAt(this.look); return;
     }
-    if (this.above && this.w) { const [a, b] = c ? this.#way(c) : [0, 1], x = c ? c.x * 0.35 : 0, z = c ? c.z * 0.35 : 0, far = innerWidth < innerHeight ? 95 : 72; eye = V(x - a * far * 0.62, far, z - b * far * 0.62); look = V(x, 0, z); }
+    if (this.above && this.w) { const [a, b] = c ? this.#way(c) : [0, 1], x = c ? c.x * 0.35 : 0, z = c ? c.z * 0.35 : 0, far = (innerWidth < innerHeight ? 95 : 72) * this.big; eye = V(x - a * far * 0.62, far, z - b * far * 0.62); look = V(x, 0, z); }
     else if (this.run && this.watch) { const q = this.cannons.get(this.watch), a = q.yaw + 2.3, y = this.w.at(q.x, q.z); eye = V(q.x + Math.sin(a) * 15, y + 5, q.z + Math.cos(a) * 15); look = V(q.x, q.y - 0.5, q.z); pace = 5; }
     else if (this.run && this.lead) { const { p, d } = this.lead, [a, b] = this.way; eye = V(p.x - a * 9, p.y + 3.5, p.z - b * 9); look = V(p.x + a * 7, p.y + (d.y < 0 ? -4 : -0.5), p.z + b * 7); pace = 5; }      // keeps the heading of the shot, so the wind is seen pushing the ball
     else if (this.run && this.seen) { const [a, b] = this.way || [0, 1]; eye = V(this.seen.x - a * 17, Math.max(this.seen.y, 0) + 10, this.seen.z - b * 17); look = this.seen; pace = 2.5; }
-    else if (c && this.mode !== 'spin') { const [a, b] = this.#way(c), rise = Math.asin(clamp(points(this.w, c, c.yaw, c.tilt ?? c.pitch).y, -1, 1)); eye = this.#behind(c, a, b, away); look = V(c.x + a * 18, c.y + 1 + rise * (rise > 0 ? 5 : 9), c.z + b * 18); pace = 7; }
-    else { const a = this.time * 0.07; eye = V(Math.sin(a) * 84, 30, Math.cos(a) * 84); look = V(0, 2, 0); pace = 2; }
+    else if (c && this.mode !== 'spin') {       // behind the cannon, and as tilted as the ground it stands on: the cannon is always straight on the screen, and the world leans
+      const d = points(this.w, c, c.yaw, 0), u = head = seat(this.w, c.x, c.z), rise = c.tilt ?? c.pitch, high = 1 + rise * (rise > 0 ? 5 : 9); eye = this.#behind(c, d, u, away); look = V(c.x + d.x * 18 + u.x * high, c.y + d.y * 18 + u.y * high, c.z + d.z * 18 + u.z * high); pace = 7; }
+    else { const a = this.time * 0.07; const q = this.big || 1; eye = V(Math.sin(a) * 84 * q, 30 * q, Math.cos(a) * 84 * q); look = V(0, 2, 0); pace = 2; }
     if (this.w) eye.y = Math.max(eye.y, this.w.at(eye.x, eye.z) + 1.8, 1.6);
     const kc = this.run && this.run.kill; if (kc && kc.f != null) { this.#killCamera(kc, dt); eye = this.eye.clone(); look = this.look.clone(); }
     const k = 1 - Math.exp(-pace * dt); this.eye.lerp(eye, k); this.look.lerp(look, k); if (this.w) this.eye.y = Math.max(this.eye.y, this.w.at(this.eye.x, this.eye.z) + 1.2);
-    this.shake = Math.max(0, this.shake - dt * 1.6); const s = this.shake * 0.5; this.cam.up.lerp(V(0, 1, 0), 1 - Math.exp(-9 * dt)).normalize(); this.cam.position.copy(this.eye).add(V((Math.random() - 0.5) * s, (Math.random() - 0.5) * s, (Math.random() - 0.5) * s)); this.cam.lookAt(this.look);
+    this.shake = Math.max(0, this.shake - dt * 1.6); const s = this.shake * 0.5; this.cam.up.lerp(head ? V(head.x, head.y, head.z) : V(0, 1, 0), 1 - Math.exp(-9 * dt)).normalize(); this.cam.position.copy(this.eye).add(V((Math.random() - 0.5) * s, (Math.random() - 0.5) * s, (Math.random() - 0.5) * s)); this.cam.lookAt(this.look);
   }
   /** The little map: north is up. [mine]: whose turn it is, shown with the way the barrel points. */
   drawMap(canvas, mine) {
-    const w = this.w, g = canvas.getContext('2d'), S = canvas.width, at = v => (v + HALF) / SIZE * S; if (!w) return;
-    if (this.mapOld || !this.mapPic) { this.mapOld = false; const M = 80; this.mapPic = paint(M, M, g => { const d = g.createImageData(M, M); for (let j = 0; j < M; j++) for (let i = 0; i < M; i++) { const y = w.h[Math.floor(j * 2) * N + Math.floor(i * 2)], k = (j * M + i) * 4, s = Math.floor(clamp(y, 0, 14) / 2) * 7; const lava = w.lava && y < w.lava.y && ((i * 2 * CELL - HALF) ** 2 + (j * 2 * CELL - HALF) ** 2) < w.lava.r ** 2, c = lava || (y > 0 && w.molten[Math.floor(j * 2) * N + Math.floor(i * 2)]) ? [255, 98, 24] : w.ash[Math.floor(j * 2) * N + Math.floor(i * 2)] > 0.5 && y > 0 ? [62, 54, 58] : y < -1.5 ? [38, 116, 176] : y < 0 ? [72, 170, 200] : y < 1.3 ? [240, 214, 150] : [70 + s, 140 + s, 60 + s * 0.6]; d.data.set([...c, 255], k); } g.putImageData(d, 0, 0); }); }
+    const w = this.w; if (!w) return; const { N, SIZE, HALF } = w, desert = w.map === 'desert', g = canvas.getContext('2d'), S = canvas.width, at = v => (v + HALF) / SIZE * S;
+    if (this.mapOld || !this.mapPic) { this.mapOld = false; const M = (N - 1) / 2; this.mapPic = paint(M, M, g => { const d = g.createImageData(M, M); for (let j = 0; j < M; j++) for (let i = 0; i < M; i++) { const y = w.h[Math.floor(j * 2) * N + Math.floor(i * 2)], k = (j * M + i) * 4, s = Math.floor(clamp(y, 0, 14) / 2) * 7; const lava = w.lava && y < w.lava.y && ((i * 2 * CELL - HALF) ** 2 + (j * 2 * CELL - HALF) ** 2) < w.lava.r ** 2, c = lava || (y > 0 && w.molten[Math.floor(j * 2) * N + Math.floor(i * 2)]) ? [255, 98, 24] : w.ash[Math.floor(j * 2) * N + Math.floor(i * 2)] > 0.5 && y > 0 ? [62, 54, 58] : y < -1.5 ? [38, 116, 176] : y < 0 ? [72, 170, 200] : y < 1.3 ? [240, 214, 150] : desert ? Math.hypot(i * 2 * CELL - HALF, j * 2 * CELL - HALF) < 19 ? [104, 160, 62] : y > 9.5 ? [196, 120, 76] : [238 - s * 0.5, 196 - s, 118 - s] : [70 + s, 140 + s, 60 + s * 0.6]; d.data.set([...c, 255], k); } g.putImageData(d, 0, 0); }); }
     g.imageSmoothingEnabled = true; g.drawImage(this.mapPic, 0, 0, S, S); g.lineCap = 'round';
     for (const t of w.chests) { const x = at(t.x), z = at(t.z), q = S * 0.022; g.strokeStyle = '#d8262c'; g.lineWidth = S * 0.016; g.beginPath(); g.moveTo(x - q, z - q); g.lineTo(x + q, z + q); g.moveTo(x + q, z - q); g.lineTo(x - q, z + q); g.stroke(); }
     if (this.flagged && !this.run) { const x = at(this.flagged.x), z = at(this.flagged.z), a = S * 0.03; g.fillStyle = '#ffd23e'; g.strokeStyle = '#1b2136'; g.lineWidth = S * 0.012; g.beginPath(); g.moveTo(x, z); g.lineTo(x, z - a * 3); g.lineTo(x + a * 2.2, z - a * 2); g.lineTo(x, z - a); g.stroke(); g.fill(); }

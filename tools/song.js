@@ -35,7 +35,11 @@ export const SONGS = {
   volcano: { title: 'Venom Rising', beat: 8, e: 0.165, style: 'heavy', parts: {
     A: ['F4:1 F4:1 G#4:1 F4:1 C5:2 B4:1 A#4:1', 'G#4:2 F4:2 C4:3 r:1', 'F#4:1 F#4:1 A#4:1 F#4:1 C#5:2 A#4:2', 'F4:6 r:2', 'C#5:2 C5:1 A#4:1 G#4:2 F4:2', 'D#5:2 C#5:1 C5:1 A#4:2 G4:2', 'E4:2 G4:2 C5:2 E5:2', 'F5:6 r:2'],
     B: ['F5:2 G5:1 G#5:1 C6:2 G#5:2', 'A#5:2 G#5:1 G5:1 D#5:4', 'G#5:2 G5:1 F5:1 C#5:2 F5:2', 'E5:4 C5:3 r:1', 'F5:1 F5:1 F5:1 G#5:1 C5:2 F5:2', 'F#5:2 F5:1 D#5:1 C#5:2 A#4:2', 'C5:1 C#5:1 E5:1 G5:1 G5:2 E5:2', 'F5:6 r:2'] },
-    chords: { A: 'Fm Fm F# Fm C# D# C Fm', B: 'Fm D# C# C Fm F# C Fm' }, form: [['A', 'horn'], ['A', 'horn choir'], ['B', 'reed horn'], ['A', 'choir', 'calm'], ['B', 'box whistle horn']] } };
+    chords: { A: 'Fm Fm F# Fm C# D# C Fm', B: 'Fm D# C# C Fm F# C Fm' }, form: [['A', 'horn'], ['A', 'horn choir'], ['B', 'reed horn'], ['A', 'choir', 'calm'], ['B', 'box whistle horn']] },
+  desert: { title: 'Sidewinder', beat: 8, e: 0.19, style: 'hand', parts: {
+    A: ['E5:2 F5:1 E5:1 D5:1 C5:1 B4:2', 'C5:1 B4:1 A4:1 G#4:1 A4:1 B4:1 G#4:2', 'A4:2 C5:1 E5:1 F5:2 E5:1 D5:1', 'E5:6 r:2', 'G#5:2 A5:1 G#5:1 F5:1 E5:1 F5:2', 'E5:1 F5:1 E5:1 D5:1 C5:2 D5:2', 'D5:1 C5:1 B4:1 A4:1 G#4:1 A4:1 F4:2', 'E4:6 r:2'],
+    B: ['B5:3 C6:1 B5:2 G#5:2', 'A5:1 B5:1 A5:1 G#5:1 F5:4', 'G#5:2 F5:1 E5:1 D5:1 E5:1 F5:1 D5:1', 'E5:6 r:2', 'A5:2 E5:1 C5:1 A4:2 C5:1 E5:1', 'F5:2 A5:1 G#5:1 F5:2 E5:1 D5:1', 'C5:1 D5:1 E5:1 D5:1 C5:1 B4:1 G#4:2', 'E5:6 r:2'] },
+    chords: { A: 'E E Am E F Am/F F E', B: 'E Dm E/Dm E Am F Am/E E' }, form: [['A', 'bell reed'], ['A', 'whistle box'], ['B', 'reed whistle'], ['B', 'choir bell', 'calm'], ['A', 'box reed']] } };
 // What goes on under the tune, in eighths from the start of the bar: bass notes, plucked chords, and drums (when, how loud; lo: big drum, mid: hand or snare, hi: shaker).
 const STYLES = {
   jig: { bass: [0, 3], pluck: [1, 2, 4, 5], lo: [[0, 0.5], [3, 0.28]], mid: [[3, 0.16]], hi: [2, 5], fill: [3, 4, 4.5, 5, 5.5] },

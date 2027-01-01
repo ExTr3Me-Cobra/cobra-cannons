@@ -47,3 +47,6 @@ Keep it that way when adding something:
 * A phone stays upright: no landscape.
 * On an iPhone the page is shorter than the screen (`missing` in `home.js`): whatever reaches the bottom adds `--gap`, and the picture is made that much higher.
 * No Send an invite button in the room: friends find it in the list.
+* The room fits on one screen without scrolling, also full and private (`tests/room.mjs`). Anything new there has to fit too.
+* Map sizes: small (128 across) and medium (176, `MEDIUM` in `sim.js`; "(medium)" on its button). A `World` has its own `N`, `SIZE` and `HALF`; the picture takes them from there (`#span` in `view.js`). Nobody is put further apart than `REACH`, so a plain ball always gets there.
+* The eye in the room (host and guests, each for themselves) hides everything but itself, to look at the island. While aiming, the camera leans as the cannon does (`seat`), not only in the sights.
