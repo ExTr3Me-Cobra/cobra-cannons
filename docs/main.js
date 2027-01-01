@@ -1,15 +1,15 @@
 // The screens, the controls, and what each device does with what the host tells it.
-import { machine } from './slots.js?v=2701010616';
-import { WEAPONS, INSTANT, weapon, MAPS, MEDIUM, LARGE, SKIES, COLORS, GUIDES, path, newMatch, unpack, MAX_PITCH, lowest, points } from './sim.js?v=2701010616';
-import { note, pic, vitals, send as sendLog, on as logOn, setOn as setLog, BUILD } from './diag.js?v=2701010616';
-import { keepAwake, awakeState } from './awake.js?v=2701010616';
-import { freshen, newer, fetched, moveTo, settled, carry, carried } from './update.js?v=2701010616';
-import { View } from './view.js?v=2701010616';
-import { Host } from './host.js?v=2701010616';
-import { isPrivate, roomName, opens, HostRoom, joinRoom, takeLink, openRooms, sweepLeft, signIn, signedIn, who, invite, hasKey, canOnline, device, VERSION } from './net.js?v=2701010616';
-import { skinStart } from './skin.js?v=2701010616';
-import { fill, inApp, ios, needsHome, addHome, keepInvite, keptInvite } from './home.js?v=2701010616';
-import { play as sound, wake, muted, setMuted, music, setMusic, theme, inMatch, tuneState } from './sound.js?v=2701010616';
+import { machine } from './slots.js?v=2701010709';
+import { cost, WEAPONS, INSTANT, weapon, MAPS, MEDIUM, LARGE, SKIES, COLORS, GUIDES, path, newMatch, unpack, MAX_PITCH, lowest, points } from './sim.js?v=2701010709';
+import { note, pic, vitals, send as sendLog, on as logOn, setOn as setLog, BUILD } from './diag.js?v=2701010709';
+import { keepAwake, awakeState } from './awake.js?v=2701010709';
+import { freshen, newer, fetched, moveTo, settled, carry, carried } from './update.js?v=2701010709';
+import { View } from './view.js?v=2701010709';
+import { Host } from './host.js?v=2701010709';
+import { isPrivate, roomName, opens, HostRoom, joinRoom, takeLink, openRooms, sweepLeft, signIn, signedIn, who, invite, hasKey, canOnline, device, VERSION } from './net.js?v=2701010709';
+import { skinStart } from './skin.js?v=2701010709';
+import { fill, inApp, ios, needsHome, addHome, keepInvite, keptInvite } from './home.js?v=2701010709';
+import { play as sound, wake, muted, setMuted, music, setMusic, theme, inMatch, tuneState } from './sound.js?v=2701010709';
 
 const $ = id => document.getElementById(id), el = (tag, text, cls) => { const e = document.createElement(tag); if (text != null) e.textContent = text; if (cls) e.className = cls; return e; };
 const SCREENS = ['home', 'menu', 'sign', 'online', 'list', 'lobby', 'hud', 'over', 'ask'], show = id => { for (const s of SCREENS) $(s).hidden = s !== id; $('arms').hidden = $('locked').hidden = true; };
@@ -195,7 +195,7 @@ function luck(m) {
   const p = G.w.players.find(p => p.id === m.p), by = m.r ? m.win - m.bet : 0; p.gold += by; for (const q of [G.shown, ...queue]) { if (!q || !by) continue; if (q.t === 'turn' && q.p === m.p) q.gold += by; if (q.t === 'shot') q.now.players.find(x => x.id === m.p).gold += by; }
   if (m.p === room.me) { G.unseen = m.win || 0; slots.result(m); } else if (m.r && m.win >= m.bet * 8) feed(p.name + ' wins ' + m.win + ' gold at the slots!'); people();
 }
-const slots = machine({ gold: () => { const p = G && G.w.players.find(p => p.id === room.me); return p ? Math.max(0, p.gold - (G.unseen || 0)) : 0; }, bet: n => tell({ t: 'bet', n }), shown: (m, seen) => { if (!G) return; G.unseen = 0; people(); const me = G.w.players.find(p => p.id === room.me); if (me && weapon(G.arm).cost > me.gold) { G.arm = 'ball'; controls(); } if (m && !seen) feed('Slots: ' + (m.win ? '+' + m.win : '-' + m.bet) + ' gold'); } });
+const slots = machine({ gold: () => { const p = G && G.w.players.find(p => p.id === room.me); return p ? Math.max(0, p.gold - (G.unseen || 0)) : 0; }, bet: n => tell({ t: 'bet', n }), shown: (m, seen) => { if (!G) return; G.unseen = 0; people(); const me = G.w.players.find(p => p.id === room.me); if (me && cost(G.w, weapon(G.arm)) > me.gold) { G.arm = 'ball'; controls(); } if (m && !seen) feed('Slots: ' + (m.win ? '+' + m.win : '-' + m.bet) + ' gold'); } });
 $('gamble').onclick = () => { slots.toggle(); note('slots', slots.open ? 'open' : 'closed'); };
 function next() {
   while (queue.length && G) {
@@ -203,10 +203,15 @@ function next() {
     const m = queue.shift(), p = m.p && G.w.players.find(p => p.id === m.p);
     if (m.t === 'aim') { if (!(m.p === room.me && G.turn === room.me)) { view.aim(m.p, m.yaw, m.pitch); G.theirs = m.s ? { q: m.q, w: m.w } : null; } }
     else if (m.t === 'turn') {
-      G.paused = false; G.turn = m.p; G.ends = Date.now() + m.left; G.w.wind = m.wind; p.gold = m.gold; if (m.spawn) { Object.assign(p, { hp: 100 }); delete p.down; view.arrive(p, m.spawn); } G.state = m.p === room.me ? 'aim' : 'wait'; view.mode = 'aim'; view.focus = m.p; view.above = false; view.seen = null; G.theirs = null; sentAs = '';
-      if (G.state === 'aim') { const c = view.cannons.get(room.me); G.yaw = c.yaw; G.pitch = c.pitch; turnBy(0, 0); if (weapon(G.arm).cost > p.gold) G.arm = 'ball'; sound.turn(); if (navigator.vibrate) try { navigator.vibrate(60); } catch (e) {} if (!slots.open) banner('Your turn'); } else banner(p.name + '\'s turn'); people(); controls();
+      G.paused = false; G.turn = m.p; G.ends = Date.now() + m.left; G.w.wind = m.wind; G.env = m.env; if (m.calm != null) G.w.calm = m.calm; p.gold = m.gold; if (m.spawn) { Object.assign(p, { hp: 100 }); delete p.down; const e = m.spawn.e; if (e && !G.w.edits.some(q => q.k === 'level' && q.x === e.x && q.z === e.z && q.d === e.d)) { G.w.edit(e); view.ground(e); } view.arrive(p, m.spawn); } G.state = m.p === room.me ? 'aim' : 'wait'; view.mode = 'aim'; view.focus = m.p; view.above = false; view.seen = null; G.theirs = null; sentAs = '';
+      if (G.state === 'aim') { const c = view.cannons.get(room.me); G.yaw = c.yaw; G.pitch = c.pitch; turnBy(0, 0); if (cost(G.w, weapon(G.arm)) > p.gold) G.arm = 'ball'; sound.turn(); if (navigator.vibrate) try { navigator.vibrate(60); } catch (e) {} if (!slots.open) banner('Your turn'); } else banner(p.name + '\'s turn'); people(); controls();
     } else if (m.t === 'shot') {
-      G.state = 'show'; G.by = m.o.by; G.shown = m; G.turn = null; const by = G.w.players.find(p => p.id === m.o.by), c = view.cannons.get(by.id); view.aim(by.id, m.yaw, m.pitch); c.yaw = m.yaw; c.pitch = m.pitch; by.gold -= weapon(m.o.w).cost; controls(); if (m.o.w !== 'ball') feed(by.name + (by.name === 'You' ? ' use ' : ' uses ') + weapon(m.o.w).name);
+      G.state = 'show'; G.by = m.o.by; G.shown = m; G.turn = null;
+      if (m.o.env) {      // the turn of the sea, or of the blizzard
+        G.env = 0; controls(); people(); view.above = false; const t = m.o.ev.find(e => e.k === 'tide'), z = m.o.ev.find(e => e.k === 'blizzard'); banner(z ? z.on ? 'A blizzard blows in!' : 'The blizzard clears' : t.rise ? 'The tide comes in' : 'The tide goes out');
+        view.show(m.o, told); view.run.done = () => { if (!G) return; G.shown = null; settle(m.now); note('sum', sum()); next(); }; continue;
+      }
+      const by = G.w.players.find(p => p.id === m.o.by), c = view.cannons.get(by.id); view.aim(by.id, m.yaw, m.pitch); c.yaw = m.yaw; c.pitch = m.pitch; by.gold -= cost(G.w, weapon(m.o.w)); controls(); if (m.o.w !== 'ball') feed(by.name + (by.name === 'You' ? ' use ' : ' uses ') + weapon(m.o.w).name);
       view.above = false; if (by.id === room.me) { const b = m.o.ev.find(e => e.k === 'ball'); if (b) { const q = b.pts, n = q.length; view.flag({ x: q[n - 3], y: q[n - 2], z: q[n - 1] }); G.lastDeg = degOf(m.yaw, m.pitch); } } view.show(m.o, told); view.photo(180, d => pic('shot ' + m.o.w, d), 1); view.run.done = () => { if (!G) return; G.shown = null; settle(m.now); note('sum', sum()); next(); };
     } else if (m.t === 'pause') {
       if (G.turn !== m.p) continue; G.paused = m.on; if (m.on) { if (m.p !== room.me) banner(p.name + ' stepped away. The match waits'); } else { G.ends = Date.now() + m.left; if (m.p === room.me && G.state === 'wait') { G.state = 'aim'; controls(); } banner(m.p === room.me ? 'Your turn' : p.name + ' is back'); }
@@ -216,7 +221,7 @@ function next() {
 /** After a shot everything is set to what the host has, so no two screens can ever differ for longer than one shot. */
 /** The state of this screen in a few numbers. After the same shot they must be the same on every device. */
 function sum() { let t = 0; for (const y of G.w.h) t += y; return { ground: Math.round(t), edits: (G.w.edits || []).length, players: G.w.players.map(p => [p.id, Math.round(p.x * 10) / 10, Math.round(p.z * 10) / 10, p.hp, p.lives]) }; }
-function settle(now) { if (!G) return; now.players.forEach((q, i) => Object.assign(G.w.players[i], q)); G.w.chests = now.chests; view.setChests(); for (const p of G.w.players) { const c = view.cannons.get(p.id); c.x = p.x; c.z = p.z; view.tag(p); } people(); }
+function settle(now) { if (!G) return; now.players.forEach((q, i) => Object.assign(G.w.players[i], q)); G.w.chests = now.chests; if (now.kegs) { G.w.kegs = now.kegs; view.setKegs(); } view.setChests(); for (const p of G.w.players) { const c = view.cannons.get(p.id); c.x = p.x; c.z = p.z; view.tag(p); } people(); }
 function begin(m) { slots.reset(); G = { w: unpack(m.d), state: 'wait', arm: 'ball', turn: null, power: 0.6, last: null }; view.open(G.w); shownMap = ''; view.mode = 'aim'; view.focus = room.me; view.above = false; show('hud'); $('feed').replaceChildren(); banner(MAPS.find(x => x[0] === G.w.map)[1]); if (mine && mine.seed && mine.seed !== G.w.seed) mine = null; const was = mine; if (mine) { G.power = mine.power ?? 0.6; G.last = mine.last; G.lastDeg = mine.lastDeg; G.arm = mine.arm || 'ball'; view.flag(mine.flag); mine = null; } people(); controls(); theme(G.w.map); inMatch(true); if (was && was.cam) { view.eye.fromArray(was.cam[0]); view.look.fromArray(was.cam[1]); } view.frame(0.001); settled(); }
 function told(e, p) {
   if (!G || !room) return;      // the person left while the shot was still being shown
@@ -224,15 +229,22 @@ function told(e, p) {
   if (e.k === 'gold') { if (p.id === room.me) feed('+' + e.gold + ' gold' + (e.why === 'treasure' ? ', treasure!' : '')); people(); } else if (e.k === 'hurt') { if (e.n > 4) feed(p.name + ' -' + e.n); people(); }
   else if (e.k === 'heal') { feed(p.name + ' drinks up'); people(); } else if (e.k === 'shield') { feed(e.on ? p.name + ' wears a snakeskin' : p.name + '\'s snakeskin took the hit'); people(); }
   else if (e.k === 'flow') banner('The volcano breaks open!');
-  else if (e.k === 'lost') { feed(e.why === 'sea' ? p.name + ' fell into the sea!' : e.why === 'lava' ? p.name + ' fell into the lava!' : e.why === 'burn' ? p.name + ' was caught by the lava!' : p.name + ' was blown up!'); if (!e.lives) banner(p.name + ' is out'); else if (p.id === room.me) feed('You come back on your next turn'); people(); }
+  else if (e.k === 'lost') { feed(e.why === 'sea' ? p.name + ' fell into the sea!' : e.why === 'tide' ? p.name + ' was swept away by the tide!' : e.why === 'lava' ? p.name + ' fell into the lava!' : e.why === 'burn' ? p.name + ' was caught by the lava!' : p.name + ' was blown up!'); if (!e.lives) banner(p.name + ' is out'); else if (p.id === room.me) feed('You come back on your next turn'); people(); }
 }
 let bannerOff = 0; function banner(t) { $('banner').textContent = t; $('banner').classList.add('on'); clearTimeout(bannerOff); bannerOff = setTimeout(() => $('banner').classList.remove('on'), 1700); }
 function feed(t) { const d = el('div', t); $('feed').append(d); while ($('feed').children.length > 4) $('feed').firstChild.remove(); setTimeout(() => d.remove(), 2200); }
+/** What nature does next and when, under the names. Red if it means you. */
+function omen() {
+  const w = G.w; if (!w.env || G.env == null) return []; const me = w.players.find(p => p.id === room.me), here = me && me.lives > 0 && !me.down, when = G.env > 0 ? ' in ' + G.env + (G.env > 1 ? ' turns' : ' turn') : G.turn ? ' next' : ' now'; let text, bad = false;
+  if (w.map === 'frost') { if (w.blizzard) text = 'Blizzard, clears' + when; else if (w.calm === 1) text = 'Blizzard' + when; else return []; }
+  else { const up = w.swell(); text = (up > 0 ? 'Tide rises' : 'Tide falls') + when; if (up > 0 && here && me.y - up < 0.1) { bad = true; text += '. Get higher!'; } }
+  const d = el('div', text, 'plate omen' + (bad ? ' bad' : '')); return [d];
+}
 function people() {
-  if (!G) return; $('who').replaceChildren(...G.w.players.map(p => { const s = room.seats.find(s => s.id === p.id), d = el('div', null, 'p plate' + (p.id === G.turn ? ' now' : '') + (p.lives <= 0 ? ' out' : '')), i = el('i'), hp = el('s'); hp.append(el('em')); i.style.background = COLORS[p.color]; hp.style.setProperty('--hp', p.hp + '%'); const hearts = el('u', '♥'.repeat(Math.max(0, p.lives))); hearts.setAttribute('aria-label', p.lives + ' lives'); d.append(i, el('b', p.name + (p.shield ? ' ◆' : '') + (s && s.away ? ' (away)' : '')), hearts, hp); return d; }));
+  if (!G) return; $('who').replaceChildren(...G.w.players.map(p => { const s = room.seats.find(s => s.id === p.id), d = el('div', null, 'p plate' + (p.id === G.turn ? ' now' : '') + (p.lives <= 0 ? ' out' : '')), i = el('i'), hp = el('s'); hp.append(el('em')); i.style.background = COLORS[p.color]; hp.style.setProperty('--hp', p.hp + '%'); const hearts = el('u', '♥'.repeat(Math.max(0, p.lives))); hearts.setAttribute('aria-label', p.lives + ' lives'); d.append(i, el('b', p.name + (p.shield ? ' ◆' : '') + (s && s.away ? ' (away)' : '')), hearts, hp); return d; }), ...omen());
   const me = G.w.players.find(p => p.id === room.me); $('gold').replaceChildren(el('i'), String(me ? me.gold - (G.unseen || 0) : '')); $('arm').disabled = !me || me.lives <= 0;
 }
-function controls() { const a = weapon(G.arm), mine = G.state === 'aim'; $('ctl').style.visibility = mine ? '' : 'hidden'; $('deg').hidden = $('sights').hidden = !mine; $('arm').children[0].textContent = a.name; $('arm').children[1].textContent = a.cost ? a.cost + ' gold' : 'Free'; $('pow').style.visibility = INSTANT.has(a.kind) ? 'hidden' : ''; $('fire').textContent = INSTANT.has(a.kind) ? 'Use' : 'Fire'; $('mark').hidden = G.last == null; $('mark').style.left = (G.last ?? 0) * 100 + '%'; showPower(); if (!mine) $('arms').hidden = true; }
+function controls() { const a = weapon(G.arm), mine = G.state === 'aim'; $('ctl').style.visibility = mine ? '' : 'hidden'; $('deg').hidden = $('sights').hidden = !mine; $('arm').children[0].textContent = a.name; $('arm').children[1].textContent = a.cost ? cost(G.w, a) + ' gold' : 'Free'; $('pow').style.visibility = INSTANT.has(a.kind) ? 'hidden' : ''; $('fire').textContent = INSTANT.has(a.kind) ? 'Use' : 'Fire'; $('mark').hidden = G.last == null; $('mark').style.left = (G.last ?? 0) * 100 + '%'; showPower(); if (!mine) $('arms').hidden = true; }
 function trigger() {
   if (!G || slots.open || !$('arms').hidden || !$('ask').hidden) return; const a = weapon(G.arm);
   if (G.state === 'aim') { view.above = false; if (INSTANT.has(a.kind)) return send(0); G.last = G.power; send(G.power); }
@@ -247,7 +259,7 @@ for (const t of ['pointerup', 'pointercancel']) $('bar').addEventListener(t, ev 
 for (const [id, d] of [['less', -0.01], ['more', 0.01]]) { let t = 0; const stop = () => { clearInterval(t); t = 0; }; $(id).addEventListener('pointerdown', ev => { ev.preventDefault(); stop(); setPower(G.power + d); const from = Date.now(); t = setInterval(() => { if (Date.now() - from > 350) setPower(G.power + d); }, 60); }); for (const k of ['pointerup', 'pointercancel', 'pointerleave']) $(id).addEventListener(k, stop); $(id).addEventListener('click', ev => { if (ev.detail === 0) setPower(G.power + d); }); }
 $('sea').addEventListener('wheel', ev => { if (ev.ctrlKey) return ev.preventDefault(), zoomBy(Math.exp(-ev.deltaY * 0.01)); if (G && G.state === 'aim') setPower(G.power - Math.sign(ev.deltaY) * 0.01); }, { passive: false });      // (with Ctrl: also what a pinch on a touchpad sends)
 $('fire').onclick = trigger;
-$('arm').onclick = () => { if (G.state !== 'aim') return; const me = G.w.players.find(p => p.id === room.me); $('armList').replaceChildren(...WEAPONS.map(a => { const b = el('button'); b.append(el('span', a.name), el('em', a.cost || 'Free'), el('small', a.tip)); b.setAttribute('aria-pressed', a.id === G.arm); b.disabled = a.cost > me.gold; b.onclick = () => { G.arm = a.id; $('arms').hidden = true; controls(); }; return b; })); $('arms').hidden = false; };
+$('arm').onclick = () => { if (G.state !== 'aim') return; const me = G.w.players.find(p => p.id === room.me); $('armList').replaceChildren(...WEAPONS.map(a => { const b = el('button'); b.append(el('span', a.name), el('em', cost(G.w, a) || 'Free'), el('small', a.tip)); b.setAttribute('aria-pressed', a.id === G.arm); b.disabled = cost(G.w, a) > me.gold; b.onclick = () => { G.arm = a.id; $('arms').hidden = true; controls(); }; return b; })); $('arms').hidden = false; };
 $('arms').onclick = ev => { if (ev.target === $('arms')) $('arms').hidden = true; };
 $('map').onclick = () => { view.above = !view.above; };
 let sights = false; $('sights').onclick = () => { sights = !sights; view.above = false; $('sights').setAttribute('aria-pressed', sights); };      // looking along the barrel, on your own turn
@@ -306,11 +318,11 @@ function frame(now) {
     if (G.state === 'aim') { const t = (d => Math.abs(d) + (d < 0 ? '° down' : '° up'))(degOf(G.yaw, G.pitch)) + (INSTANT.has(weapon(G.arm).kind) ? '' : ', ' + Math.round(G.power * 100) + '% power') + (G.lastDeg != null ? '\nlast shot ' + G.lastDeg + '°, ' + Math.round(G.last * 100) + '%' : ''); if (t !== degWas) $('deg').textContent = degWas = t; }
     guide();
     const left = G.paused ? Infinity : G.turn ? Math.max(0, Math.ceil((G.ends - Date.now()) / 1000)) : -1; if (left !== clockWas) { clockWas = left; $('clock').textContent = G.paused ? 'Paused' : left + ' s'; $('clock').style.visibility = left < 0 ? 'hidden' : ''; $('clock').style.color = left < 11 ? '#ff9a8a' : ''; if (G.state === 'aim' && left < 6 && left > 0) sound.tick(); if (left === 0 && G.state === 'aim') { G.state = 'wait'; controls(); banner('Too slow!'); } }
-    const { x, z } = G.w.wind; $('wind').querySelector('span').textContent = Math.round(Math.hypot(x, z) * 10); view.drawMap($('map').firstChild, G.turn);
+    const { x, z } = view.windHere(); $('wind').querySelector('span').textContent = Math.round(Math.hypot(x, z) * 10); view.drawMap($('map').firstChild, G.turn, room && room.me);
   }
   const live = !!G && !!room && !$('hud').hidden; slots.frame(live && (G.state === 'wait' && !!G.turn && G.turn !== room.me || G.state === 'show' && G.by !== room.me), live); { const on = live && slots.open && G.state === 'aim'; if ($('yours').hidden === on) $('yours').hidden = !on; }
   view.magnify = G && G.state === 'aim' && !view.sights ? pinched : 1;
-  view.frame(dt); if (G && !$('hud').hidden) { $('arrow').style.visibility = Math.hypot(G.w.wind.x, G.w.wind.z) < 0.05 ? 'hidden' : ''; $('arrow').setAttribute('transform', `rotate(${(view.windTurn() * 57.3).toFixed(1)})`); } if (view.frozen !== cine) { cine = view.frozen; $('hud').classList.toggle('cine', cine); note('kill', cine ? 'time stops' : 'time goes on'); }
+  view.frame(dt); if (G && !$('hud').hidden) { $('arrow').style.visibility = (w => Math.hypot(w.x, w.z) < 0.05)(view.windHere()) ? 'hidden' : ''; $('arrow').setAttribute('transform', `rotate(${(view.windTurn() * 57.3).toFixed(1)})`); } if (view.frozen !== cine) { cine = view.frozen; $('hud').classList.toggle('cine', cine); note('kill', cine ? 'time stops' : 'time goes on'); }
 }
 addEventListener('pagehide', () => { if (!moving && room && room.net) room.net.close(); });
 document.fonts && document.fonts.load('30px "Lilita One"').then(() => { if (G) G.w.players.forEach(p => view.tag(p)); }).catch(() => {});

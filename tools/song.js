@@ -43,7 +43,23 @@ export const SONGS = {
   frost: { title: 'Frostfang', beat: 6, e: 0.24, style: 'waltz', parts: {
     A: ['B4:2 E5:2 F#5:2', 'G5:3 F#5:1 E5:2', 'D5:2 F#5:2 A5:2', 'G5:4 r:2', 'E5:2 G5:2 C6:2', 'B5:3 A5:1 G5:2', 'F#5:2 D#5:2 B4:2', 'E5:5 r:1'],
     B: ['B5:3 C6:1 B5:2', 'A5:2 F#5:2 D5:2', 'G5:3 A5:1 B5:2', 'E5:4 r:2', 'C5:2 E5:2 A5:2', 'G5:2 F#5:2 E5:2', 'D#5:2 F#5:2 A5:2', 'B5:4 r:2'] },
-    chords: { A: 'Em Em D G C Em B Em', B: 'G D G Em Am C B B' }, form: [['A', 'bell', 'calm'], ['A', 'bell choir'], ['B', 'whistle bell'], ['B', 'horn choir bell'], ['A', 'box bell']] } };
+    chords: { A: 'Em Em D G C Em B Em', B: 'G D G Em Am C B B' }, form: [['A', 'bell', 'calm'], ['A', 'bell choir'], ['B', 'whistle bell'], ['B', 'horn choir bell'], ['A', 'box bell']] },
+  tide: { title: 'Ebb and Venom', beat: 6, e: 0.2, style: 'waltz', parts: {
+    A: ['D5:2 F#5:2 A5:2', 'B5:3 A5:1 F#5:2', 'G5:2 E5:2 C#5:2', 'D5:4 r:2', 'F#5:2 A5:2 D5:2', 'E5:3 F#5:1 G5:2', 'F#5:2 E5:2 C#5:2', 'D5:5 r:1'],
+    B: ['B4:2 D5:2 F#5:2', 'G5:3 F#5:1 E5:2', 'A5:2 F#5:2 D5:2', 'E5:4 r:2', 'B5:2 A5:2 G5:2', 'F#5:2 D5:2 B4:2', 'C#5:2 E5:2 G5:2', 'A5:4 r:2'] },
+    chords: { A: 'D G A D D Em A D', B: 'Bm G D A G Bm A A' }, form: [['A', 'box'], ['A', 'whistle bell'], ['B', 'choir bell', 'calm'], ['B', 'box whistle'], ['A', 'box bell']] },
+  wreck: { title: 'The Drowned Fleet', beat: 8, e: 0.225, style: 'drive', parts: {
+    A: ['A4:3 B4:1 C5:2 E5:2', 'D5:2 C5:1 B4:1 A4:4', 'F4:3 G4:1 A4:2 C5:2', 'B4:6 r:2', 'E5:3 D5:1 C5:2 A4:2', 'G4:2 B4:2 D5:3 r:1', 'F5:2 E5:1 D5:1 B4:2 G#4:2', 'A4:6 r:2'],
+    B: ['C5:2 E5:2 A5:3 G5:1', 'F5:2 E5:1 D5:1 C5:4', 'D5:2 F5:2 A5:2 F5:2', 'E5:6 r:2', 'C5:1 D5:1 E5:2 G5:2 E5:2', 'D5:2 B4:2 G4:3 r:1', 'B4:1 C5:1 D5:2 G#4:2 B4:2', 'A4:6 r:2'] },
+    chords: { A: 'Am Dm F E Am G Dm/E Am', B: 'Am F Dm E C G E Am' }, form: [['A', 'choir', 'calm'], ['A', 'horn box'], ['B', 'whistle bell'], ['B', 'box whistle choir']] },
+  fort: { title: 'Powder and Scales', beat: 8, e: 0.18, style: 'march', parts: {
+    A: ['G4:2 D5:3 C5:1 A#4:2', 'A4:2 A#4:1 C5:1 D5:4', 'D#5:3 D5:1 C5:2 A#4:2', 'A4:6 r:2', 'A#4:2 D5:2 G5:3 F5:1', 'D#5:2 D5:1 C5:1 A#4:2 G4:2', 'C5:2 A4:2 F#4:2 A4:2', 'G4:6 r:2'],
+    B: ['G5:3 A5:1 A#5:2 G5:2', 'F5:3 D#5:1 D5:4', 'D#5:2 F5:2 G5:2 C5:2', 'D5:6 r:2', 'A#5:2 A5:1 G5:1 F5:2 D5:2', 'D#5:3 D5:1 C5:2 D#5:2', 'D5:1 D5:1 D5:2 F#5:2 A5:2', 'G5:6 r:2'] },
+    chords: { A: 'Gm D Cm D Gm Cm D Gm', B: 'Gm A# Cm D A# Cm D Gm' }, form: [['A', 'horn'], ['A', 'whistle'], ['B', 'horn whistle'], ['A', 'horn box'], ['B', 'horn box whistle']] },
+  twister: { title: 'Round and Round She Goes', beat: 6, e: 0.15, style: 'jig', parts: {
+    A: ['E5:1 G5:1 B5:1 G5:1 E5:1 B4:1', 'D#5:1 F#5:1 B5:1 F#5:1 D#5:1 B4:1', 'E5:1 G5:1 C6:1 G5:1 E5:1 C5:1', 'B4:3 B5:2 r:1', 'A5:1 G5:1 F#5:1 E5:1 D5:1 C5:1', 'B4:1 C5:1 D5:1 E5:1 F#5:1 G5:1', 'F#5:2 D#5:1 B4:2 D#5:1', 'E5:5 r:1'],
+    B: ['B5:3 G5:2 E5:1', 'A5:3 F#5:2 D5:1', 'G5:2 A5:1 B5:2 G5:1', 'F#5:5 r:1', 'E5:1 F#5:1 G5:1 A5:1 B5:1 C6:1', 'B5:1 A5:1 G5:1 F#5:1 E5:1 D5:1', 'D#5:1 E5:1 F#5:1 A5:1 F#5:1 D#5:1', 'E5:5 r:1'] },
+    chords: { A: 'Em B C B Am G B Em', B: 'Em D G B Am Em B Em' }, form: [['A', 'box'], ['A', 'whistle box'], ['B', 'reed horn'], ['A', 'choir', 'calm'], ['B', 'horn box'], ['B', 'whistle box horn']] } };
 // What goes on under the tune, in eighths from the start of the bar: bass notes, plucked chords, and drums (when, how loud; lo: big drum, mid: hand or snare, hi: shaker).
 const STYLES = {
   jig: { bass: [0, 3], pluck: [1, 2, 4, 5], lo: [[0, 0.5], [3, 0.28]], mid: [[3, 0.16]], hi: [2, 5], fill: [3, 4, 4.5, 5, 5.5] },

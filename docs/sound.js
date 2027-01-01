@@ -1,8 +1,8 @@
 // Every sound but the song is made here, so there are no other sound files. Nothing plays before the first tap: browsers do not allow it.
-import { note } from './diag.js?v=2701010616';
+import { note } from './diag.js?v=2701010709';
 // Songs (tools/song.js): one for the menu and one for each map, loaded when needed. Each file holds half a second of itself before and after one
 // full round, so the jump back is never heard. Here: the seconds of one round.
-export const ROUNDS = { menu: 69.888, cove: 47.52, twins: 51.2, ring: 53.76, isles: 55.2, ridge: 51.2, volcano: 52.8, desert: 60.8, frost: 57.6 }; const LEAD = 0.5;
+export const ROUNDS = { menu: 69.888, cove: 47.52, twins: 51.2, ring: 53.76, isles: 55.2, ridge: 51.2, volcano: 52.8, desert: 60.8, frost: 57.6, tide: 48, wreck: 57.6, fort: 57.6, twister: 43.2 }; const LEAD = 0.5;
 let startAt = 0, startName = '', began = 0, want = 'menu', playing = '', heard = -1, heardAt = 0, song = null, songName = '', ctx = null, tune = null, tuneOut = null, calm = false, making = false, out = null, hiss = null;
 export let muted = false; try { muted = localStorage.cannonMute === '1'; } catch (e) {}
 export function setMuted(on) { muted = on; try { localStorage.cannonMute = on ? '1' : ''; } catch (e) {} if (out) out.gain.value = on ? 0 : 0.7; }
@@ -61,8 +61,10 @@ export const play = {
   clang() { [1210, 1730, 2590].forEach(f => tone(f, f * 0.99, 0.5, 0.16, 'triangle')); noise(0.1, 0.4, 6000, 2000); },
   broadside() { for (let i = 0; i < 7; i++) setTimeout(() => { noise(0.4, 0.35, 900, 80); tone(85, 32, 0.35, 0.35); }, i * 130); },
   thunder() { setTimeout(() => noise(1.9, 0.5, 420, 40), 500 + Math.random() * 900); },
-  /** Time stands still: the music sinks away, a long breath, a heart beating, and a rise into the hit. */
-  slowmo(long) { hush = performance.now() + long * 1000; fade(); setTimeout(fade, long * 1000 + 60); noise(0.9, 0.5, 2600, 90); tone(210, 42, 0.9, 0.5); for (let t = 0.7; t < long - 0.4; t += 0.72) { tone(62, 40, 0.16, 0.9, 'sine', t); tone(56, 36, 0.18, 0.6, 'sine', t + 0.2); } setTimeout(() => noise(0.7, 0.35, 120, 3200), Math.max(0, long - 0.7) * 1000); },
+  /** Time stands still: the music sinks away, a long breath, and a rise into the hit. */
+  slowmo(long) { hush = performance.now() + long * 1000; fade(); setTimeout(fade, long * 1000 + 60); noise(0.9, 0.5, 2600, 90); tone(210, 42, 0.9, 0.5); setTimeout(() => noise(0.7, 0.35, 120, 3200), Math.max(0, long - 0.7) * 1000); },
+  howl() { noise(2.6, 0.28, 500, 1100, 'bandpass'); tone(310, 250, 2.2, 0.035, 'sine'); tone(210, 330, 2.4, 0.03, 'sine', 0.3); },
+  whirl() { noise(0.9, 0.7, 300, 2600, 'bandpass'); tone(140, 520, 0.8, 0.18, 'triangle'); },
   rumble() { noise(1.3, 0.9, 260, 60); tone(48, 70, 1.1, 0.5); },
   dud() { tone(190, 120, 0.22, 0.25, 'triangle'); tone(140, 80, 0.3, 0.25, 'triangle', 0.16); },
   tease() { for (let i = 0; i < 8; i++) tone(420 + i * 55, 440 + i * 55, 0.07, 0.14, 'square', i * 0.13); },

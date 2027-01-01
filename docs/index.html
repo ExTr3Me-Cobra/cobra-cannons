@@ -96,6 +96,7 @@ textarea{width:100%;font:500 16px/1.4 system-ui,sans-serif;padding:11px;border:2
 #who{position:absolute;top:var(--t);left:var(--l);display:flex;flex-direction:column;gap:5px;max-width:44vw}
 .p{display:grid;grid-template-columns:14px minmax(0,1fr) auto;gap:2px 7px;align-items:center;padding:5px 10px 6px;font-size:15px;line-height:1.1;border:2px solid transparent}.p.now{border-color:var(--sun)}.p.out{opacity:.45}
 .p i{width:14px;height:14px;border-radius:50%}.p b{font-weight:400;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.p u{text-decoration:none;color:#ff8d8d;letter-spacing:1px}.p s{grid-column:1/4;height:5px;border-radius:3px;background:rgba(255,255,255,.22);overflow:hidden}.p s em{display:block;height:100%;width:var(--hp);background:#5fe36b;transition:width .3s}
+.omen{align-self:flex-start;padding:5px 10px;font-size:14px;line-height:1.15}.omen.bad{background:#b3261e}
 #right{position:absolute;top:var(--t);right:var(--r);display:flex;flex-direction:column;align-items:flex-end;gap:7px}
 #sight{position:absolute;left:50%;top:50%;width:min(34vmin,210px);transform:translate(-50%,-50%);opacity:.8}#sight svg{display:block;width:100%}#sights[aria-pressed=true]{background:var(--sun);color:var(--ink)}#map{width:clamp(96px,25vmin,170px);aspect-ratio:1;padding:3px;border:0;border-radius:18px;box-shadow:none;background:var(--ink);min-height:0}#map canvas{width:100%;height:100%;display:block;border-radius:15px}#map:active{transform:none}
 #wind{display:flex;align-items:center;gap:7px;padding:4px 11px;font-size:16px}#wind svg{width:30px;height:30px}
@@ -146,7 +147,7 @@ textarea{width:100%;font:500 16px/1.4 system-ui,sans-serif;padding:11px;border:2
 <div id="locked" class="screen veil" hidden><div class="card"><h2 id="kTitle"></h2><div class="small">This room is private. Ask the host for the four digits.</div><input id="codeIn" maxlength="4" inputmode="numeric" pattern="[0-9]*" placeholder="0000" aria-label="Room code" autocomplete="off"><div class="small" id="kNote" role="status"></div><div class="row"><button class="soft" id="kBack">Back</button><button class="go" id="kGo">Join</button></div></div></div>
 <div id="report" class="screen veil" hidden><div class="card"><h2>Report a problem</h2><div class="small">Say what went wrong. It is sent with a picture of the game and a log of what happened just before.</div><textarea id="rText" rows="4" maxlength="600" placeholder="What happened?" aria-label="What happened?"></textarea><div class="small" id="rNote" role="status"></div><div class="row"><button class="soft" id="rBack">Back</button><button class="go" id="rSend">Send</button></div></div></div>
 <div id="ask" class="screen veil" hidden><div class="card"><h2>The match goes on</h2><div class="row"><button class="soft" id="mute"></button><button class="soft" data-music></button></div><button class="soft" data-report>Report a problem</button><div class="small" id="askNote"></div><div class="row"><button class="soft" id="askNo">Stay</button><button class="go" id="askYes">Leave match</button></div></div></div>
-<script type="module" src="diag.js?v=2701010616"></script>
-<script type="module" src="main.js?v=2701010616"></script>
+<script type="module" src="diag.js?v=2701010709"></script>
+<script type="module" src="main.js?v=2701010709"></script>
 </body>
 </html>
