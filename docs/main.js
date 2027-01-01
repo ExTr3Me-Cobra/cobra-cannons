@@ -1,15 +1,15 @@
 // The screens, the controls, and what each device does with what the host tells it.
-import { machine } from './slots.js?v=2701010709';
-import { cost, WEAPONS, INSTANT, weapon, MAPS, MEDIUM, LARGE, SKIES, COLORS, GUIDES, path, newMatch, unpack, MAX_PITCH, lowest, points } from './sim.js?v=2701010709';
-import { note, pic, vitals, send as sendLog, on as logOn, setOn as setLog, BUILD } from './diag.js?v=2701010709';
-import { keepAwake, awakeState } from './awake.js?v=2701010709';
-import { freshen, newer, fetched, moveTo, settled, carry, carried } from './update.js?v=2701010709';
-import { View } from './view.js?v=2701010709';
-import { Host } from './host.js?v=2701010709';
-import { isPrivate, roomName, opens, HostRoom, joinRoom, takeLink, openRooms, sweepLeft, signIn, signedIn, who, invite, hasKey, canOnline, device, VERSION } from './net.js?v=2701010709';
-import { skinStart } from './skin.js?v=2701010709';
-import { fill, inApp, ios, needsHome, addHome, keepInvite, keptInvite } from './home.js?v=2701010709';
-import { play as sound, wake, muted, setMuted, music, setMusic, theme, inMatch, tuneState } from './sound.js?v=2701010709';
+import { machine } from './slots.js?v=2701010745';
+import { cost, WEAPONS, INSTANT, weapon, MAPS, MEDIUM, LARGE, SKIES, COLORS, GUIDES, path, newMatch, unpack, MAX_PITCH, lowest, points } from './sim.js?v=2701010745';
+import { note, pic, vitals, send as sendLog, on as logOn, setOn as setLog, BUILD } from './diag.js?v=2701010745';
+import { keepAwake, awakeState } from './awake.js?v=2701010745';
+import { freshen, newer, fetched, moveTo, settled, carry, carried } from './update.js?v=2701010745';
+import { View } from './view.js?v=2701010745';
+import { Host } from './host.js?v=2701010745';
+import { isPrivate, roomName, opens, HostRoom, joinRoom, takeLink, openRooms, sweepLeft, signIn, signedIn, who, invite, hasKey, canOnline, device, VERSION } from './net.js?v=2701010745';
+import { skinStart } from './skin.js?v=2701010745';
+import { fill, inApp, ios, needsHome, addHome, keepInvite, keptInvite } from './home.js?v=2701010745';
+import { play as sound, wake, muted, setMuted, music, setMusic, theme, inMatch, tuneState } from './sound.js?v=2701010745';
 
 const $ = id => document.getElementById(id), el = (tag, text, cls) => { const e = document.createElement(tag); if (text != null) e.textContent = text; if (cls) e.className = cls; return e; };
 const SCREENS = ['home', 'menu', 'sign', 'online', 'list', 'lobby', 'hud', 'over', 'ask'], show = id => { for (const s of SCREENS) $(s).hidden = s !== id; $('arms').hidden = $('locked').hidden = true; };

@@ -1,7 +1,8 @@
 // Draws the island, the sea, the cannons and the explosions, and shows the list of events the host sends (see sim.js).
 import * as T from './lib/three.js?h=865732442';
-import { N, SIZE, CELL, HALF, COLORS, BED, seat, points, muzzle, lowest, rng, INSTANT, weapon, kill, KILL_S } from './sim.js?v=2701010709';
-import { play as sound } from './sound.js?v=2701010709';
+import { Built, mast as rig } from './built.js?v=2701010745';
+import { N, SIZE, CELL, HALF, COLORS, BED, seat, points, muzzle, lowest, rng, INSTANT, weapon, kill, KILL_S } from './sim.js?v=2701010745';
+import { play as sound } from './sound.js?v=2701010745';
 
 // The three kinds of weather: the sky from top to horizon, the three layers of a cloud, the haze, the light, and the sea (shallow, deep).
 const LOOKS = {
@@ -22,8 +23,9 @@ function snowy(y, up, v, d) {
 function cave(y, v, d) { const l = LAYER[((Math.floor(y * 1.3 + v * 0.6) % 4) + 4) % 4] * 1.3; tone[0] = mix(0.56 + l + v * 0.05, 0.4, d); tone[1] = mix(0.74 + l + v * 0.04, 0.42, d); tone[2] = mix(0.9 + l * 0.6, 0.5, d); return tone; }
 /** The colors of the maps people or the sea had a hand in. k: the spot, y: its height as it was before any tide. */
 function strange(w, k, x, z, y, up, v, d) {
-  const s = w.stuff ? w.stuff[k] : 0, grass = clamp((y - 1 - v * 0.5) / 0.7, 0, 1), rock = clamp((0.8 - up) / 0.12, 0, 1); let r, g, b;
-  if (s === 1) { const c = ((Math.floor(y * 1.3) + Math.floor((x + z) * 0.55 + (Math.floor(y * 1.3) % 2) * 0.5)) % 2 ? 0.05 : -0.03) + v * 0.05; r = 0.63 + c; g = 0.6 + c; b = 0.57 + c; }
+  const s = w.stuff && !(w.deck && y <= w.hold[k] + 0.01 && w.h[k] > w.hold[k] + 0.3) ? w.stuff[k] : 0, grass = clamp((y - 1 - v * 0.5) / 0.7, 0, 1), rock = clamp((0.8 - up) / 0.12, 0, 1); let r, g, b;
+  if (s === 1) { const c = -0.16 + ((Math.floor(y * 1.3) + Math.floor((x + z) * 0.55 + (Math.floor(y * 1.3) % 2) * 0.5)) % 2 ? 0.05 : -0.03) + v * 0.05; r = 0.63 + c; g = 0.6 + c; b = 0.57 + c; }
+  else if (s === 2 && w.deck) { const c = Math.sin(x * 2.3 + z * 1.1) * 0.05 + v * 0.07; r = 0.27 + c; g = 0.18 + c * 0.8; b = 0.12 + c * 0.6; d *= 0.3; }      // the splintered inside of a ship
   else if (s === 2) { const c = (Math.floor(x * 0.9 + z * 0.5) % 2 ? 0.05 : -0.03) + v * 0.06, old = clamp((1.2 - y) / 1.5, 0, 1); r = mix(0.56 + c, 0.34, old); g = mix(0.4 + c, 0.38, old); b = mix(0.27 + c, 0.24, old); }
   else if (w.map === 'tide') { const wet = clamp((3.9 - y) / 2.2, 0, 1), green = clamp((y - 4.5 - v * 0.6) / 0.8, 0, 1); r = mix(mix(0.95, 0.77, wet), 0.38 + v * 0.06, green); g = mix(mix(0.83, 0.66, wet), 0.64, green); b = mix(mix(0.56, 0.47, wet), 0.24, green); r = mix(r, 0.5, rock * 0.8); g = mix(g, 0.44, rock * 0.8); b = mix(b, 0.38, rock * 0.8); }
   else if (w.map === 'wreck') { const weed = clamp((Math.sin(x * 0.21 + 2) * Math.cos(z * 0.17) - 0.25) * 2, 0, 0.6) * clamp((3 - y) / 2, 0, 1); r = mix(0.84 + v * 0.03, 0.42, weed); g = mix(0.77 + v * 0.03, 0.5, weed); b = mix(0.58, 0.28, weed); const t = clamp((y - 4.4) / 1, 0, 0.8); r = mix(r, 0.5, t); g = mix(g, 0.62, t); b = mix(b, 0.3, t); }
@@ -177,7 +179,7 @@ export class View {
   }
   /** What only some maps have: powder barrels, the twister. */
   #extras() {
-    const w = this.w; this.kegs = null; this.funnel = null;
+    const w = this.w; this.kegs = null; this.funnel = null; this.built = w.deck ? new Built(w, this.stage) : null;
     if (w.kegs.length) { const wood = new T.MeshLambertMaterial({ color: 0x8c2f22 }), band = new T.MeshLambertMaterial({ color: 0x25242b }), one = geo => { const m = new T.InstancedMesh(geo, geo.band ? band : wood, w.kegs.length); m.castShadow = true; m.frustumCulled = false; this.stage.add(m); return m; }, rings = new T.CylinderGeometry(0.8, 0.8, 0.22, 12); rings.band = true; const low = new T.CylinderGeometry(0.8, 0.8, 0.22, 12).translate(0, -0.95, 0); low.band = true; this.kegs = [one(new T.LatheGeometry([[0, 0], [0.62, 0], [0.82, 0.85], [0.62, 1.7], [0, 1.7]].map(([x, y]) => new T.Vector2(x, y)), 12).translate(0, -0.85, 0)), one(rings.translate(0, 0.45, 0)), one(low.translate(0, 0.5, 0))]; }
     if (w.twist) this.#twister(w.twist);
   }
@@ -198,11 +200,11 @@ export class View {
   ground(e) {
     const part = e && e.r && !this.rise && this.w.N > 161; this.rise = null;
     const w = this.w, { N } = w, desert = w.map === 'desert', frost = w.map === 'frost', odd = ODD.has(w.map), pos = this.geo.attributes.position, nor = this.geo.attributes.normal, col = this.geo.attributes.color, h = w.h;
-    const lo = v => part ? Math.max(0, Math.floor((v - e.r + w.HALF) / CELL) - 2) : 0, hi = v => part ? Math.min(N, Math.ceil((v + e.r + w.HALF) / CELL) + 3) : N, j0 = lo(part && e.z), j1 = hi(part && e.z), i0 = lo(part && e.x), i1 = hi(part && e.x);
-    const roof = w.roof;
+    const lo = v => part ? Math.max(0, Math.floor((v - e.r + w.HALF) / CELL) - 4) : 0, hi = v => part ? Math.min(N, Math.ceil((v + e.r + w.HALF) / CELL) + 5) : N, j0 = lo(part && e.z), j1 = hi(part && e.z), i0 = lo(part && e.x), i1 = hi(part && e.x);
+    const roof = w.roof, seen = w.deck ? this.built.under(h) : null;      /* under a whole ship: the sea floor, as the ship itself is made of boards */
     for (let j = j0; j < j1; j++) for (let i = i0; i < i1; i++) {
-      const k = j * N + i, y = h[k]; pos.array[k * 3 + 1] = y;
-      const inn = roof && roof[k], tall = roof && !inn ? n => roof[n] && y > w.under[n] - 1 ? w.over[n] : h[n] : n => h[n]; const nx = tall(i ? k - 1 : k) - tall(i < N - 1 ? k + 1 : k), nz = tall(j ? k - N : k) - tall(j < N - 1 ? k + N : k), l = 1 / Math.sqrt(nx * nx + nz * nz + 4 * CELL * CELL), up = 2 * CELL * l; nor.array[k * 3] = nx * l; nor.array[k * 3 + 1] = up; nor.array[k * 3 + 2] = nz * l;
+      const k = j * N + i, y = seen ? seen(k) : h[k]; pos.array[k * 3 + 1] = y;
+      const inn = roof && roof[k], tall = roof && !inn ? n => roof[n] && y > w.under[n] - 1 ? w.over[n] : h[n] : seen || (n => h[n]); const nx = tall(i ? k - 1 : k) - tall(i < N - 1 ? k + 1 : k), nz = tall(j ? k - N : k) - tall(j < N - 1 ? k + N : k), l = 1 / Math.sqrt(nx * nx + nz * nz + 4 * CELL * CELL), up = 2 * CELL * l; nor.array[k * 3] = nx * l; nor.array[k * 3 + 1] = up; nor.array[k * 3 + 2] = nz * l;
       const v = ((i * 7919 + j * 104729) % 13) / 13, grass = clamp((y - 1 - v * 0.5) / 0.7, 0, 1), rock = clamp((0.8 - up) / 0.12, 0, 1), high = clamp((y - 6) / 8, 0, 1), d = w.dirt[k];
       let r = mix(0.93, mix(0.30, 0.52, high) + v * 0.05, grass), g = mix(0.78, mix(0.62, 0.66, high) + v * 0.05, grass), b = mix(0.47, mix(0.14, 0.2, high), grass);
       if (desert) {      // sand, darker up the dunes, green only by the water, and red rock in layers
@@ -215,7 +217,7 @@ export class View {
       } else if (odd) { [r, g, b] = strange(w, k, i * CELL - w.HALF, j * CELL - w.HALF, y + w.sunk, up, v, d); } else { r = mix(r, 0.50 + v * 0.05, rock); g = mix(g, 0.42 + v * 0.04, rock); b = mix(b, 0.34, rock); r = mix(r, 0.42, d); g = mix(g, 0.27, d); b = mix(b, 0.15, d); } if (w.ash[k]) { const a = Math.min(1, w.ash[k]); r = mix(r, 0.2 + v * 0.07, a); g = mix(g, 0.17 + v * 0.05, a); b = mix(b, 0.18 + v * 0.05, a); }
       col.array[k * 3] = r * r; col.array[k * 3 + 1] = g * g; col.array[k * 3 + 2] = b * b;
     }
-    const frame = this.gl.info.render.frame; if (!part) this.whole = frame; for (const a of [pos, nor, col]) { if (!part) a.clearUpdateRanges(); else if (this.whole !== frame) a.addUpdateRange(j0 * N * 3, (j1 - j0) * N * 3); a.needsUpdate = true; } this.deep.image.data.set(h); this.deep.needsUpdate = true; this.#pools(); this.setPalms(); this.setKegs(); this.mapOld = true; this.setChests(); this.#roof(e);
+    const frame = this.gl.info.render.frame; if (!part) this.whole = frame; for (const a of [pos, nor, col]) { if (!part) a.clearUpdateRanges(); else if (this.whole !== frame) a.addUpdateRange(j0 * N * 3, (j1 - j0) * N * 3); a.needsUpdate = true; } this.deep.image.data.set(h); this.deep.needsUpdate = true; this.#pools(); this.setPalms(); this.setKegs(); if (this.built) this.built.set(e); this.mapOld = true; this.setChests(); this.#roof(e);
   }
   /** The mountain over the cave: its top, its under side, and the edge where it ends in the open. Made anew when a change touches it. */
   #roof(e) {
@@ -247,8 +249,7 @@ export class View {
     const make = (list, side) => { const g = new T.BufferGeometry(), p = [], c = []; for (const [a, b, d, tint] of list) { p.push(...a, ...b, ...d); c.push(...tint, ...tint, ...tint); } g.setAttribute('position', new T.BufferAttribute(new Float32Array(p), 3)); g.setAttribute('color', new T.BufferAttribute(new Float32Array(c.map(v => v * v)), 3)); g.computeVertexNormals(); const m = new T.InstancedMesh(g, new T.MeshLambertMaterial({ vertexColors: true, side }), Math.max(1, this.w.palms.length)); m.castShadow = true; m.frustumCulled = false; this.stage.add(m); return m; };
     this.trees = [make(trunk, T.DoubleSide), make(leaf, T.DoubleSide)]; this.cacti = []; this.firs = []; this.masts = [];
     if (this.w.palms.some(p => p.m)) {      // a mast: a pole, two yards across, and what is left of a sail
-      const mast = [], beam = (a, b, r, c) => { const d = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], flat = Math.abs(d[1]) < Math.abs(d[0]), q = (p, t, r) => flat ? [p[0], p[1] + Math.cos(t) * r, p[2] + Math.sin(t) * r] : [p[0] + Math.cos(t) * r, p[1], p[2] + Math.sin(t) * r]; for (let s = 0; s < 6; s++) { const t = s / 6 * 6.283, u = (s + 1) / 6 * 6.283, k = c.map(v => v * (s % 2 ? 1 : 0.84)); tri(mast, q(a, t, r), q(b, t, r * 0.7), q(b, u, r * 0.7), k); tri(mast, q(a, t, r), q(b, u, r * 0.7), q(a, u, r), k); } }, wood = [0.45, 0.31, 0.2], cloth = [0.86, 0.82, 0.7], old = [0.7, 0.66, 0.55];
-      beam([0, -1, 0], [0, 11, 0], 0.3, wood); beam([-3.6, 8.9, 0.2], [3.6, 9.1, 0.2], 0.16, wood); beam([-2.9, 5, 0.2], [2.9, 4.9, 0.2], 0.16, wood); const sag = (x, y) => [x, y, 0.3 + 0.9 * Math.sin((9 - y) / 4 * 3.1) * Math.cos(x * 0.35)]; for (const [x0, x1, y1] of [[-3.3, -1.8, 6.1], [-1.8, -0.4, 5.1], [0.5, 1.5, 7.2], [1.5, 3.2, 5.3]]) { const m = (x0 + x1) / 2, ym = (9 + y1) / 2; tri(mast, sag(x0, 9), sag(x1, 9), sag(x1, ym), cloth); tri(mast, sag(x0, 9), sag(x1, ym), sag(x0, ym), old); tri(mast, sag(x0, ym), sag(x1, ym), sag(m, y1), cloth); }
+      const mast = []; rig(mast);
       this.masts = [make(mast, T.DoubleSide)];
     }
     if (this.w.palms.some(p => p.f)) {      // a fir: four skirts on a trunk, each with snow on it
@@ -431,10 +432,17 @@ export class View {
   #open(a, b) { const n = Math.ceil(a.distanceTo(b) / 1.2); for (let i = 1; i < n; i++) { const f = i / n; if (this.w.solid(mix(a.x, b.x, f), mix(a.y, b.y, f), mix(a.z, b.z, f))) return false; } return true; }
   /** In the cave the camera comes as close to what it looks at as the walls make it. */
   #clearWay(from, eye) { const w = this.w; if (!w.den || !w.inside(from.x, from.z, from.y)) return; const d = Math.hypot(eye.x - from.x, eye.y - from.y, eye.z - from.z); let good = 0.5; for (let s = 1; s <= d; s += 0.5) { const f = s / d; if (w.solid(mix(from.x, eye.x, f), mix(from.y, eye.y, f), mix(from.z, eye.z, f), 0.6)) break; good = s; } if (good + 0.5 < d) { const f = good / d; eye.set(mix(from.x, eye.x, f), mix(from.y, eye.y, f), mix(from.z, eye.z, f)); } }
+  /** From where the camera is to behind the next cannon, in one move: over the hills between, turning the short way round. */
+  #glide(dt, eye, look) {
+    let g = this.going; const turn = (a, b) => { const x = b.x - a.x, y = b.y - a.y, z = b.z - a.z, l = Math.hypot(x, y, z) || 1; return { yaw: Math.atan2(x, z), up: Math.asin(y / l) }; };
+    if (!g) { const a = this.eye.clone(), d = a.distanceTo(eye); let lift = Math.min(9, d * 0.09); for (let i = 1; i < 20; i++) { const f = i / 20; lift = Math.max(lift, (Math.max(0, this.w.at(mix(a.x, eye.x, f), mix(a.z, eye.z, f), 99)) + 4 - mix(a.y, eye.y, f)) / (4 * f * (1 - f))); } const from = turn(a, this.look), swing = Math.abs(turnTo(0, turn(eye, look).yaw - from.yaw, 1)); g = this.going = { a, t: 0, long: clamp(0.8 + d / 110 + swing * 0.32, 1, 2.3), lift: Math.min(lift, 60), from }; }
+    g.t += dt; const u = Math.min(1, g.t / g.long), f = u * u * u * (u * (u * 6 - 15) + 10), to = turn(eye, look), yaw = turnTo(g.from.yaw, to.yaw, f), up = mix(g.from.up, to.up, f); if (u >= 1) this.going = null; if (u >= 1) return f;
+    eye.set(mix(g.a.x, eye.x, f), mix(g.a.y, eye.y, f) + g.lift * 4 * f * (1 - f), mix(g.a.z, eye.z, f)); look.set(eye.x + Math.sin(yaw) * Math.cos(up) * 18, eye.y + Math.sin(up) * 18, eye.z + Math.cos(yaw) * Math.cos(up) * 18); return f;
+  }
   #camera(dt) {
     let eye, look, pace = 4, head = null; const c = this.focus && this.cannons.get(this.focus), down = this.sights && c && !this.run && !this.above && this.mode === 'aim', big = this.magnify, zoom = down ? 0.72 : 1 / Math.max(1, big), away = 1 / Math.min(1, big);
     if (this.zoom !== zoom) { this.zoom = Math.abs(this.zoom - zoom) < 0.002 ? zoom : mix(this.zoom, zoom, 1 - Math.exp(-9 * dt)); this.cam.fov = this.wide * this.zoom; this.cam.updateProjectionMatrix(); }
-    if (!down) this.near = 0;
+    if (!down) this.near = 0; const fresh = c && !this.run && this.went !== this.focus; this.went = this.run ? null : this.focus; if (this.run || this.above || down || !c) this.going = null;
     if (down) {      // iron sights: a camera on the mouth of the barrel, at the very spot and in the very direction the ball leaves, as tilted as the cannon is. It is fixed there once it has arrived
       const d = points(this.w, c, c.yaw, c.tilt), u = points(this.w, c, c.yaw, c.tilt + Math.PI / 2), at = muzzle(this.w, c, c.yaw, c.tilt);
       this.near = Math.min(1, this.near + dt * 2.5); const k = this.near >= 1 ? 1 : 1 - Math.exp(-20 * dt); this.eye.lerp(at, k); this.look.lerp(V(at.x + d.x * 40, at.y + d.y * 40, at.z + d.z * 40), k); this.cam.up.lerp(V(u.x, u.y, u.z), k).normalize(); this.cam.position.copy(this.eye); this.cam.lookAt(this.look); return;
@@ -448,7 +456,9 @@ export class View {
       const a = this.track.a = turnTo(this.track.a, to, 1 - Math.exp(-14 * dt)), sin = Math.sin(a), cos = Math.cos(a); this.way = [sin, cos]; eye = V(p.x - sin * 9, p.y + 1.3, p.z - cos * 9); look = V(p.x + sin * 9, p.y + 1.3, p.z + cos * 9); pace = 7; this.#clearWay(p, eye); }
     else if (this.run && this.seen) { const [a, b] = this.way || [0, 1]; eye = V(this.seen.x - a * 17, Math.max(this.seen.y, 0) + 10, this.seen.z - b * 17); look = this.seen; pace = 2.5; this.#clearWay(V(this.seen.x, this.seen.y + 1, this.seen.z), eye); }
     else if (c && this.mode !== 'spin') {       // behind the cannon, and as tilted as the ground it stands on: the cannon is always straight on the screen, and the world leans
-      const d = points(this.w, c, c.yaw, 0), u = head = seat(this.w, c.x, c.z, c.y), rise = c.tilt ?? c.pitch, high = 1 + rise * (rise > 0 ? 5 : 9); eye = this.#behind(c, d, u, away); look = V(c.x + d.x * 18 + u.x * high, c.y + d.y * 18 + u.y * high, c.z + d.z * 18 + u.z * high); pace = 7; }
+      const d = points(this.w, c, c.yaw, 0), u = head = seat(this.w, c.x, c.z, c.y), rise = c.tilt ?? c.pitch, high = 1 + rise * (rise > 0 ? 5 : 9); eye = this.#behind(c, d, u, away); look = V(c.x + d.x * 18 + u.x * high, c.y + d.y * 18 + u.y * high, c.z + d.z * 18 + u.z * high); pace = 7;
+      if (this.going || (fresh && !this.above && this.eye.distanceTo(eye) > 3 && !(this.w.den && (this.w.inside(eye.x, eye.z, eye.y) || this.w.inside(this.eye.x, this.eye.z, this.eye.y))))) { const f = this.#glide(dt, eye, look); head = { x: u.x * f, y: mix(1, u.y, f), z: u.z * f }; pace = 1e4; } }
+    else if (this.mode === 'shot') { eye = this.eye.clone(); look = this.look.clone(); }      // between two turns: stays where the shot came down
     else { const a = this.time * 0.07; const q = this.big || 1; eye = V(Math.sin(a) * 84 * q, 30 * q, Math.cos(a) * 84 * q); look = V(0, 2, 0); pace = 2; }
     if (this.w) { const g = this.w.ground(eye.x, eye.z, eye.y); eye.y = Math.max(Math.min(eye.y, (g.c ?? Infinity) - 0.7), g.y + 1.8, 1.6); }
     const kc = this.run && this.run.kill; if (kc && kc.f != null) { this.#killCamera(kc, dt); eye = this.eye.clone(); look = this.look.clone(); }
