@@ -1,6 +1,6 @@
 // Runs a match: whose turn it is, what a shot does, who has won. It runs on one device, the host's (also when playing alone against
 // the computer), and tells every device, its own included, through [tell].
-import { nature, cost, kill, KILL_S, newMatch, unpack, pack, standing, fire, think, weapon, SKIES, TURN_MS, MAX_PITCH, MIN_PITCH, lowest, spin, pays } from './sim.js?v=2701011540';
+import { nature, cost, kill, KILL_S, newMatch, unpack, pack, standing, fire, think, weapon, SKIES, TURN_MS, MAX_PITCH, MIN_PITCH, lowest, spin, pays } from './sim.js?v=2701011553';
 const num = (v, a, b) => typeof v === 'number' && Number.isFinite(v) ? Math.max(a, Math.min(b, v)) : null;
 /** How long a match waits for someone who went to another app on their own turn. */
 export const PAUSE = 120000;
@@ -29,7 +29,7 @@ export class Host {
     this.tries[p.id] = (this.tries[p.id] || 0) + 1; const a = think(this.w, p.id, this.skills[p.id] ?? 1, this.tries[p.id]); if (!a) return this.next();
     this.tell({ t: 'aim', p: p.id, yaw: a.yaw, pitch: a.pitch }); this.after(1500, () => this.shoot(p.id, a));
   }
-  aim(id, m) { if (id !== this.turn) return; const yaw = num(m.yaw, -1e4, 1e4); let pitch = num(m.pitch, MIN_PITCH, MAX_PITCH); if (yaw != null && pitch != null) { const p = this.w.players.find(p => p.id === id); p.yaw = yaw; p.pitch = pitch = Math.max(pitch, lowest(this.w, p, yaw)); /* the barrel can be hit where it points now */ this.tell({ t: 'aim', p: id, yaw, pitch, s: m.s === true, q: num(m.q, 0, 1), w: weapon(m.w).id }); } }
+  aim(id, m) { if (id !== this.turn) return; const yaw = num(m.yaw, -1e4, 1e4); let pitch = num(m.pitch, MIN_PITCH, MAX_PITCH); if (yaw != null && pitch != null) { const p = this.w.players.find(p => p.id === id); p.yaw = yaw; p.pitch = pitch = Math.max(pitch, lowest(this.w, p, yaw)); /* the barrel can be hit where it points now */ this.tell({ t: 'aim', p: id, yaw, pitch, s: m.s === true, q: num(m.q, 0, 1), w: weapon(m.w).id, v: m.v === true, z: num(m.z, 0.4, 4) || 1 }); } }
   shoot(id, m) {
     if (id !== this.turn || this.over) return; const yaw = num(m.yaw, -1e4, 1e4), low = num(m.pitch, MIN_PITCH, MAX_PITCH), power = num(m.power, 0, 1), arm = weapon(m.w), p = this.w.players.find(p => p.id === id);
     if (yaw == null || low == null || power == null || cost(this.w, arm) > p.gold) return; const pitch = Math.max(low, lowest(this.w, p, yaw));

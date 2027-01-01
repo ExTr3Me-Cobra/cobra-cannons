@@ -1,15 +1,15 @@
 // The screens, the controls, and what each device does with what the host tells it.
-import { machine } from './slots.js?v=2701011540';
-import { cost, WEAPONS, INSTANT, weapon, MAPS, MEDIUM, LARGE, SKIES, COLORS, GUIDES, path, newMatch, unpack, MAX_PITCH, lowest, points } from './sim.js?v=2701011540';
-import { note, pic, vitals, send as sendLog, on as logOn, setOn as setLog, BUILD } from './diag.js?v=2701011540';
-import { keepAwake, awakeState } from './awake.js?v=2701011540';
-import { freshen, newer, fetched, moveTo, settled, carry, carried } from './update.js?v=2701011540';
-import { View } from './view.js?v=2701011540';
-import { Host } from './host.js?v=2701011540';
-import { isPrivate, roomName, opens, HostRoom, joinRoom, takeLink, openRooms, sweepLeft, signIn, signedIn, who, invite, hasKey, canOnline, device, VERSION } from './net.js?v=2701011540';
-import { skinStart } from './skin.js?v=2701011540';
-import { fill, inApp, ios, needsHome, addHome, keepInvite, keptInvite, tall } from './home.js?v=2701011540';
-import { play as sound, wake, muted, setMuted, music, setMusic, theme, inMatch, tuneState } from './sound.js?v=2701011540';
+import { machine } from './slots.js?v=2701011553';
+import { cost, WEAPONS, INSTANT, weapon, MAPS, MEDIUM, LARGE, SKIES, COLORS, GUIDES, path, newMatch, unpack, MAX_PITCH, lowest, points } from './sim.js?v=2701011553';
+import { note, pic, vitals, send as sendLog, on as logOn, setOn as setLog, BUILD } from './diag.js?v=2701011553';
+import { keepAwake, awakeState } from './awake.js?v=2701011553';
+import { freshen, newer, fetched, moveTo, settled, carry, carried } from './update.js?v=2701011553';
+import { View } from './view.js?v=2701011553';
+import { Host } from './host.js?v=2701011553';
+import { isPrivate, roomName, opens, HostRoom, joinRoom, takeLink, openRooms, sweepLeft, signIn, signedIn, who, invite, hasKey, canOnline, device, VERSION } from './net.js?v=2701011553';
+import { skinStart } from './skin.js?v=2701011553';
+import { fill, inApp, ios, needsHome, addHome, keepInvite, keptInvite, tall } from './home.js?v=2701011553';
+import { play as sound, wake, muted, setMuted, music, setMusic, theme, inMatch, tuneState } from './sound.js?v=2701011553';
 
 const $ = id => document.getElementById(id), el = (tag, text, cls) => { const e = document.createElement(tag); if (text != null) e.textContent = text; if (cls) e.className = cls; return e; };
 const SCREENS = ['home', 'menu', 'sign', 'online', 'list', 'lobby', 'hud', 'over', 'ask'], show = id => { for (const s of SCREENS) $(s).hidden = s !== id; $('arms').hidden = $('locked').hidden = true; };
@@ -138,7 +138,7 @@ function lobby() {
   if (r.host && r.seats.length < MOST) { const d = el('div', null, 'seat add'), b = el('button', 'Add bot'); b.onclick = () => { r.seats.push(newBot(r.seats)); r.seats.sort((a, b) => a.id < b.id ? -1 : 1); seatsNow(); lobby(); }; d.append(b); seats.push(d); }
   $('seats').replaceChildren(...seats); sizes(r); picks('oSky', [['any', 'Any'], ...SKIES], r.sky, v => r.sky = v); $('teamBox').hidden = r.seats.length < MOST; picks('oTeams', [[false, 'Free for all'], [true, '2 against 2']], !!r.teams, v => r.teams = v); picks('oGuide', GUIDES, r.guide ?? 1, v => r.guide = v); picks('oLives', [[1, '1'], [2, '2'], [3, '3']], r.lives, v => r.lives = v);
   $('lStart').hidden = !r.host; $('lStart').disabled = r.seats.length < 2; $('lNote').textContent = r.host ? r.seats.length < 2 ? isPrivate(r.code) ? 'Give the code to your friends, or add a bot.' : 'Your friends see this room in their list. Or add a bot.' : '' : 'The match starts when the host presses Start.';
-  const sky = r.sky && r.sky !== 'any' ? r.sky : 'day'; if (shownMap !== r.map + sky) { shownMap = r.map + sky; view.open(newMatch(7, r.map, [], { sky })); } view.mode = 'spin'; view.focus = null;
+  const sky = r.sky && r.sky !== 'any' ? r.sky : 'day'; if (shownMap !== r.map + sky) { shownMap = r.map + sky; view.open(newMatch(r.map === 'glitch' ? Math.random() * 4294967296 >>> 0 : 7, r.map, [], { sky }));      /* The Glitch is another one every time */ } view.mode = 'spin'; view.focus = null;
 }
 $('wLeave').onclick = $('lLeave').onclick = () => { leave(); menu(); };
 $('lStart').onclick = start;
@@ -203,14 +203,14 @@ function next() {
   while (queue.length && G) {
     if (view.run) { if (queue.filter(m => m.t === 'shot').length > 1) view.run.t = 1e6; return; }      // this screen was away for a while: catch up
     const m = queue.shift(), p = m.p && G.w.players.find(p => p.id === m.p);
-    if (m.t === 'aim') { if (!(m.p === room.me && G.turn === room.me)) { view.aim(m.p, m.yaw, m.pitch); G.theirs = m.s ? { q: m.q, w: m.w } : null; } }
+    if (m.t === 'aim') { if (!(m.p === room.me && G.turn === room.me)) { view.aim(m.p, m.yaw, m.pitch); G.theirs = m.s ? { q: m.q, w: m.w } : null; G.near = m.z || 1; if (!!m.v !== !!G.high) view.above = G.high = !!m.v; /* the island from above and the zoom too; in between, whoever watches can still look for themselves */ } }
     else if (m.t === 'turn') {
-      G.paused = false; G.turn = m.p; G.ends = Date.now() + m.left; G.w.wind = m.wind; G.env = m.env; if (m.calm != null) G.w.calm = m.calm; G.w.blizzard = !!m.blizzard; if (G.w.twist) G.w.twist.off = !!m.still;      /* what the host says counts, so no screen keeps either a turn too long */ p.gold = m.gold; if (m.spawn) { Object.assign(p, { hp: 100 }); delete p.down; const e = m.spawn.e; if (e && !G.w.edits.some(q => q.k === 'level' && q.x === e.x && q.z === e.z && q.d === e.d)) { G.w.edit(e); view.ground(e); } view.arrive(p, m.spawn); } G.state = m.p === room.me ? 'aim' : 'wait'; view.mode = 'aim'; view.focus = m.p; view.above = false; view.seen = null; G.theirs = null; sentAs = '';
+      G.paused = false; G.high = false; G.near = 1; G.turn = m.p; G.ends = Date.now() + m.left; G.w.wind = m.wind; G.env = m.env; if (m.calm != null) G.w.calm = m.calm; G.w.blizzard = !!m.blizzard; if (G.w.twist) G.w.twist.off = !!m.still;      /* what the host says counts, so no screen keeps either a turn too long */ p.gold = m.gold; if (m.spawn) { Object.assign(p, { hp: 100 }); delete p.down; const e = m.spawn.e; if (e && !G.w.edits.some(q => q.k === 'level' && q.x === e.x && q.z === e.z && q.d === e.d)) { G.w.edit(e); view.ground(e); } view.arrive(p, m.spawn); } G.state = m.p === room.me ? 'aim' : 'wait'; view.mode = 'aim'; view.focus = m.p; view.above = false; view.seen = null; G.theirs = null; sentAs = '';
       if (G.state === 'aim') { const c = view.cannons.get(room.me); G.yaw = c.yaw; G.pitch = c.pitch; turnBy(0, 0); if (cost(G.w, weapon(G.arm)) > p.gold) G.arm = 'ball'; sound.turn(); if (navigator.vibrate) try { navigator.vibrate(60); } catch (e) {} if (!slots.open) banner('Your turn'); } else banner(p.name + '\'s turn'); people(); controls();
     } else if (m.t === 'shot') {
       G.state = 'show'; G.by = m.o.by; G.shown = m; G.turn = null;
       if (m.o.env) {      // the turn of the sea, of the blizzard or of the twister
-        G.env = 0; controls(); people(); view.above = false; const t = m.o.ev.find(e => e.k === 'tide'), z = m.o.ev.find(e => e.k === 'blizzard'), y = m.o.ev.find(e => e.k === 'twister'); banner(y ? y.on ? 'The twister is back!' : 'The twister dies down' : z ? z.on ? 'A blizzard blows in!' : 'The blizzard clears' : t.rise ? 'The tide comes in' : 'The tide goes out');
+        G.env = 0; controls(); people(); view.above = false; const t = m.o.ev.find(e => e.k === 'tide'), z = m.o.ev.find(e => e.k === 'blizzard'), y = m.o.ev.find(e => e.k === 'twister'); banner(y ? y.on ? 'The twister is back!' : 'The twister dies down' : z ? z.on ? 'A blizzard blows in!' : 'The blizzard clears' : 'The tide rises');
         view.show(m.o, told); view.run.done = () => { if (!G) return; G.shown = null; settle(m.now); note('sum', sum()); next(); }; continue;
       }
       const by = G.w.players.find(p => p.id === m.o.by), c = view.cannons.get(by.id); view.aim(by.id, m.yaw, m.pitch); c.yaw = m.yaw; c.pitch = m.pitch; by.gold -= cost(G.w, weapon(m.o.w)); controls(); if (m.o.w !== 'ball') feed(by.name + (by.name === 'You' ? ' use ' : ' uses ') + weapon(m.o.w).name);
@@ -231,7 +231,7 @@ function told(e, p) {
   if (e.k === 'gold') { if (p.id === room.me) feed('+' + e.gold + ' gold' + (e.why === 'treasure' ? ', treasure!' : '')); people(); } else if (e.k === 'hurt') { if (e.n > 4) feed(p.name + ' -' + e.n); people(); }
   else if (e.k === 'heal') { feed(p.name + ' drinks up'); people(); } else if (e.k === 'shield') { feed(e.on ? p.name + ' wears a snakeskin' : p.name + '\'s snakeskin took the hit'); people(); }
   else if (e.k === 'flow') banner('The volcano breaks open!');
-  else if (e.k === 'lost') { feed(e.why === 'sea' ? p.name + ' fell into the sea!' : e.why === 'tide' ? p.name + ' was swept away by the tide!' : e.why === 'lava' ? p.name + ' fell into the lava!' : e.why === 'burn' ? p.name + ' was caught by the lava!' : p.name + ' was blown up!'); if (!e.lives) banner(p.name + ' is out'); else if (p.id === room.me) feed('You come back on your next turn'); people(); }
+  else if (e.k === 'lost') { feed(e.why === 'sea' ? p.name + ' fell into the sea!' : e.why === 'tide' ? p.name + ' was swept away by the tide!' : e.why === 'lava' ? p.name + ' fell into the lava!' : e.why === 'crush' ? p.name + ' was crushed against the ceiling!' : e.why === 'burn' ? p.name + ' was caught by the lava!' : p.name + ' was blown up!'); if (!e.lives) banner(p.name + ' is out'); else if (p.id === room.me) feed('You come back on your next turn'); people(); }
 }
 let bannerOff = 0; function banner(t) { $('banner').textContent = t; $('banner').classList.add('on'); clearTimeout(bannerOff); bannerOff = setTimeout(() => $('banner').classList.remove('on'), 1700); }
 function feed(t) { const d = el('div', t); $('feed').append(d); while ($('feed').children.length > 4) $('feed').firstChild.remove(); setTimeout(() => d.remove(), 2200); }
@@ -240,7 +240,7 @@ function omen() {
   const w = G.w; if (!w.env || G.env == null) return []; const me = w.players.find(p => p.id === room.me), here = me && me.lives > 0 && !me.down, when = G.env > 0 ? ' in ' + G.env + (G.env > 1 ? ' turns' : ' turn') : G.turn ? ' next' : ' now'; let text, bad = false;
   if (w.map === 'frost') { if (w.blizzard) text = 'Blizzard, clears' + when; else if (w.calm === 1) text = 'Blizzard' + when; else return []; }
   else if (w.twist) { if (w.twist.off) text = 'Twister returns' + when; else if (w.calm === 1) text = 'Twister dies down' + when; else return []; }
-  else { const up = w.swell(); text = (up > 0 ? 'Tide rises' : 'Tide falls') + when; if (up > 0 && here && me.y - up < 0.1) { bad = true; text += '. Get higher!'; } }
+  else { const up = w.swell(); if (!up) return []; text = 'Tide rises' + when; if (here && me.y - up < 0.1) { bad = true; text += '. Get higher!'; } }
   const d = el('div', text, 'plate omen' + (bad ? ' bad' : '')); return [d];
 }
 function people() {
@@ -317,14 +317,14 @@ function frame(now) {
   if (G && !$('hud').hidden) {
     { const on = !view.above && (G.state === 'aim' ? sights : G.state === 'wait' && !!G.turn && !!G.theirs); /* whoever watches looks along with them */ if (on !== view.sights) { view.sights = on; $('sight').hidden = !on; } }
     if (G.state === 'aim' && keys.size) { const s = (keys.has('Shift') ? 0.12 : 0.75) * Math.min(dt, 0.05); turnBy((keys.has('ArrowRight') - keys.has('ArrowLeft')) * s, (keys.has('ArrowUp') - keys.has('ArrowDown')) * s); } const more = keys.has('KeyE') - keys.has('KeyQ'); if (G.state === 'aim' && more && now - stepped > (keys.has('Shift') ? 160 : 40)) { stepped = now; setPower(G.power + more * 0.01); }
-    if (G.state === 'aim' && now - sentAim > 130) { const as = G.yaw.toFixed(3) + G.pitch.toFixed(3) + (view.sights ? 's' + G.power + G.arm : ''); if (as !== sentAs) { sentAs = as; sentAim = now; tell({ t: 'aim', yaw: G.yaw, pitch: G.pitch, s: view.sights, q: G.power, w: G.arm }); } }
+    if (G.state === 'aim' && now - sentAim > 130) { const as = G.yaw.toFixed(3) + G.pitch.toFixed(3) + (view.sights ? 's' + G.power + G.arm : '') + (view.above ? 'v' : '') + 'z' + pinched.toFixed(2); if (as !== sentAs) { sentAs = as; sentAim = now; tell({ t: 'aim', yaw: G.yaw, pitch: G.pitch, s: view.sights, q: G.power, w: G.arm, v: view.above, z: Math.round(pinched * 100) / 100 }); } }
     if (G.state === 'aim') { const t = (d => Math.abs(d) + (d < 0 ? '° down' : '° up'))(degOf(G.yaw, G.pitch)) + (INSTANT.has(weapon(G.arm).kind) ? '' : ', ' + Math.round(G.power * 100) + '% power') + (G.lastDeg != null ? '\nlast shot ' + G.lastDeg + '°, ' + Math.round(G.last * 100) + '%' : ''); if (t !== degWas) $('deg').textContent = degWas = t; }
     guide();
     const left = G.paused ? Infinity : G.turn ? Math.max(0, Math.ceil((G.ends - Date.now()) / 1000)) : -1; if (left !== clockWas) { clockWas = left; $('clock').textContent = G.paused ? 'Paused' : left + ' s'; $('clock').style.visibility = left < 0 ? 'hidden' : ''; $('clock').style.color = left < 11 ? '#ff9a8a' : ''; if (G.state === 'aim' && left < 6 && left > 0) sound.tick(); if (left === 0 && G.state === 'aim') { G.state = 'wait'; controls(); banner('Too slow!'); } }
     const { x, z } = view.windHere(); $('wind').querySelector('span').textContent = Math.round(Math.hypot(x, z) * 10); view.drawMap($('map').firstChild, G.turn);
   }
   const live = !!G && !!room && !$('hud').hidden; slots.frame(live && (G.state === 'wait' && !!G.turn && G.turn !== room.me || G.state === 'show' && G.by !== room.me), live); { const on = live && slots.open && G.state === 'aim'; if ($('yours').hidden === on) $('yours').hidden = !on; }
-  view.magnify = G && G.state === 'aim' && !view.sights ? pinched : 1;
+  view.magnify = G && G.state === 'aim' && !view.sights ? pinched : G && G.state === 'wait' && G.turn && !view.sights ? G.near || 1 : 1;      /* or whoever is being watched */
   view.frame(dt); if (G && !$('hud').hidden) { $('arrow').style.visibility = (w => Math.hypot(w.x, w.z) < 0.05)(view.windHere()) ? 'hidden' : ''; $('arrow').setAttribute('transform', `rotate(${(view.windTurn() * 57.3).toFixed(1)})`); } if (view.frozen !== cine) { cine = view.frozen; $('hud').classList.toggle('cine', cine); note('kill', cine ? 'time stops' : 'time goes on'); }
 }
 addEventListener('pagehide', () => { if (!moving && room && room.net) room.net.close(); });

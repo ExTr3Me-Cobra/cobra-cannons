@@ -96,18 +96,19 @@ function forts(w) {
     }
     out.push({ s: { x: cx, z: cz, long: 40 }, stone, wood });
   };
-  fort(-48, 0, -1, [0.72, 0.16, 0.14]); fort(48, 0, 1, [0.14, 0.3, 0.62]); fort(0, 0, 0); return out;
+  for (const t of w.towers) fort(t.x, t.z, t.side, t.side < 0 ? [0.72, 0.16, 0.14] : [0.14, 0.3, 0.62]); return out;
 }
 export class Built {
   constructor(w, stage) {
-    skin ||= planks(); rock ||= blocks(); this.w = w; this.thick = w.fleet ? 2 : 1; const one = (s, b, look) => { const m = new T.Mesh(new T.BufferGeometry(), look); m.castShadow = m.receiveShadow = true; m.frustumCulled = false; stage.add(m); return { s, m, b }; };
-    this.all = w.fleet ? w.fleet.map((s, n) => one(s, boards(s, w, n), skin)) : forts(w).flatMap(f => [one(f.s, f.stone, rock), one(f.s, f.wood, skin)]);
+    skin ||= planks(); rock ||= blocks(); this.w = w; const one = (s, b, look) => { const m = new T.Mesh(new T.BufferGeometry(), look); m.castShadow = m.receiveShadow = true; m.frustumCulled = false; stage.add(m); return { s, m, b }; };
+    this.all = [...(w.fleet || []).map((s, n) => one(s, boards(s, w, n), skin)), ...(w.towers ? forts(w).flatMap(f => [one(f.s, f.stone, rock), one(f.s, f.wood, skin)]) : [])];
   }
   /** The ground as it is drawn: under what is whole, the land as it was before; where it is broken open, rubble or splinters, and that a little way under the top around it. */
   under(h) {
-    const { N, stuff, deck, hold } = this.w, whole = n => Math.abs(h[n] - deck[n]) < 0.12, core = this.core ||= stuff.map((v, n) => { if (!v) return 0; const t = this.thick; for (let b = -t; b <= t; b++) for (let a = -t; a <= t; a++) if (!stuff[n + a + b * N]) return 0; return 1; });
-    const { sand } = this.w; if (sand) return n => stuff[n] && whole(n) ? sand[n] : h[n];      /* a ship is hollow, with sand in it */
-    return n => { if (!stuff[n]) return h[n]; if (!whole(n)) return core[n] || h[n] < hold[n] || h[n] > deck[n] ? h[n] : hold[n] + (h[n] - hold[n]) * 0.2;      /* at the face only a little, or it would bulge out */ if (core[n]) for (let b = -3; b <= 3; b++) for (let a = -3; a <= 3; a++) { const m = n + a + b * N; if (stuff[m] && h[m] < deck[m] - 0.12) return deck[n] - 0.3; } return Math.min(hold[n] - 0.05, deck[n] - 0.7); };
+    const { N, stuff, deck, hold } = this.w, whole = n => Math.abs(h[n] - deck[n]) < 0.12, core = this.core ||= stuff.map((v, n) => { if (!v) return 0; const t = this.w.sand && !Number.isNaN(this.w.sand[n]) ? 2 : 1; for (let b = -t; b <= t; b++) for (let a = -t; a <= t; a++) if (!stuff[n + a + b * N]) return 0; return 1; });
+    const { sand } = this.w;
+    return n => { if (!stuff[n]) return h[n]; if (sand && !Number.isNaN(sand[n])) return whole(n) ? sand[n] : h[n];      /* a ship is hollow, with sand in it */
+       if (!whole(n)) return core[n] || h[n] < hold[n] || h[n] > deck[n] ? h[n] : hold[n] + (h[n] - hold[n]) * 0.2;      /* at the face only a little, or it would bulge out */ if (core[n]) for (let b = -3; b <= 3; b++) for (let a = -3; a <= 3; a++) { const m = n + a + b * N; if (stuff[m] && h[m] < deck[m] - 0.12) return deck[n] - 0.3; } return Math.min(hold[n] - 0.05, deck[n] - 0.7); };
   }
   /** After a change to the ground: whatever it touches, without what is gone. Without [e]: all of them. */
   set(e) { for (const q of this.all) if (!e || !e.r || Math.hypot(e.x - q.s.x, e.z - q.s.z) < q.s.long + e.r + 2) this.#make(q); }

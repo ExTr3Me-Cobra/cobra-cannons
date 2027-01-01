@@ -59,7 +59,11 @@ export const SONGS = {
   twister: { title: 'Round and Round She Goes', beat: 6, e: 0.15, style: 'jig', parts: {
     A: ['E5:1 G5:1 B5:1 G5:1 E5:1 B4:1', 'D#5:1 F#5:1 B5:1 F#5:1 D#5:1 B4:1', 'E5:1 G5:1 C6:1 G5:1 E5:1 C5:1', 'B4:3 B5:2 r:1', 'A5:1 G5:1 F#5:1 E5:1 D5:1 C5:1', 'B4:1 C5:1 D5:1 E5:1 F#5:1 G5:1', 'F#5:2 D#5:1 B4:2 D#5:1', 'E5:5 r:1'],
     B: ['B5:3 G5:2 E5:1', 'A5:3 F#5:2 D5:1', 'G5:2 A5:1 B5:2 G5:1', 'F#5:5 r:1', 'E5:1 F#5:1 G5:1 A5:1 B5:1 C6:1', 'B5:1 A5:1 G5:1 F#5:1 E5:1 D5:1', 'D#5:1 E5:1 F#5:1 A5:1 F#5:1 D#5:1', 'E5:5 r:1'] },
-    chords: { A: 'Em B C B Am G B Em', B: 'Em D G B Am Em B Em' }, form: [['A', 'box'], ['A', 'whistle box'], ['B', 'reed horn'], ['A', 'choir', 'calm'], ['B', 'horn box'], ['B', 'whistle box horn']] } };
+    chords: { A: 'Em B C B Am G B Em', B: 'Em D G B Am Em B Em' }, form: [['A', 'box'], ['A', 'whistle box'], ['B', 'reed horn'], ['A', 'choir', 'calm'], ['B', 'horn box'], ['B', 'whistle box horn']] },
+  glitch: { title: 'Ghost in the Rigging', beat: 8, e: 0.19, style: 'drive', parts: {
+    A: ['F#4:1 C#5:1 F#4:1 A4:1 C#5:2 B4:1 A4:1', 'F#4:1 C#5:1 F#4:1 A4:1 E5:2 C#5:2', 'D4:1 A4:1 D4:1 F#4:1 A4:2 G#4:1 F#4:1', 'E4:1 B4:1 E4:1 G#4:1 B4:3 r:1', 'F#4:1 C#5:1 F#4:1 A4:1 C#5:2 E5:1 F#5:1', 'A5:2 G#5:1 E5:1 C#5:4', 'D5:1 D5:1 C#5:1 B4:1 A4:1 B4:1 G#4:2', 'F#4:6 r:2'],
+    B: ['F#5:4 C#5:2 A4:2', 'E5:4 B4:2 G#4:2', 'D5:3 C#5:1 B4:2 D5:2', 'C#5:6 r:2', 'F#5:2 G#5:2 A5:3 F#5:1', 'G#5:2 E5:2 B4:3 r:1', 'B4:1 C#5:1 D5:1 F#5:1 F5:2 C#5:2', 'F#5:6 r:2'] },
+    chords: { A: 'F#m F#m D E F#m A E F#m', B: 'F#m E D C# F#m E C# F#m' }, form: [['A', 'bell'], ['A', 'bell reed'], ['B', 'choir bell', 'calm'], ['A', 'reed box'], ['B', 'whistle bell'], ['B', 'horn bell box']] } };
 // What goes on under the tune, in eighths from the start of the bar: bass notes, plucked chords, and drums (when, how loud; lo: big drum, mid: hand or snare, hi: shaker).
 const STYLES = {
   jig: { bass: [0, 3], pluck: [1, 2, 4, 5], lo: [[0, 0.5], [3, 0.28]], mid: [[3, 0.16]], hi: [2, 5], fill: [3, 4, 4.5, 5, 5.5] },
