@@ -1,16 +1,16 @@
 // The screens, the controls, and what each device does with what the host tells it.
-import { machine, party } from './slots.js?v=2701011908';
-import { cost, WEAPONS, INSTANT, weapon, MAPS, MEDIUM, LARGE, SKIES, COLORS, color, PUFFY, PUFFY_GOLD, path, newMatch, decoy, unpack, MAX_PITCH, lowest, points, sandstorm } from './sim.js?v=2701011908';
-import { note, pic, vitals, send as sendLog, on as logOn, setOn as setLog, BUILD } from './diag.js?v=2701011908';
-import { keepAwake, awakeState } from './awake.js?v=2701011908';
-import { freshen, newer, fetched, moveTo, settled, carry, carried } from './update.js?v=2701011908';
-import { View } from './view.js?v=2701011908';
-import { Host } from './host.js?v=2701011908';
-import { isPrivate, roomName, opens, HostRoom, joinRoom, takeLink, openRooms, sweepLeft, signIn, signedIn, who, invite, hasKey, canOnline, device, VERSION } from './net.js?v=2701011908';
-import { bells, enlist, people as crewOf, send as sendInvite, allow } from './invite.js?v=2701011908';
-import { skinStart } from './skin.js?v=2701011908';
-import { fill, inApp, ios, needsHome, addHome, keepInvite, keptInvite, tall } from './home.js?v=2701011908';
-import { play as sound, wake, muted, setMuted, music, setMusic, theme, inMatch, tuneState } from './sound.js?v=2701011908';
+import { machine, party } from './slots.js?v=2701011936';
+import { cost, WEAPONS, INSTANT, weapon, MAPS, MEDIUM, LARGE, SKIES, COLORS, color, PUFFY, PUFFY_GOLD, path, newMatch, decoy, unpack, MAX_PITCH, lowest, points, sandstorm } from './sim.js?v=2701011936';
+import { note, pic, vitals, send as sendLog, on as logOn, setOn as setLog, BUILD } from './diag.js?v=2701011936';
+import { keepAwake, awakeState } from './awake.js?v=2701011936';
+import { freshen, newer, fetched, moveTo, settled, carry, carried } from './update.js?v=2701011936';
+import { View } from './view.js?v=2701011936';
+import { Host } from './host.js?v=2701011936';
+import { isPrivate, roomName, opens, HostRoom, joinRoom, takeLink, openRooms, sweepLeft, signIn, signedIn, who, invite, hasKey, canOnline, device, VERSION } from './net.js?v=2701011936';
+import { bells, enlist, people as crewOf, send as sendInvite, allow } from './invite.js?v=2701011936';
+import { skinStart } from './skin.js?v=2701011936';
+import { fill, inApp, ios, needsHome, addHome, keepInvite, keptInvite, tall } from './home.js?v=2701011936';
+import { play as sound, wake, muted, setMuted, music, setMusic, theme, inMatch, tuneState } from './sound.js?v=2701011936';
 
 const $ = id => document.getElementById(id), el = (tag, text, cls) => { const e = document.createElement(tag); if (text != null) e.textContent = text; if (cls) e.className = cls; return e; };
 const SCREENS = ['home', 'menu', 'sign', 'online', 'list', 'lobby', 'hud', 'over', 'ask'], show = id => { for (const s of SCREENS) $(s).hidden = s !== id; $('arms').hidden = $('locked').hidden = $('alms').hidden = $('guests').hidden = $('bell').hidden = true; };
@@ -250,7 +250,7 @@ function next() {
     const m = queue.shift(), p = m.p && G.w.players.find(p => p.id === m.p);
     if (m.t === 'aim') { if (!(m.p === room.me && G.turn === room.me)) { view.aim(m.p, m.yaw, m.pitch); G.theirs = { q: m.q, w: m.w, s: m.s === true }; G.near = m.z || 1; view.above = G.high = !!m.v; /* the island from above and the zoom too */ } }
     else if (m.t === 'turn') {
-      G.paused = false; G.call = 0; G.high = false; G.near = 1; G.turn = m.p; G.ends = m.free ? Infinity : Date.now() + m.left; G.w.wind = m.wind; G.env = m.env; if (m.calm != null) G.w.calm = m.calm; G.w.blizzard = m.blizzard || false; if (m.front) G.w.front = m.front; if (G.w.twist) G.w.twist.off = !!m.still;      /* what the host says counts, so no screen keeps either a turn too long */ p.gold = m.gold; if (m.spawn) { Object.assign(p, { hp: 100 }); delete p.down; const e = m.spawn.e; if (e && !G.w.edits.some(q => q.k === 'level' && q.x === e.x && q.z === e.z && q.d === e.d)) { G.w.edit(e); view.ground(e); } view.arrive(p, m.spawn); } G.state = m.p === room.me ? 'aim' : 'wait'; view.mode = 'aim'; view.focus = m.p; view.above = false; view.seen = null; G.theirs = null; sentAs = '';
+      G.paused = false; G.call = 0; G.high = false; G.near = 1; G.turn = m.p; G.ends = m.free ? Infinity : Date.now() + m.left; G.w.wind = m.wind; G.env = m.env; if (m.calm != null) G.w.calm = m.calm; G.w.blizzard = m.blizzard || false; if (m.front) G.w.front = m.front; if (G.w.props) { G.w.roll(1); G.w.drive(m.tanks); } if (G.w.twist) G.w.twist.off = !!m.still;      /* what the host says counts, so no screen keeps either a turn too long */ p.gold = m.gold; if (m.spawn) { Object.assign(p, { hp: 100 }); delete p.down; const e = m.spawn.e; if (e && !G.w.edits.some(q => q.k === 'level' && q.x === e.x && q.z === e.z && q.d === e.d)) { G.w.edit(e); view.ground(e); } view.arrive(p, m.spawn); } G.state = m.p === room.me ? 'aim' : 'wait'; view.mode = 'aim'; view.focus = m.p; view.above = false; view.seen = null; G.theirs = null; sentAs = '';
       if (G.state === 'aim') { const c = view.cannons.get(room.me); G.yaw = c.yaw; G.pitch = c.pitch; turnBy(0, 0); if (cost(G.w, weapon(G.arm)) > p.gold) G.arm = 'ball'; sound.turn(); if (navigator.vibrate) try { navigator.vibrate(60); } catch (e) {} if (!slots.open) banner('Your turn'); } else banner(p.name + '\'s turn'); people(); controls();
     } else if (m.t === 'shot') {
       G.state = 'show'; G.by = m.o.by; G.shown = m; G.turn = null;
@@ -258,6 +258,7 @@ function next() {
         G.env = 0; controls(); people(); view.above = false; const t = m.o.ev.find(e => e.k === 'tide'), z = m.o.ev.find(e => e.k === 'blizzard'), y = m.o.ev.find(e => e.k === 'twister'); banner(y ? y.on ? 'The twister is back!' : 'The twister dies down' : z ? (z.on ? z.on === 'sand' : sandstorm(G.w)) ? z.on ? 'A sandstorm blows in!' : 'The sandstorm clears' : z.on ? 'A blizzard blows in!' : 'The blizzard clears' : 'The tide rises');
         view.show(m.o, told, m.quick); view.run.done = () => { if (!G) return; G.shown = null; settle(m.now); note('sum', sum()); next(); }; continue;
       }
+      if (m.o.tanks && G.w.props) { G.w.ways.clear(); for (const [i, x, z, a] of m.o.tanks) Object.assign(G.w.props[i], { x, z, a }); }      // where the host had them when it was fired
       const by = G.w.players.find(p => p.id === m.o.by), c = view.cannons.get(by.id); view.aim(by.id, m.yaw, m.pitch); c.yaw = m.yaw; c.pitch = m.pitch; by.gold -= cost(G.w, weapon(m.o.w)); controls(); if (m.o.w !== 'ball') feed(by.name + (by.name === 'You' ? ' use ' : ' uses ') + weapon(m.o.w).name);
       view.above = false; if (by.id === room.me) { const b = m.o.ev.find(e => e.k === 'ball'); if (b) { const q = b.pts, n = q.length; view.flag({ x: q[n - 3], y: q[n - 2], z: q[n - 1] }); G.lastDeg = degOf(m.yaw, m.pitch); } } view.show(m.o, told, m.quick); view.photo(180, d => pic('shot ' + m.o.w, d), 1); view.run.done = () => { if (!G) return; G.shown = null; settle(m.now); note('sum', sum()); next(); };
     } else if (m.t === 'pause') {

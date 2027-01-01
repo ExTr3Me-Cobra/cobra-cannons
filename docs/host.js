@@ -1,6 +1,6 @@
 // Runs a match: whose turn it is, what a shot does, who has won. It runs on one device, the host's (also when playing alone against
 // the computer), and tells every device, its own included, through [tell].
-import { nature, cost, kill, KILL_S, QUICK, newMatch, unpack, pack, standing, fire, think, weapon, SKIES, TURN_MS, MAX_PITCH, MIN_PITCH, lowest, wager, prize, deal } from './sim.js?v=2701011908';
+import { nature, cost, kill, KILL_S, QUICK, TANK_S, newMatch, unpack, pack, standing, fire, think, weapon, SKIES, TURN_MS, MAX_PITCH, MIN_PITCH, lowest, wager, prize, deal } from './sim.js?v=2701011936';
 const num = (v, a, b) => typeof v === 'number' && Number.isFinite(v) ? Math.max(a, Math.min(b, v)) : null;
 /** How long a match waits for someone who went to another app on their own turn. */
 export const PAUSE = 120000;
@@ -30,9 +30,9 @@ export class Host {
     } else this.call = null;
     if (sides.length < (alone ? 1 : 2) || !all.some(p => !p.bot && !this.away.has(p.id))) { this.over = true; this.turn = null; return this.tell({ t: 'over', team: sides.length === 1 ? sides[0] : null }); }
     if (this.w.env && this.since >= up.length) { this.since = 0; this.turn = null; const o = nature(this.w); if (o) return this.#show(o, 0, 0); }
-    this.since++; do this.last = (this.last + 1) % all.length; while (all[this.last].lives <= 0);
+    const tanks = this.w.march() || undefined; this.rolled = Date.now(); this.since++; do this.last = (this.last + 1) % all.length; while (all[this.last].lives <= 0);
     const p = all[this.last], spawn = p.down ? this.w.spawn(p) : undefined; this.turn = p.id; if (this.n++ >= all.length) p.gold += 50; if (this.n % all.length === 1) this.w.blow();
-    this.ends = Date.now() + TURN_MS; this.said = { t: 'turn', p: p.id, n: this.n, gold: p.gold, wind: this.w.wind, left: alone ? undefined : TURN_MS, free: alone || undefined, spawn, env: this.w.env ? up.length - this.since : undefined, calm: this.w.env && !this.w.tide ? this.w.calm : undefined, blizzard: this.w.blizzard || undefined, front: this.w.front || undefined, still: this.w.twist && this.w.twist.off ? 1 : undefined }; this.tell(this.said);
+    this.ends = Date.now() + TURN_MS; this.said = { t: 'turn', p: p.id, n: this.n, gold: p.gold, wind: this.w.wind, left: alone ? undefined : TURN_MS, free: alone || undefined, spawn, env: this.w.env ? up.length - this.since : undefined, calm: this.w.env && !this.w.tide ? this.w.calm : undefined, blizzard: this.w.blizzard || undefined, front: this.w.front || undefined, still: this.w.twist && this.w.twist.off ? 1 : undefined, tanks }; this.tell(this.said);
     if (alone) return; if (p.bot) this.after(this.quick ? 400 : 900, () => this.#bot(p)); else if (this.#waits(p.id)) this.#pause(p.id); else this.after(this.away.has(p.id) ? 2500 : TURN_MS + 1500, () => this.next());
   }
   #bot(p) {
@@ -43,7 +43,8 @@ export class Host {
   shoot(id, m) {
     if (id !== this.turn || this.over) return; const yaw = num(m.yaw, -1e4, 1e4), low = num(m.pitch, MIN_PITCH, MAX_PITCH), power = num(m.power, 0, 1), arm = weapon(m.w), p = this.w.players.find(p => p.id === id);
     if (yaw == null || low == null || power == null || cost(this.w, arm) > p.gold) return; const pitch = Math.max(low, lowest(this.w, p, yaw));
-    this.turn = null; this.calm(); const o = fire(this.w, id, yaw, pitch, power, arm.id); this.#show(o, yaw, pitch);
+    if (this.w.props) this.w.roll(Math.min(1, (Date.now() - this.rolled) / TANK_S / 1000)); this.w.ways.clear(); const tanks = this.w.props ? this.w.props.flatMap((p, i) => p.k === 'tank' && p.up ? [[i, p.x, p.z, p.a]] : []) : undefined;
+    this.turn = null; this.calm(); const o = fire(this.w, id, yaw, pitch, power, arm.id); if (tanks) o.tanks = tanks; this.#show(o, yaw, pitch);
   }
   /** Everyone sees what happens, and when it is over the next turn comes. */
   #show(o, yaw, pitch) { const quick = this.quick || undefined; this.tell({ t: 'shot', yaw, pitch, o, quick, now: standing(this.w) }); this.after(quick ? o.end * 1000 / QUICK + 350 : o.end * 1000 + 700 + (kill(o) ? KILL_S * 1000 : 0), () => this.next()); }

@@ -1,9 +1,9 @@
 // Signing in, and links between phones. This game has a key of its own. Cobra Keys is on the same github.io address and so shares the browser's
 // storage: its name (who) is only read, as a suggestion, and its key (libKey) is never touched. The key is never on the page itself.
 // Phones find each other through small files in the game's own private library, on a branch of its own, and then talk directly.
-import { note } from './diag.js?v=2701011908';
+import { note } from './diag.js?v=2701011936';
 const REPO = 'ExTr3Me-Cobra/cobra-cannons-library', BRANCH = 'rooms', ROOM_AGE = 45 * 60000;
-export const VERSION = 17;
+export const VERSION = 18;
 const ICE = { iceServers: [{ urls: 'stun:stun.l.google.com:19302' }, { urls: 'stun:stun.cloudflare.com:3478' }] };
 const wait = ms => new Promise(ok => setTimeout(ok, ms)), box = (() => { try { localStorage.x_ = '1'; localStorage.removeItem('x_'); return localStorage; } catch (e) { return {}; } })();
 /** Online play needs the game's own site: elsewhere (a preview) nothing asks for the key. */
@@ -110,8 +110,8 @@ export class HostRoom {
   }
   async #answer(name) {
     const o = await read('rooms/' + this.dir + '/' + name); if (!o || !o.sdp || this.shut) return; const link = new Link({ open: l => { this.links.add(l); this.on.join(l); }, message: this.on.message, close: l => { if (this.links.delete(l)) this.on.leave(l); } });
-    link.pc.ondatachannel = ev => link.wire(ev.channel); await link.pc.setRemoteDescription({ type: 'offer', sdp: o.sdp }); await link.pc.setLocalDescription(await link.pc.createAnswer()); await gathered(link.pc);
-    await put('rooms/' + this.dir + '/a-' + name.slice(2), { sdp: link.pc.localDescription.sdp }); setTimeout(() => { if (!link.live) link.close(); }, 40000);
+    link.pc.ondatachannel = ev => link.wire(ev.channel); await link.pc.setRemoteDescription({ type: 'offer', sdp: o.sdp }); await link.pc.setLocalDescription(await link.pc.createAnswer()); await gathered(link.pc); if (this.shut) return link.close();
+    await put('rooms/' + this.dir + '/a-' + name.slice(2), { sdp: link.pc.localDescription.sdp }); if (this.shut) { link.close(); return sweep(this.dir); }      /* closed in the meantime: nothing of it stays behind */ setTimeout(() => { if (!link.live) link.close(); }, 40000);
   }
   send(m) { const s = JSON.stringify(m); for (const l of this.links) l.send(s); }
   close() { if (this.shut) return; this.shut = true; this.send({ t: 'bye' }); const links = [...this.links]; this.links.clear(); setTimeout(() => links.forEach(l => l.close()), 300); if (this.dir) {

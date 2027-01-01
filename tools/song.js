@@ -61,6 +61,11 @@ export const SONGS = {
     B: ['D5:3 E5:1 F5:2 D5:2', 'G#5:3 F5:1 D5:4', 'A#5:2 A5:1 F5:1 D5:2 F5:2', 'E5:4 C#5:3 r:1', 'F5:1 E5:1 D5:1 F5:1 A5:2 F5:2', 'D#5:1 D5:1 C5:1 D#5:1 G5:2 D#5:2', 'E5:1 G5:1 A#5:1 G5:1 E5:1 C#5:1 A4:2', 'D5:6 r:2'],
     C: ['D4:8', 'D#4:8', 'F4:6 E4:2', 'D#4:6 r:2', 'G4:8', 'G#4:8', 'A4:4 A#4:4', 'C#5:8'] },
     chords: { A: 'Dm Dm D# A Dm Gm C# A', B: 'Dm G# A# A Dm Cm A Dm', C: 'Dm D# F D# Gm G# A A' }, form: [['A', 'horn'], ['A', 'horn choir'], ['B', 'reed horn'], ['C', 'choir horn'], ['B', 'reed horn choir'], ['A', 'horn box choir'], ['B', 'whistle reed horn choir']] },
+  trench: { title: 'The Long Line', beat: 8, e: 0.2, style: 'march', parts: {
+    A: ['D4:2 G4:3 A4:1 A#4:2', 'A4:3 G4:1 D4:4', 'D#4:2 G4:3 A#4:1 D5:2', 'C5:3 A#4:1 A4:4', 'A#4:2 D5:3 C5:1 A#4:2', 'A4:2 G4:1 A4:1 A#4:2 G4:2', 'F#4:3 G4:1 A4:2 D5:2', 'G4:6 r:2'],
+    B: ['G5:3 F5:1 D5:2 A#4:2', 'D#5:3 D5:1 C5:4', 'F5:3 D#5:1 D5:2 A#4:2', 'A4:2 A#4:2 C5:4', 'D#5:3 D5:1 C5:2 G4:2', 'D5:3 C5:1 A#4:2 G4:2', 'A4:2 A#4:1 A4:1 F#4:2 D4:2', 'G4:6 r:2'],
+    C: ['G4:8', 'F4:4 D4:4', 'D#4:8', 'D4:6 r:2', 'C4:4 D#4:4', 'G4:4 A#4:4', 'A4:8', 'F#4:6 r:2'] },
+    chords: { A: 'Gm D Cm F Gm D# D Gm', B: 'Gm Cm A# F Cm Gm D Gm', C: 'Gm F D# A# Cm Gm D D' }, form: [['A', 'horn'], ['A', 'whistle horn'], ['B', 'horn choir'], ['C', 'choir', 'calm'], ['B', 'horn choir'], ['C', 'choir horn', 'calm']] },
   glitch: { title: 'Dead Signal', beat: 8, e: 60 / 140 / 2, style: 'dub', form: ['in', 'drop', 'hook', 'low', 'drop', 'both'] } };
 // What goes on under the tune, in eighths from the start of the bar: bass notes, plucked chords, and drums (when, how loud; lo: big drum, mid: hand or snare, hi: shaker).
 const STYLES = {

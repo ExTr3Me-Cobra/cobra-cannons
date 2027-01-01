@@ -1,8 +1,8 @@
 // Every sound but the song is made here, so there are no other sound files. Nothing plays before the first tap: browsers do not allow it.
-import { note } from './diag.js?v=2701011908';
+import { note } from './diag.js?v=2701011936';
 // Songs (tools/song.js): one for the menu and one for each map, loaded when needed. Each file holds half a second of itself before and after one
 // full round, so the jump back is never heard. Here: the seconds of one round.
-export const ROUNDS = { menu: 69.888, cove: 47.52, twins: 51.2, ring: 53.76, isles: 55.2, ridge: 51.2, volcano: 52.8, desert: 60.8, frost: 57.6, tide: 48, wreck: 57.6, fort: 57.6, twister: 66.304, glitch: 576 / 7 }; const LEAD = 0.5;
+export const ROUNDS = { menu: 69.888, cove: 47.52, twins: 51.2, ring: 53.76, isles: 55.2, ridge: 51.2, volcano: 52.8, desert: 60.8, frost: 57.6, tide: 48, wreck: 57.6, fort: 57.6, twister: 66.304, trench: 76.8, glitch: 576 / 7 }; const LEAD = 0.5;
 let startAt = 0, startName = '', began = 0, want = 'menu', playing = '', heard = -1, heardAt = 0, song = null, songName = '', ctx = null, tune = null, tuneOut = null, calm = false, making = false, out = null, hiss = null;
 export let muted = false; try { muted = localStorage.cannonMute === '1'; } catch (e) {}
 export function setMuted(on) { muted = on; try { localStorage.cannonMute = on ? '1' : ''; } catch (e) {} if (out) out.gain.value = on ? 0 : 0.7; }
@@ -19,7 +19,7 @@ export let music = true; try { music = localStorage.cannonMusic !== '0'; } catch
 let hush = 0;
 const level = () => music ? performance.now() < hush ? 0.05 : calm ? 0.2 : 0.4 : 0;
 // A number for each song's file, written by tools/stamp.sh: a new song gets a new address, or a phone would go on with the old one it has kept.
-const FILES = { menu: 2920977764, cove: 3475798637, desert: 568773014, fort: 313994271, frost: 1055443412, glitch: 563211316, isles: 3695285530, ridge: 3400654939, ring: 2112161380, tide: 2324043088, twins: 3100074221, twister: 2476914048, volcano: 3950352560, wreck: 3277059544 };
+const FILES = { menu: 2920977764, cove: 3475798637, desert: 568773014, fort: 313994271, frost: 1055443412, glitch: 563211316, isles: 3695285530, ridge: 3400654939, ring: 2112161380, tide: 2324043088, trench: 2538723362, twins: 3100074221, twister: 2476914048, volcano: 3950352560, wreck: 3277059544 };
 const address = name => (name === 'menu' ? 'music.mp3' : 'music/' + name + '.mp3') + '?v=' + FILES[name];
 /** The song for a map, or 'menu'. The one before goes on until the new one is loaded, and then fades out under it. */
 export function theme(name) { const to = ROUNDS[name] ? name : 'menu'; if (to === want) return; want = to; startTune(); }
@@ -55,6 +55,8 @@ export const play = {
   boom(r) { noise(0.6 + r * 0.1, 1, 1400, 50); tone(95, 26, 0.5 + r * 0.06, 1); },
   splash() { noise(0.7, 0.5, 3500, 500, 'bandpass'); tone(420, 120, 0.2, 0.2); },
   puff() { noise(0.35, 0.3, 900, 200); tone(260, 620, 0.25, 0.2, 'triangle'); },
+  /** Rifles, big guns and a whistle on No Man's Land; v: how near, 0 to 1. */
+  crack(v) { if (v > 0.03) { noise(0.09, 0.34 * v, 5200, 900); noise(0.25, 0.1 * v, 900, 200); } }, thump(v) { if (v > 0.03) { noise(0.7, 0.5 * v, 700, 45); tone(80, 28, 0.5, 0.5 * v); } }, pipe(v) { if (v > 0.03) for (let i = 0; i < 5; i++) tone(2350 + i % 2 * 130, 2300 + i % 2 * 130, 0.16, 0.05 * v, 'triangle', i * 0.13); },
   coin() { [880, 1175, 1568].forEach((f, i) => tone(f, f, 0.22, 0.22, 'triangle', i * 0.07)); },
   lost() { [392, 330, 262, 196].forEach((f, i) => tone(f, f * 0.97, 0.3, 0.25, 'sawtooth', i * 0.14)); },
   turn() { tone(523, 523, 0.16, 0.3, 'triangle'); tone(784, 784, 0.3, 0.3, 'triangle', 0.13); },

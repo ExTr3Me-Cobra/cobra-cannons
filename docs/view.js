@@ -1,8 +1,9 @@
 // Draws the island, the sea, the cannons and the explosions, and shows the list of events the host sends (see sim.js).
 import * as T from './lib/three.js?h=865732442';
-import { Built, mast as rig } from './built.js?v=2701011908';
-import { N, SIZE, CELL, HALF, color, sides, BED, seat, points, muzzle, lowest, rng, INSTANT, weapon, kill, KILL_S, QUICK, REAL_TWISTER, sandstorm } from './sim.js?v=2701011908';
-import { play as sound } from './sound.js?v=2701011908';
+import { Built, mast as rig } from './built.js?v=2701011936';
+import { War } from './war.js?v=2701011936';
+import { N, SIZE, CELL, HALF, color, sides, BED, seat, points, muzzle, lowest, rng, INSTANT, weapon, kill, KILL_S, QUICK, REAL_TWISTER, sandstorm } from './sim.js?v=2701011936';
+import { play as sound } from './sound.js?v=2701011936';
 
 // The three kinds of weather: the sky from top to horizon, the three layers of a cloud, the haze, the light, and the sea (shallow, deep).
 const LOOKS = {
@@ -14,7 +15,7 @@ const V = (x, y, z) => new T.Vector3(x, y, z), mix = (a, b, f) => a + (b - a) * 
 const paint = (w, h, draw) => { const c = document.createElement('canvas'); c.width = w; c.height = h; draw(c.getContext('2d'), w, h); return c; };
 const turnTo = (a, b, f) => a + Math.atan2(Math.sin(b - a), Math.cos(b - a)) * f;
 
-const ODD = new Set(['tide', 'wreck', 'fort', 'twister']);
+const ODD = new Set(['tide', 'wreck', 'fort', 'twister', 'trench']);
 /** The colors of the snowy map: snow, bluer in the low places, grey rock where it is too steep for it, shingle by the sea. And of the cave in it. */
 const paint3 = [0, 0, 0], LAYER = [0.04, -0.04, 0, -0.07], tone = [0, 0, 0];
 function snowy(y, up, v, d) {
@@ -30,6 +31,9 @@ function strange(w, map, k, x, z, y, up, v, d) {
   else if (s === 2) { const c = (Math.floor(x * 0.9 + z * 0.5) % 2 ? 0.05 : -0.03) + v * 0.06, old = clamp((1.2 - y) / 1.5, 0, 1); r = mix(0.56 + c, 0.34, old); g = mix(0.4 + c, 0.38, old); b = mix(0.27 + c, 0.24, old); }
   else if (map === 'tide') { const wet = clamp((3.9 - y) / 2.2, 0, 1), green = clamp((y - 4.5 - v * 0.6) / 0.8, 0, 1); r = mix(mix(0.95, 0.77, wet), 0.38 + v * 0.06, green); g = mix(mix(0.83, 0.66, wet), 0.64, green); b = mix(mix(0.56, 0.47, wet), 0.24, green); r = mix(r, 0.5, rock * 0.8); g = mix(g, 0.44, rock * 0.8); b = mix(b, 0.38, rock * 0.8); }
   else if (map === 'wreck') { const weed = clamp((Math.sin(x * 0.21 + 2) * Math.cos(z * 0.17) - 0.25) * 2, 0, 0.6) * clamp((3 - y) / 2, 0, 1); r = mix(0.84 + v * 0.03, 0.42, weed); g = mix(0.77 + v * 0.03, 0.5, weed); b = mix(0.58, 0.28, weed); const t = clamp((y - 4.4) / 1, 0, 0.8); r = mix(r, 0.5, t); g = mix(g, 0.62, t); b = mix(b, 0.3, t); }
+  else if (map === 'trench') {      // mud, with grass left only behind the lines; boards hold up the sides of the trenches
+    const green = clamp((Math.abs(x) - 62 + Math.sin(z * 0.13) * 9 + v * 10) / 26, 0, 1) * clamp((y - 3) / 2, 0, 1), sand = clamp((3 - y) / 2, 0, 1) * clamp((Math.hypot(x, z) - 128) / 8, 0, 1), wall = clamp((0.66 - up) / 0.1, 0, 1) * (d < 0.15 ? 1 : 0.15) * (1 - sand), line = (Math.floor((x + z) * 1.9) % 2 ? 0.05 : -0.04) + (v - 0.5) * 0.06, wet = clamp((5 - y) / 2, 0, 0.6) * (Math.abs(x) < 26 ? 1 : 0.4); r = mix(0.44 + v * 0.05, 0.36 + v * 0.05, green); g = mix(0.35 + v * 0.04, 0.44 + v * 0.05, green); b = mix(0.235 + v * 0.02, 0.17, green); r = mix(r, 0.29, wet); g = mix(g, 0.25, wet); b = mix(b, 0.2, wet); r = mix(r, 0.8, sand); g = mix(g, 0.7, sand); b = mix(b, 0.48, sand); r = mix(r, 0.37 + line, wall); g = mix(g, 0.25 + line * 0.8, wall); b = mix(b, 0.15 + line * 0.6, wall);
+  }
   else if (map === 'twister') { r = mix(0.55, 0.28 + v * 0.05, grass); g = mix(0.54, 0.5 + v * 0.05, grass); b = mix(0.5, 0.3, grass); r = mix(r, 0.3 + v * 0.04, rock); g = mix(g, 0.3 + v * 0.04, rock); b = mix(b, 0.35 + v * 0.03, rock); }
   else { const yard = w.kegs.length && clamp((33 - Math.hypot(Math.abs(x) - 48, z)) / 6, 0, 1) || clamp((20 - Math.hypot(x, z)) / 5, 0, 1); r = mix(0.9, 0.44 + v * 0.06, grass); g = mix(0.78, 0.62 + v * 0.04, grass); b = mix(0.5, 0.22, grass); r = mix(r, 0.7, yard); g = mix(g, 0.6, yard); b = mix(b, 0.42, yard); r = mix(r, 0.5, rock); g = mix(g, 0.43, rock); b = mix(b, 0.35, rock); }
   if (sandy && !s || w.sand && map === 'wreck' && !s) { const wet = d * (y < w.hold[k] + 0.05 || !w.stuff[k] ? 0.8 : 0.3); tone[0] = mix(r, 0.68, wet); tone[1] = mix(g, 0.58, wet); tone[2] = mix(b, 0.41, wet); if (w.stuff[k] && y < w.deck[k] - 0.5) { const low = 0.55 + 0.25 * clamp((w.sand[k] - y) * 0.5, 0, 1); tone[0] *= low; tone[1] *= low; tone[2] *= low; } return tone; }      // below the sand there is more of it
@@ -224,7 +228,7 @@ export class View {
   #extras() {
     const w = this.w; this.kegs = null; this.funnel = null; this.built = w.deck ? new Built(w, this.stage) : null;
     if (w.kegs.length) { const wood = new T.MeshLambertMaterial({ color: 0x8c2f22 }), band = new T.MeshLambertMaterial({ color: 0x25242b }), one = geo => { const m = new T.InstancedMesh(geo, geo.band ? band : wood, w.kegs.length); m.castShadow = true; m.frustumCulled = false; this.stage.add(m); return m; }, rings = new T.CylinderGeometry(0.8, 0.8, 0.22, 12); rings.band = true; const low = new T.CylinderGeometry(0.8, 0.8, 0.22, 12).translate(0, -0.95, 0); low.band = true; this.kegs = [one(new T.LatheGeometry([[0, 0], [0.62, 0], [0.82, 0.85], [0.62, 1.7], [0, 1.7]].map(([x, y]) => new T.Vector2(x, y)), 12).translate(0, -0.85, 0)), one(rings.translate(0, 0.45, 0)), one(low.translate(0, 0.5, 0))]; }
-    if (w.twist) this.#twister(w.twist);
+    if (w.twist) this.#twister(w.twist); this.war = w.props ? new War(w, this) : null;
   }
   /** The twister: rings of torn cloud one on top of the other, each a little to the side and turning at its own speed, spray at the foot, and things it has picked up. */
   #twister({ x: X, z: Z, r, top, off }) {
@@ -330,7 +334,11 @@ export class View {
     for (let n = 0; n < 9; n++) { const a = n / 9 * 6.283 + (n % 2) * 0.2, dx = Math.cos(a), dz = Math.sin(a), at = (f, s) => { const w = Math.sin(Math.min(1, f * 1.15 + 0.12) * 3.05) * 0.42 * s; return [0.9 + dx * f * 2.7 - dz * w, 5 + f * 1.1 - f * f * 2.5 - Math.abs(w) * 0.45, dz * f * 2.7 + dx * w]; };
       for (let i = 0; i < 5; i++) for (const s of [-1, 1]) { const f = i / 5, e = (i + 1) / 5, c = s > 0 ? [0.12, 0.45, 0.1] : [0.2, 0.58, 0.14]; tri(leaf, at(f, 0), at(e, 0), at(e, s), c); tri(leaf, at(f, 0), at(e, s), at(f, s), c); } }
     const make = (list, side) => { const g = new T.BufferGeometry(), p = [], c = []; for (const [a, b, d, tint] of list) { p.push(...a, ...b, ...d); c.push(...tint, ...tint, ...tint); } g.setAttribute('position', new T.BufferAttribute(new Float32Array(p), 3)); g.setAttribute('color', new T.BufferAttribute(new Float32Array(c.map(v => v * v)), 3)); g.computeVertexNormals(); const m = new T.InstancedMesh(g, new T.MeshLambertMaterial({ vertexColors: true, side }), Math.max(1, this.w.palms.length)); m.castShadow = true; m.frustumCulled = false; this.stage.add(m); return m; };
-    this.trees = [make(trunk, T.DoubleSide), make(leaf, T.DoubleSide)]; this.cacti = []; this.firs = []; this.masts = [];
+    this.trees = [make(trunk, T.DoubleSide), make(leaf, T.DoubleSide)]; this.cacti = []; this.firs = []; this.masts = []; this.stumps = [];
+    if (this.w.palms.some(p => p.b)) {      // burnt trunks with a few broken branches
+      const t = [], limb = (a, b, r0, r1) => { for (let s = 0; s < 5; s++) { const u = s / 5 * 6.283, v = (s + 1) / 5 * 6.283, flat = Math.abs(b[1] - a[1]) < Math.abs(b[0] - a[0]) + Math.abs(b[2] - a[2]), q = (p, u, r) => flat ? [p[0], p[1] + Math.cos(u) * r, p[2] + Math.sin(u) * r] : [p[0] + Math.cos(u) * r, p[1], p[2] + Math.sin(u) * r], c = s % 2 ? [0.2, 0.16, 0.13] : [0.28, 0.22, 0.17]; tri(t, q(a, u, r0), q(b, u, r1), q(b, v, r1), c); tri(t, q(a, u, r0), q(b, v, r1), q(a, v, r0), c); } };
+      limb([0, -0.5, 0], [0.15, 2.4, 0.05], 0.34, 0.24); limb([0.15, 2.4, 0.05], [-0.05, 4.9, 0.1], 0.24, 0.07); limb([0.12, 2.2, 0], [1.3, 3.1, 0.3], 0.13, 0.03); limb([0.05, 3.1, 0.05], [-1, 3.8, -0.4], 0.11, 0.02); limb([0, 3.9, 0.1], [0.5, 4.5, 0.8], 0.08, 0.02); this.stumps = [make(t, T.DoubleSide)];
+    }
     if (this.w.palms.some(p => p.m)) {      // a mast: a pole, two yards across, and what is left of a sail
       const mast = []; rig(mast);
       this.masts = [make(mast, T.DoubleSide)];
@@ -348,8 +356,8 @@ export class View {
   }
   /** No palm stands between a cannon and whoever looks over it. Only for the eye: palms do not matter to the rules. */
   #clear(x, z) { for (const t of this.w.palms) if ((t.x - x) ** 2 + (t.z - z) ** 2 < 100) t.up = false; }
-  setPalms() { const o = new T.Object3D(); this.w.palms.forEach((p, i) => { o.position.set(p.x, this.w.at(p.x, p.z) - 0.15, p.z); o.rotation.y = p.turn; const size = p.up ? p.s : 0; o.scale.setScalar(p.c || p.f || p.m ? 0 : size); o.updateMatrix(); for (const t of this.trees) t.setMatrixAt(i, o.matrix); if (this.cacti.length) { o.scale.setScalar(p.c ? size : 0); o.updateMatrix(); for (const t of this.cacti) t.setMatrixAt(i, o.matrix); } if (this.firs.length) { o.scale.setScalar(p.f ? size : 0); o.updateMatrix(); for (const t of this.firs) t.setMatrixAt(i, o.matrix); } }); if (this.masts.length) { this.w.palms.forEach((p, i) => { o.position.set(p.x, Math.max(this.w.at(p.x, p.z), -2) - 0.2, p.z); o.rotation.set(0, p.turn, p.tip || 0); o.scale.setScalar(p.m && p.up ? p.s : 0); o.updateMatrix(); this.masts[0].setMatrixAt(i, o.matrix); }); this.masts[0].instanceMatrix.needsUpdate = true; }
-    for (const t of [...this.trees, ...this.cacti, ...this.firs]) t.instanceMatrix.needsUpdate = true; }
+  setPalms() { const o = new T.Object3D(); this.w.palms.forEach((p, i) => { o.position.set(p.x, this.w.at(p.x, p.z) - 0.15, p.z); o.rotation.y = p.turn; const size = p.up ? p.s : 0; o.scale.setScalar(p.c || p.f || p.m || p.b ? 0 : size); o.updateMatrix(); for (const t of this.trees) t.setMatrixAt(i, o.matrix); if (this.cacti.length) { o.scale.setScalar(p.c ? size : 0); o.updateMatrix(); for (const t of this.cacti) t.setMatrixAt(i, o.matrix); } if (this.stumps.length) { o.scale.setScalar(p.b ? size : 0); o.updateMatrix(); this.stumps[0].setMatrixAt(i, o.matrix); } if (this.firs.length) { o.scale.setScalar(p.f ? size : 0); o.updateMatrix(); for (const t of this.firs) t.setMatrixAt(i, o.matrix); } }); if (this.masts.length) { this.w.palms.forEach((p, i) => { o.position.set(p.x, Math.max(this.w.at(p.x, p.z), -2) - 0.2, p.z); o.rotation.set(0, p.turn, p.tip || 0); o.scale.setScalar(p.m && p.up ? p.s : 0); o.updateMatrix(); this.masts[0].setMatrixAt(i, o.matrix); }); this.masts[0].instanceMatrix.needsUpdate = true; }
+    for (const t of [...this.trees, ...this.cacti, ...this.firs, ...this.stumps]) t.instanceMatrix.needsUpdate = true; }
   #cannon(p) {
     const g = new T.Group(), base = new T.Group(), arm = new T.Group(), add = (to, geo, mat, x = 0, y = 0, z = 0) => { const m = new T.Mesh(geo, mat); m.position.set(x, y, z); m.castShadow = true; m.receiveShadow = true; to.add(m); return m; };
     const wood = new T.MeshLambertMaterial({ color: 0x7a4a22 }), dark = new T.MeshLambertMaterial({ color: 0x3c2614 }), gold = new T.MeshPhongMaterial({ color: 0xe0a92b, shininess: 90, specular: 0xfff0b0 }), body = new T.MeshPhongMaterial({ color: color(p, this.w.players), shininess: 70, specular: 0x99a0aa }), black = new T.MeshLambertMaterial({ color: 0x101010 });
@@ -399,14 +407,14 @@ export class View {
     else if (e.k === 'shot') { sound.shot(); c.kick = 1; this.shake = Math.max(this.shake, 0.25); const d = points(w, c, c.yaw, c.pitch), m = muzzle(w, c, c.yaw, c.pitch), a = V(m.x + d.x * 0.2, m.y + d.y * 0.2, m.z + d.z * 0.2); for (let i = 0; i < 14; i++) this.bit(a.x, a.y, a.z, { c: i < 5 ? '#ffd060' : '#f1ede6', a: 0.5, b: 2.2, life: 0.4 + Math.random() * 0.7, vx: d.x * 5 * Math.random() + Math.random() - 0.5, vy: d.y * 5 * Math.random() + 0.6, vz: d.z * 5 * Math.random() + Math.random() - 0.5 }); }
     else if (e.k === 'boom') {
       const top = w.liquid(e.x, e.z); if (top != null && top > e.y) e = { ...e, y: top };      // deep in the lava or the sea: it is seen where it breaks the surface
-      sound.boom(e.r); if (navigator.vibrate) try { navigator.vibrate(e.r * 12 | 0); } catch (x) {} this.shake = Math.max(this.shake, 0.12 * e.r); this.seen = V(e.x, e.y, e.z); const n = 10 + e.r * 3, rnd = () => (Math.random() - 0.5) * 2;
+      if (this.war) this.war.blast(e.x, e.y, e.z, e.r); sound.boom(e.r); if (navigator.vibrate) try { navigator.vibrate(e.r * 12 | 0); } catch (x) {} this.shake = Math.max(this.shake, 0.12 * e.r); this.seen = V(e.x, e.y, e.z); const n = 10 + e.r * 3, rnd = () => (Math.random() - 0.5) * 2;
       this.bit(e.x, e.y + 0.5, e.z, { c: '#fff6c8', a: e.r, b: e.r * 2.6, life: 0.18 });
       for (let i = 0; i < n; i++) this.bit(e.x + rnd() * e.r * 0.3, e.y + 0.4, e.z + rnd() * e.r * 0.3, { c: ['#ffd84a', '#ff9a1f', '#ff5a1f'][i % 3], c2: '#4a4040', a: e.r * 0.35, b: e.r * 0.9, life: 0.5 + Math.random() * 0.8, vx: rnd() * e.r, vy: 1 + Math.random() * e.r * 1.2, vz: rnd() * e.r });
       for (let i = 0; i < n; i++) this.bit(e.x, e.y + 0.4, e.z, { look: 'hard', c: ['#5a3a1c', '#7a5226', '#3d2812'][i % 3], a: 0.15 + Math.random() * 0.35, life: 1.4, g: 18, vx: rnd() * e.r * 1.8, vy: 6 + Math.random() * e.r * 2, vz: rnd() * e.r * 1.8 });
     } else if (e.k === 'splash') { const hot = e.y > 0; if (hot) sound.sizzle(); else { sound.splash(); this.ripple(e.x, e.z); } this.seen = V(e.x, e.y, e.z); for (let i = 0; i < 26; i++) this.bit(e.x, e.y + 0.1, e.z, { c: hot ? i % 3 ? '#ffb02e' : '#ff5a1f' : i % 3 ? '#eafcff' : '#8fdcf0', a: 0.4, b: 0.9, life: 1.1, g: 16, vx: (Math.random() - 0.5) * 5, vy: 5 + Math.random() * 8, vz: (Math.random() - 0.5) * 5 }); }
     else if (e.k === 'puff') { sound.puff(); for (let i = 0; i < 14; i++) this.bit(e.x, e.y + 1, e.z, { c: i % 2 ? '#e9dcff' : '#ffffff', a: 0.6, b: 2.4, life: 0.8, vx: (Math.random() - 0.5) * 7, vy: Math.random() * 4, vz: (Math.random() - 0.5) * 7 }); }
     else if (e.k === 'edit') { const old = e.e.k === 'column' && w.h.slice(), was = old && w.players.map(p => w.at(p.x, p.z, p.y)); if (e.e.k === 'tide') { w.edit(e.e); for (const q of w.players) { q.y += e.e.d; const a = this.cannons.get(q.id); a.y += e.e.d; } this.ground(); this.swell = -e.e.d; this.stage.position.y = this.swell; this.run.told(e, p); return; }
-      const dry = e.e.k === 'hole' && w.at(e.e.x, e.e.z) > 0; w.edit(e.e); const wide = w.fell.length ? { ...e.e, r: Math.max(e.e.r, ...w.fell.map(f => Math.hypot(f.x - e.e.x, f.z - e.e.z) + 1)) } : e.e; const cut = w.fell.filter(f => f.way > 0.3), now = cut.map(f => w.h[f.k]); cut.forEach(f => { w.h[f.k] = f.from; }); this.ground(wide); cut.forEach((f, i) => { w.h[f.k] = now[i]; }); if (cut.length) this.#topple(cut, wide); else if (w.fell.length > 2) this.#crash(w.fell); if ((e.e.k === 'rock' || e.e.k === 'lava') && this.flow) this.flow.cool = 0;
+      const dry = e.e.k === 'hole' && w.at(e.e.x, e.e.z) > 0; w.edit(e.e); if (this.war) this.war.dug(e.e); if (e.e.k === 'clear') { this.run.told(e, p); return; } const wide = w.fell.length ? { ...e.e, r: Math.max(e.e.r, ...w.fell.map(f => Math.hypot(f.x - e.e.x, f.z - e.e.z) + 1)) } : e.e; const cut = w.fell.filter(f => f.way > 0.3), now = cut.map(f => w.h[f.k]); cut.forEach(f => { w.h[f.k] = f.from; }); this.ground(wide); cut.forEach((f, i) => { w.h[f.k] = now[i]; }); if (cut.length) this.#topple(cut, wide); else if (w.fell.length > 2) this.#crash(w.fell); if ((e.e.k === 'rock' || e.e.k === 'lava') && this.flow) this.flow.cool = 0;
       if (dry && w.at(e.e.x, e.e.z) < 0) { this.ripple(e.e.x, e.e.z); for (let i = 0; i < 16; i++) { const a = i * 0.39, r = e.e.r * 0.8; this.bit(e.e.x + Math.sin(a) * r, 0.2, e.e.z + Math.cos(a) * r, { c: i % 2 ? '#eafcff' : '#8fdcf0', a: 0.5, b: 1.1, life: 0.9, g: 9, vx: -Math.sin(a) * 4, vy: 3 + Math.random() * 2, vz: -Math.cos(a) * 4 }); } }      // the sea rushes in
       if (old) { sound.rumble(); this.rise = { f: 0, at: e.e, spots: [], gain: w.players.map((p, i) => w.at(p.x, p.z, p.y) - was[i]) }; for (let k = 0; k < old.length; k++) if (old[k] !== w.h[k]) this.rise.spots.push([k, old[k]]); this.#grow(0); } }
     else if (e.k === 'tide') { sound.rumble(); sound.splash(); }
@@ -461,7 +469,7 @@ export class View {
    
     // A phone that cannot keep up gets a less sharp picture, then no shadows.
     this.slow = raw > 0.03 && raw < 0.5 ? this.slow + 1 : Math.max(0, this.slow - 2); if (this.slow > 60) { this.slow = 0; if (this.sharp > 1) { this.sharp = Math.max(1, this.sharp - 0.4); this.fit(); } else if (this.sun.castShadow) this.sun.castShadow = false; }
-    this.#slide(dt); this.#storm(dt); if (this.swell) { const v = 0.62 * dt * (1 + 0.5 * Math.sin(this.time * 2)); this.swell = Math.abs(this.swell) <= v ? 0 : this.swell - Math.sign(this.swell) * v; this.stage.position.y = this.swell; } { const d = (this.w ? this.w.sunk : 0) - this.swell; this.bed.position.y = -d; this.water.material.uniforms.floor_.value = d - BED; }      /* on High Tide the bottom of the sea sinks with the land */ if (this.funnel) this.#whirl(dt);
+    this.#slide(dt); if (this.war) this.war.step(dt); this.#storm(dt); if (this.swell) { const v = 0.62 * dt * (1 + 0.5 * Math.sin(this.time * 2)); this.swell = Math.abs(this.swell) <= v ? 0 : this.swell - Math.sign(this.swell) * v; this.stage.position.y = this.swell; } { const d = (this.w ? this.w.sunk : 0) - this.swell; this.bed.position.y = -d; this.water.material.uniforms.floor_.value = d - BED; }      /* on High Tide the bottom of the sea sinks with the land */ if (this.funnel) this.#whirl(dt);
     if (this.rise) this.#grow(Math.min(raw, 0.25)); if (this.flow) this.#flowing(Math.min(raw, 0.25) * pace); if (this.sheet) this.#glow(dt); if (this.w && this.w.parts && this.mere && this.mere.live.length) this.#seep(dt);
     if (this.w) for (const p of this.w.players) {
       const c = this.cannons.get(p.id); if (c.toYaw != null) { c.yaw = turnTo(c.yaw, c.toYaw, Math.min(1, dt * 14)); c.pitch = mix(c.pitch, c.toPitch, Math.min(1, dt * 14)); }
