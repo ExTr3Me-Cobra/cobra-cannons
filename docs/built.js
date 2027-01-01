@@ -1,8 +1,9 @@
 // What someone built: the wrecks of the Shipwreck Graveyard, and the forts of Blackpowder Fort, board by board and stone by stone. Their shape is that of
-// the ground in sim.js (#ships, #forts), which is what balls hit and cannons stand on. A piece is gone once the ground under it has been shot away.
+// the ground in sim.js (#ships, #forts, #village), which is what balls hit and cannons stand on. A piece is gone once the ground under it has been shot away.
 import * as T from './lib/three.js?h=865732442';
 const BANDS = [[0.6, 0.2, 0.15], [0.17, 0.34, 0.44], [0.24, 0.38, 0.24], [0.7, 0.52, 0.22], [0.2, 0.19, 0.2]], GOLD = [0.86, 0.64, 0.24], BLACK = [0.09, 0.08, 0.08], mix = (a, b, f) => a + (b - a) * f;
-let skin = null, rock = null;
+import { ground, PAD, COMPASS } from './isle.js?v=2701012340';
+let skin = null, rock = null, plaster = null;
 /** Planks: seams, butts, grain and nails, pale, so that every board can have its own color. 8 planks high. */
 function planks() {
   const c = document.createElement('canvas'); c.width = 512; c.height = 256; const g = c.getContext('2d'); let n = 7; const r = () => (n = n * 16807 % 2147483647) / 2147483647;
@@ -98,11 +99,60 @@ function forts(w) {
   };
   for (const t of w.towers) fort(t.x, t.z, t.side, t.side < 0 ? [0.72, 0.16, 0.14] : [0.14, 0.3, 0.62]); return out;
 }
+/** The houses of Epstein's Island, a few next to each other in one: white walls, blue roofs, the temple with its stripes, the pier. Gives { s: where, all: pieces }. */
+function homes(w) {
+  let q = 977; const r = () => (q = q * 16807 % 2147483647) / 2147483647, groups = [], NO = [[0, 0], [0, 0], [0, 0], [0, 0]], WHITE = [0.95, 0.93, 0.87], BLUE = [0.16, 0.55, 0.66], GLASS = [0.16, 0.27, 0.38], TRIM = [0.99, 0.98, 0.95], NAVY = [0.13, 0.33, 0.62], GOLD_ = [0.93, 0.71, 0.24];
+  const look = { villa: [WHITE, BLUE], flat: [[0.93, 0.89, 0.81], [0.8, 0.8, 0.78]], hut: [[0.86, 0.8, 0.68], [0.24, 0.5, 0.6]], shed: [[0.72, 0.71, 0.68], [0.55, 0.57, 0.58]], temple: [WHITE, [0.9, 0.88, 0.82]], tower: [[0.6, 0.45, 0.3], [0.42, 0.3, 0.2]], ruin: [[0.6, 0.56, 0.5], [0.52, 0.49, 0.44]], pier: [[0.62, 0.6, 0.56], [0.76, 0.66, 0.5]] };
+  for (const o of w.houses) {
+    let g = groups.find(g => Math.hypot(g.s.x - o.x, g.s.z - o.z) < 24); if (!g) groups.push(g = { s: { x: o.x, z: o.z, long: 0 }, all: [] }); g.s.long = Math.max(g.s.long, Math.hypot(g.s.x - o.x, g.s.z - o.z) + Math.hypot(o.w, o.d) + 1);
+    const sin = Math.sin(o.a), cos = Math.cos(o.a), { kind, w: W, d: D, f: F, t: H, up } = o, [wall, top] = look[kind], P = (u, v, y) => [o.x + u * cos - v * sin, y, o.z + u * sin + v * cos], clampTo = (v, m) => Math.max(0.45 - m, Math.min(m - 0.45, v)), at = (u, v) => { const [x, , z] = P(clampTo(u, W), clampTo(v, D), 0); return Math.round((z + w.HALF) / 0.8) * w.N + Math.round((x + w.HALF) / 0.8); };
+    const put = (p, c, k) => { const f = 0.96 + r() * 0.06; g.all.push({ p, t: NO, k, y: p.reduce((a, v) => a + v[1], 0) / 4, c: c.map(v => Math.min(1, v * f)) }); };
+    /** Along the wall from a to b (each [u, v]), out of it by e. */
+    const side = (a, b, y0, y1, c, e = 0) => { const l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, n = [(b[1] - a[1]) / l * e, -(b[0] - a[0]) / l * e], A = [a[0] + n[0], a[1] + n[1]], B = [b[0] + n[0], b[1] + n[1]]; put([P(...A, y1), P(...B, y1), P(...B, y0), P(...A, y0)], c, at((a[0] + b[0]) / 2, (a[1] + b[1]) / 2)); };
+    const ring = (x0, x1, z0, z1) => [[[x0, z0], [x1, z0]], [[x1, z0], [x1, z1]], [[x1, z1], [x0, z1]], [[x0, z1], [x0, z0]]], cut = (a, b, n, i) => [[a[0] + (b[0] - a[0]) * i / n, a[1] + (b[1] - a[1]) * i / n], [a[0] + (b[0] - a[0]) * (i + 1) / n, a[1] + (b[1] - a[1]) * (i + 1) / n]];
+    const low = kind === 'pier' ? -2.4 : F - 2.2, eave = F + H; let s = 0; for (const [a, b] of ring(-W, W, -D, D)) {
+      const l = Math.hypot(b[0] - a[0], b[1] - a[1]), n = Math.max(1, Math.round(l / 1.7)); s++; for (let i = 0; i < n; i++) {
+        const [A, B] = cut(a, b, n, i), mid = f => [A[0] + (B[0] - A[0]) * f, A[1] + (B[1] - A[1]) * f]; if (kind === 'temple') { side(A, B, low, F + 0.3, [0.7, 0.66, 0.58]); for (let j = 0; j < 9; j++) side(A, B, F + 0.3 + (H - 0.3) * j / 9, F + 0.3 + (H - 0.3) * (j + 1) / 9, j % 2 ? NAVY : WHITE); } else { side(A, B, low, F + 0.25, wall.map(v => v * 0.78)); if (kind === 'ruin') side(A, B, F + 0.25, eave - r() * 0.7, wall); else if (H) { side(A, B, F + 0.25, F + H / 2 + 0.2, wall); side(A, B, F + H / 2 + 0.2, eave, wall); } }
+        if (kind === 'villa' || kind === 'flat' || (kind === 'hut' && i === 0)) { const door = s === 1 && i === (n >> 1); if (door || (i + s) % 2 === 0 || n < 3) { side(mid(0.2), mid(0.8), door ? F : F + 0.85, F + (door ? 1.95 : 1.95), TRIM, 0.05); side(mid(0.27), mid(0.73), door ? F : F + 0.95, F + 1.85, door ? [0.3, 0.5, 0.55] : GLASS, 0.09); if (!door) side(mid(0.47), mid(0.53), F + 0.95, F + 1.85, TRIM, 0.11); } }
+        if (kind === 'temple' && s === 1 && i === (n >> 1)) { side([-0.75, a[1]], [0.75, a[1]], F, F + 2.6, GOLD_, 0.06); side([-0.58, a[1]], [0.58, a[1]], F, F + 2.4, [0.35, 0.2, 0.12], 0.1); for (const y of [0.8, 1.6]) side([-0.58, a[1]], [0.58, a[1]], F + y, F + y + 0.12, GOLD_, 0.13); }
+      }
+    }
+    if (up) {      // a roof with four slopes, a little wider than the walls
+      const e = 0.32, M = Math.min(W, D), long = W >= D, L = long ? W : D, T = eave + up, y = eave - 0.1, to = (a, b, h) => long ? P(a, b, h) : P(b, a, h), on = (a, b) => long ? at(a, b) : at(b, a), R = L - M, n = Math.max(1, Math.round(2 * L / 1.9)); for (const m of [-1, 1]) for (let i = 0; i < n; i++) { const a = -L - e + (2 * L + 2 * e) * i / n, b = -L - e + (2 * L + 2 * e) * (i + 1) / n, ra = Math.max(-R, Math.min(R, a)), rb = Math.max(-R, Math.min(R, b)), f = m > 0 ? 1 : 0.9; put([to(ra, 0, T), to(rb, 0, T), to(b, m * (M + e), y), to(a, m * (M + e), y)], top.map(v => v * f), on((a + b + ra + rb) / 4, m * M * 0.5)); put([to(a, m * (M + e), y), to(b, m * (M + e), y), to(b, m * (M + e), y - 0.16), to(a, m * (M + e), y - 0.16)], TRIM, on((a + b) / 2, m * M * 0.8)); }
+      for (const m of [-1, 1]) { const X = m * (L + e), c = top.map(v => v * 0.95); put([to(m * R, 0, T), to(m * R, 0, T), to(X, M + e, y), to(X, 0, y)], c, on(m * (L - 0.4), M * 0.4)); put([to(m * R, 0, T), to(m * R, 0, T), to(X, 0, y), to(X, -M - e, y)], c, on(m * (L - 0.4), -M * 0.4)); put([to(X, -M - e, y), to(X, M + e, y), to(X, M + e, y - 0.16), to(X, -M - e, y - 0.16)], TRIM, on(m * L, 0)); }
+    } else if (kind !== 'ruin') {
+      const nu = Math.max(1, Math.round(W / 0.9)), nv = Math.max(1, Math.round(D / 0.9)), E = kind === 'pier' ? 0 : 0.14, W1 = W + E, D1 = D + E; for (let i = 0; i < nu; i++) for (let j = 0; j < nv; j++) { const a = -W1 + 2 * W1 * i / nu, b = -W1 + 2 * W1 * (i + 1) / nu, c = -D1 + 2 * D1 * j / nv, d = -D1 + 2 * D1 * (j + 1) / nv; put([P(a, c, eave + 0.04), P(b, c, eave + 0.04), P(b, d, eave + 0.04), P(a, d, eave + 0.04)], kind === 'pier' && (W > D ? i : j) % 2 ? top.map(v => v * 0.88) : top, at((a + b) / 2, (c + d) / 2)); }
+      if (E) for (const [a, b] of ring(-W1, W1, -D1, D1)) { const l = Math.hypot(b[0] - a[0], b[1] - a[1]), n = Math.max(1, Math.round(l / 1.7)); for (let i = 0; i < n; i++) { const [A, B] = cut(a, b, n, i); side(A, B, eave - 0.2, eave + 0.28, kind === 'temple' ? GOLD_ : TRIM); } }
+      if (kind === 'temple') { const R = Math.min(W, D) * 0.62, n = 12, k = at(0, 0), dome = (a, e) => P(Math.cos(a) * Math.cos(e) * R, Math.sin(a) * Math.cos(e) * R, eave + 0.45 + Math.sin(e) * R * 1.05); for (let i = 0; i < n; i++) { const a = i / n * 6.28319, b = (i + 1) / n * 6.28319, c = i % 2 ? GOLD_ : GOLD_.map(v => v * 0.9); put([P(Math.cos(a) * R, Math.sin(a) * R, eave + 0.45), P(Math.cos(b) * R, Math.sin(b) * R, eave + 0.45), P(Math.cos(b) * R, Math.sin(b) * R, eave), P(Math.cos(a) * R, Math.sin(a) * R, eave)], WHITE, k); for (let j = 0; j < 4; j++) { const e = j / 4 * 1.5708, f = (j + 1) / 4 * 1.5708; put([dome(a, f), dome(b, f), dome(b, e), dome(a, e)], c, k); } } }
+    }
+  }
+  return groups;
+}
+/** What is painted on the ground of Epstein's Island, sharp: the tennis court, the helipad, the compass rose, the terrace of the temple and the pools. Each: a box in the world, and how to draw it there. */
+function marks() {
+  const { POOLS, COURT } = ground(), list = [], box = (x, z, r, draw) => list.push({ x0: x - r, z0: z - r, x1: x + r, z1: z + r, draw }), way = (g, q) => { g.beginPath(); for (let i = 0; i < q.length; i += 2) g.lineTo(q[i], q[i + 1]); g.closePath(); };
+  const disc = (g, x, z, r, c) => { g.fillStyle = c; g.beginPath(); g.arc(x, z, r, 0, 7); g.fill(); };
+  for (const q of COURT) box(-49.8, 31.5, 9, g => { way(g, q); g.fillStyle = '#2f7d62'; g.fill(); g.strokeStyle = '#d9d3c4'; g.lineWidth = 0.3; g.stroke(); g.translate(-49.8, 31.5); g.rotate(-0.781); g.fillStyle = '#2b6ea6'; g.fillRect(-5, -2.4, 10, 4.8); g.strokeStyle = '#fff'; g.lineWidth = 0.14; g.strokeRect(-5, -2.4, 10, 4.8); g.beginPath(); for (const [a, b, c, d] of [[-5, -1.8, 5, -1.8], [-5, 1.8, 5, 1.8], [-2.7, -1.8, -2.7, 1.8], [2.7, -1.8, 2.7, 1.8], [-2.7, 0, 2.7, 0]]) { g.moveTo(a, b); g.lineTo(c, d); } g.stroke(); g.strokeStyle = '#1d2530'; g.lineWidth = 0.2; g.beginPath(); g.moveTo(0, -2.9); g.lineTo(0, 2.9); g.stroke(); });
+  box(PAD[0], PAD[1], 5, g => { const [x, z] = PAD; disc(g, x, z, 4.6, '#f4f3ee'); disc(g, x, z, 4.2, '#65686d'); disc(g, x, z, 3.4, '#f4f3ee'); disc(g, x, z, 3.15, '#65686d'); g.fillStyle = '#fff'; g.fillRect(x - 1.5, z - 1.9, 0.75, 3.8); g.fillRect(x + 0.75, z - 1.9, 0.75, 3.8); g.fillRect(x - 0.9, z - 0.35, 1.8, 0.7); });
+  box(COMPASS[0], COMPASS[1], 5.4, g => { const [x, z] = COMPASS; disc(g, x, z, 5.2, '#a8674f'); disc(g, x, z, 4.8, '#e6d8bb'); disc(g, x, z, 3.1, '#c99a75'); disc(g, x, z, 2.9, '#efe4cb'); for (const [n, l, w, c, e] of [[8, 3, 0.45, '#b98362', '#8f5a42'], [4, 4.6, 0.75, '#3f6f86', '#2a4c60']]) for (let i = 0; i < n; i++) { const a = (i + (n === 8 ? 0.5 : 0)) / n * 6.28319, s = Math.sin(a), k = Math.cos(a); for (const m of [-1, 1]) { g.fillStyle = m > 0 ? c : e; g.beginPath(); g.moveTo(x, z); g.lineTo(x + s * l, z + k * l); g.lineTo(x + (s * 0.9 + k * m) * w, z + (k * 0.9 - s * m) * w); g.fill(); } } disc(g, x, z, 0.4, '#e6c35a'); });
+  box(-115.4, 91.7, 7, g => { const x = -115.4, z = 91.7; g.fillStyle = '#e9dcc3'; g.fillRect(x - 6.4, z - 6.4, 12.8, 12.8); g.strokeStyle = '#a04c3a'; g.lineWidth = 0.26; for (let i = 0; i < 6; i++) { const r = 6.1 - i * 0.68, side = i % 4; g.beginPath(); const at = [[-r, -r], [r, -r], [r, r], [-r, r]]; for (let n = 0; n < 4; n++) { const a = at[(side + n) % 4], b = at[(side + n + 1) % 4]; if (!n) g.moveTo(x + a[0] * 0.15 + b[0] * 0.85 - (b[0] - a[0]) * 0.3, z + a[1] * 0.15 + b[1] * 0.85 - (b[1] - a[1]) * 0.3); g.lineTo(x + b[0], z + b[1]); } const e = at[(side + 1) % 4], f = at[side]; g.lineTo(x + f[0], z + f[1]); g.lineTo(x + f[0] + (e[0] - f[0]) * 0.42, z + f[1] + (e[1] - f[1]) * 0.42); g.stroke(); } });
+  for (const q of POOLS) { let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9; for (let i = 0; i < q.length; i += 2) { x0 = Math.min(x0, q[i]); x1 = Math.max(x1, q[i]); z0 = Math.min(z0, q[i + 1]); z1 = Math.max(z1, q[i + 1]); } const x = (x0 + x1) / 2, z = (z0 + z1) / 2; box(x, z, Math.max(x1 - x0, z1 - z0) / 2 + 1, g => { g.lineJoin = 'round'; way(g, q); g.strokeStyle = '#efe9dc'; g.lineWidth = 1.5; g.stroke(); g.fillStyle = '#35b9dc'; g.fill(); g.strokeStyle = '#7fe0ef'; g.lineWidth = 0.3; g.stroke(); g.save(); g.clip(); g.strokeStyle = 'rgba(255,255,255,.4)'; g.lineWidth = 0.09; for (let i = 0; i < 24; i++) { const a = x0 + ((i * 7.3) % 1) * (x1 - x0), b = z0 + ((i * 0.618) % 1) * (z1 - z0), c = x0 + ((i * 0.37) % 1) * (x1 - x0); g.beginPath(); g.moveTo(c - 0.5, b); g.quadraticCurveTo(c, b - 0.25, c + 0.5, b); g.stroke(); } g.restore(); }); }
+  return list;
+}
 export class Built {
   constructor(w, stage) {
-    skin ||= planks(); rock ||= blocks(); this.w = w; const one = (s, b, look) => { const m = new T.Mesh(new T.BufferGeometry(), look); m.castShadow = m.receiveShadow = true; m.frustumCulled = false; stage.add(m); return { s, m, b }; };
-    this.all = [...(w.fleet || []).map((s, n) => one(s, boards(s, w, n), skin)), ...(w.towers ? forts(w).flatMap(f => [one(f.s, f.stone, rock), one(f.s, f.wood, skin)]) : [])];
+    skin ||= planks(); rock ||= blocks(); plaster ||= new T.MeshLambertMaterial({ vertexColors: true, side: T.DoubleSide }); this.w = w; const one = (s, b, look) => { const m = new T.Mesh(new T.BufferGeometry(), look); m.castShadow = m.receiveShadow = true; m.frustumCulled = false; stage.add(m); return { s, m, b }; };
+    this.all = [...(w.fleet || []).map((s, n) => one(s, boards(s, w, n), skin)), ...(w.towers ? forts(w).flatMap(f => [one(f.s, f.stone, rock), one(f.s, f.wood, skin)]) : []), ...(w.houses ? homes(w).map(g => one(g.s, g.all, plaster)) : [])]; this.marks = w.map === 'isle' ? marks().map(q => this.#draw(q, stage)) : [];
   }
+  /** The painted ground, laid over the squares of the land. Where it has been dug up there is none left. */
+  #paint(e) {
+    const { N, HALF, h, hold, stuff, dirt } = this.w; for (const q of this.marks) {
+      if (e && e.r && (e.x + e.r < q.x0 - 2 || e.x - e.r > q.x1 + 2 || e.z + e.r < q.z0 - 2 || e.z - e.r > q.z1 + 2)) continue; const P = [], U = [], at = v => Math.floor((v + HALF) / 0.8), ok = k => !stuff[k] && dirt[k] < 0.25 && Math.abs(h[k] - hold[k]) < 0.25, W = q.x1 - q.x0;
+      for (let j = at(q.z0); j <= at(q.z1); j++) for (let i = at(q.x0); i <= at(q.x1); i++) { const k = j * N + i; if (!ok(k) || !ok(k + 1) || !ok(k + N) || !ok(k + N + 1)) continue; for (const [a, b] of [[0, 0], [0, 1], [1, 0], [0, 1], [1, 1], [1, 0]]) { const x = (i + a) * 0.8 - HALF, z = (j + b) * 0.8 - HALF; P.push(x, h[k + a + b * N] + 0.05, z); U.push((x - q.x0) / W, 1 - (z - q.z0) / W); } }
+      q.m.geometry.dispose(); const g = q.m.geometry = new T.BufferGeometry(); g.setAttribute('position', new T.BufferAttribute(new Float32Array(P), 3)); g.setAttribute('uv', new T.BufferAttribute(new Float32Array(U), 2)); g.computeVertexNormals();
+    }
+  }
+  #draw(q, stage) { const c = document.createElement('canvas'); c.width = c.height = 512; const g = c.getContext('2d'), f = 512 / (q.x1 - q.x0); g.scale(f, f); g.translate(-q.x0, -q.z0); q.draw(g); const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; t.anisotropy = 4; const m = q.m = new T.Mesh(new T.BufferGeometry(), new T.MeshLambertMaterial({ map: t, transparent: true, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2, depthWrite: false })); m.receiveShadow = true; m.frustumCulled = false; stage.add(m); return q; }
   /** The ground as it is drawn: under what is whole, the land as it was before; where it is broken open, rubble or splinters, and that a little way under the top around it. */
   under(h) {
     const { N, stuff, deck, hold } = this.w, whole = n => Math.abs(h[n] - deck[n]) < 0.12, core = this.core ||= stuff.map((v, n) => { if (!v) return 0; const t = this.w.sand && !Number.isNaN(this.w.sand[n]) ? 2 : 1; for (let b = -t; b <= t; b++) for (let a = -t; a <= t; a++) if (!stuff[n + a + b * N]) return 0; return 1; });
@@ -111,7 +161,7 @@ export class Built {
        if (!whole(n)) return h[n]; if (core[n]) { let y = Infinity; for (const d of [0, 1, -1, N, -N, N + 1, N - 1, 1 - N, -1 - N]) y = Math.min(y, deck[n + d]); return y - 0.3; }      /* it is solid: behind stones that are gone there is rubble, up to just under the top */ return Math.min(hold[n] - 0.05, deck[n] - 0.7); };
   }
   /** After a change to the ground: whatever it touches, without what is gone. Without [e]: all of them. */
-  set(e) { for (const q of this.all) if (!e || !e.r || Math.hypot(e.x - q.s.x, e.z - q.s.z) < q.s.long + e.r + 2) this.#make(q); }
+  set(e) { this.#paint(e); for (const q of this.all) if (!e || !e.r || Math.hypot(e.x - q.s.x, e.z - q.s.z) < q.s.long + e.r + 2) this.#make(q); }
   /** The boards that are still there and hang on to the ground, by way of one another. Each knows the small cubes of space it runs through. */
   #held(q, left, h) {
     const { N, HALF } = this.w, sand = this.w.sand && this.w.sand[q.b[0].k] === this.w.sand[q.b[0].k], D = 0.6, n = left.length, at = new Map(), ground = this.under(h), todo = [], seen = new Uint8Array(n);

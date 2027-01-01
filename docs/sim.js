@@ -1,5 +1,6 @@
 // The rules of the game, with no graphics and no network in them, so they can be tested on their own.
 // The host's device works out every shot here and sends everyone the list of what happened; the others only show it.
+import { isle, laid, HOUSES, PIER, TOWER, TREES, LEVEL } from './isle.js?v=2701012340';
 /** A small map. Each World has its own N, SIZE and HALF (the squares of the ground stay as big): use those, these are only for a small one. */
 export const N = 161, SIZE = 128, CELL = SIZE / (N - 1), HALF = SIZE / 2;
 /** The wind on The Maelstrom. true: like a real twister, strongest near it, with a pull toward it and arrows on the little map. false: as it was first, the same everywhere. */
@@ -12,16 +13,16 @@ export const BED = -2.3;
 export const COLORS = ['#ff4d4d', '#2ea8ff', '#ffc52e', '#4fd662'];
 /** Whether a match is played in teams, and the color of a player: in teams that of the side, red or blue. */
 export const sides = all => new Set(all.map(p => p.team)).size < all.length, color = (p, all) => COLORS[sides(all) ? p.team : p.color];
-export const MAPS = [['cove', 'Cobra Cove'], ['twins', 'Twin Fangs'], ['ring', 'The Coil'], ['isles', 'Broken Scales'], ['ridge', 'Serpent Spine'], ['volcano', 'Mount Venom'], ['desert', 'Sidewinder Dunes'], ['frost', 'Frostfang Peak'], ['tide', 'High Tide'], ['wreck', 'Shipwreck Graveyard'], ['fort', 'Blackpowder Fort'], ['twister', 'The Maelstrom'], ['trench', 'No Man\'s Land'], ['glitch', 'The Glitch']];
+export const MAPS = [['cove', 'Cobra Cove'], ['twins', 'Twin Fangs'], ['ring', 'The Coil'], ['isles', 'Broken Scales'], ['ridge', 'Serpent Spine'], ['volcano', 'Mount Venom'], ['desert', 'Sidewinder Dunes'], ['frost', 'Frostfang Peak'], ['tide', 'High Tide'], ['wreck', 'Shipwreck Graveyard'], ['fort', 'Blackpowder Fort'], ['twister', 'The Maelstrom'], ['trench', 'No Man\'s Land'], ['isle', 'Epstein\'s Island'], ['glitch', 'The Glitch']];
 /** The maps that are bigger than small: how many squares to a side. medium: 264 across instead of 128. */
 export const MEDIUM = { desert: 331, wreck: 331, fort: 331 };
 /** And the biggest: 336 across. */
-export const LARGE = { frost: 421, twister: 421, trench: 421, glitch: 421 };
+export const LARGE = { frost: 421, twister: 421, trench: 421, isle: 421, glitch: 421 };
 /** What stands on No Man's Land, and how big it is (half its width, half its length, its height): balls stop at it, and a hole dug under it destroys it. hp: how many it takes. Tanks drive (see World.march); their guns, like everything the two armies do, harm no cannon. */
 export const PROPS = { gun: [0.9, 1.9, 1.5], nest: [0.8, 0.9, 1.1], box: [3, 2.5, 2.7, 2], tank: [1.5, 3.7, 2.5], wall: [0.4, 2.6, 3.6], tent: [1.9, 2.6, 2.1], truck: [1.2, 2.9, 2.4], crates: [1.1, 0.9, 1.2] }, TANK_S = 8;
 /** The Glitch is sewn together from pieces of all other maps in MAPS, also of those that are added later. A piece is cut out around a random spot of its map.
  *  Whatever should rather be cut out around something special says so here: at, where that is; r, how wide it has to be; often, 0 to 1. */
-const PIECES = { volcano: { at: [[0, 0]], r: 76, often: 1 /* whole, or there is a crater without lava */ }, fort: { at: [[-48, 0], [48, 0], [0, 0]], r: 106, often: 0.75 }, twister: { at: [[0, 0]], r: 70, often: 0.35 }, frost: { at: [[-6, 4]], r: 112, often: 0.5 }, desert: { at: [[0, 0], [-50, -34], [56, 30]], r: 66, often: 0.5 } };
+const PIECES = { volcano: { at: [[0, 0]], r: 76, often: 1 /* whole, or there is a crater without lava */ }, fort: { at: [[-48, 0], [48, 0], [0, 0]], r: 106, often: 0.75 }, twister: { at: [[0, 0]], r: 70, often: 0.35 }, frost: { at: [[-6, 4]], r: 112, often: 0.5 }, desert: { at: [[0, 0], [-50, -34], [56, 30]], r: 66, often: 0.5 }, wreck: { at: [[0, 0]], r: 66, often: 0.8 /* one of the ships lies there */ }, isle: { at: [[-115, 90]], r: 52, often: 0.85, only: 1 /* just the temple, or nothing of it */ } };
 /** High Tide: how much higher the sea stands, one step for every turn it takes. (In the rules the sea stays at 0 and the land goes down.) */
 /** What a sandstorm takes from everyone. */
 export const SAND = 5;
@@ -76,7 +77,7 @@ export const WEAPONS = [
   { id: 'nuke', x: 1, name: 'The Big One', cost: 2500, kind: 'nuke', blast: 15, hurt: 140, dig: 9, tip: 'Stand very, very far away' },
 ];
 /** Goes up by one when the same seed and the same changes give other ground than before: then a match that is going on gets the new ground, whole again, and everyone a safe spot on it: resettle (a test in tests/sim.test.mjs notices the change). */
-export const WORLD = 1;
+export const WORLD = 2;
 /** A packed match for a version that builds its map in another way: see WORLD. */
 export function resettle(d) {
   const w = unpack({ ...d, kegs: undefined, props: undefined, edits: (d.edits || []).filter(e => e.k === 'tide') }); for (const p of w.players) { const q = w.at(p.x, p.z) > 1 && w.liquid(p.x, p.z) == null && !w.slab(p.x, p.z) && w.normal(p.x, p.z).y > 0.97 ? p : w.spot(Math.random, 18); p.x = q.x; p.z = q.z; const e = q !== p && w.low(w.at(p.x, p.z)) && w.bed(q, true); if (e) w.edit(e); p.y = w.at(p.x, p.z); } w.chests = w.chests.map(() => w.chest(Math.random)); return pack(w);
@@ -100,11 +101,11 @@ export class World {
   /** [cut]: only this part of it is needed, { x, z, r }, as a piece of The Glitch. */
   constructor(seed, map, sky = 'day', cut = null) {
     const N = this.N = MEDIUM[map] || LARGE[map] || 161; this.ice = map === 'frost' ? new Uint8Array(N * N) : null; this.SIZE = (N - 1) * CELL; this.HALF = this.SIZE / 2; this.sky = sky; this.lava = map === 'volcano' ? { x: 0, z: 0, r: 8.5, y: 14 } : null; this.seed = seed >>> 0; this.map = map; this.h = new Float32Array(N * N); this.dirt = new Float32Array(N * N); this.ash = new Float32Array(N * N); this.molten = new Uint8Array(N * N); this.burning = 0;
-    this.stuff = map === 'wreck' || map === 'fort' ? new Uint8Array(N * N) : null;      /* what someone built: 1 stone, 2 wood */ this.kegs = []; this.posts = null; this.tide = map === 'tide' ? { step: 0 } : null; this.sunk = 0; this.twist = map === 'twister' ? { x: 0, z: 0, r: 7, top: 66, off: false } : null;      /* off: it has died down for a round */
+    this.stuff = map === 'wreck' || map === 'fort' || map === 'isle' ? new Uint8Array(N * N) : null;      /* what someone built: 1 stone, 2 wood */ this.kegs = []; this.posts = null; this.tide = map === 'tide' ? { step: 0 } : null; this.sunk = 0; this.twist = map === 'twister' ? { x: 0, z: 0, r: 7, top: 66, off: false } : null;      /* off: it has died down for a round */
     /** Whether something other than the players gets a turn here: see nature. */ this.env = map === 'tide' || map === 'frost' || map === 'desert' || map === 'twister' || map === 'trench'; /** Frostfang Peak and Sidewinder Dunes: whether a blizzard (there it is a sandstorm) blows, and how many rounds there are until the next one (on The Maelstrom: until the twister dies down). */ this.blizzard = false; this.calm = map === 'frost' || map === 'desert' || map === 'twister' || map === 'trench' ? 5 : 0;
     this.rods = []; /* left standing by a Rod from God */ this.brick = null; this.edits = []; this.players = []; this.chests = []; this.wind = { x: 0, z: 0 }; this.fell = [];
     /** Ground with a gap under it, for every spot: whether (roof: 1 the cave, 2 shot open), from where (under) to where (over), and how much its top is dug up. Then h is the floor of the gap. */ this.roof = null; this.roofs = 0;
-    this.over = null; if (!cut) { this.over = new Float32Array(N * N); this.under = new Float32Array(N * N); this.top = new Float32Array(N * N); this.roof = new Uint8Array(N * N); } this.towers = null; this.props = null; this.ways = new Map(); this.parts = null; if (map === 'glitch') { this.#sew(); return; } this.#raise(cut); if (map === 'frost' && !cut) this.#cave(-6, 4); if (map === 'wreck') this.#ships(); if (map === 'fort') this.#forts(); if (map === 'trench') this.#trenches(cut); this.#plant();
+    this.over = null; if (!cut) { this.over = new Float32Array(N * N); this.under = new Float32Array(N * N); this.top = new Float32Array(N * N); this.roof = new Uint8Array(N * N); } this.towers = null; this.houses = null; this.props = null; this.ways = new Map(); this.parts = null; if (map === 'glitch') { this.#sew(); return; } this.#raise(cut); if (map === 'frost' && !cut) this.#cave(-6, 4); if (map === 'wreck') this.#ships(); if (map === 'fort') this.#forts(); if (map === 'isle') this.#village(); if (map === 'trench') this.#trenches(cut); this.#plant();
   }
   /** No Man's Land is never the same on both sides: [west] digs one long line with a short second one and sits low; [east] holds the heights, with a ring of trenches on its hill. Half the matches mirror it, and everything is moved about a little. */
   #front() {
@@ -194,6 +195,7 @@ export class World {
     for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
       const x = i * CELL - HALF, z = j * CELL - HALF, far = Math.sqrt(x * x + z * z) / HALF; if (cut && (x - cut.x) ** 2 + (z - cut.z) ** 2 > cut.r * cut.r) { this.h[j * N + i] = BED; continue; }
       const wob = (noise(x * 0.05 + 9, z * 0.05 + 9) - 0.5) * 0.3, rough = noise(x * 0.06, z * 0.06) * 0.65 + noise(x * 0.14 + 40, z * 0.14) * 0.35;
+      if (this.map === 'isle') { this.h[j * N + i] = isle(x, z); continue; }      // a real island: see isle.js
       let land, hill;
       if (this.map === 'ring') { land = smooth(0.94, 0.78, far + wob) * smooth(0.2, 0.36, far + wob * 0.6); hill = rough * 9; }
       else if (this.map === 'twins') { land = Math.max(hump(x, z * 0.8, -26, 0, 34), hump(x, z * 0.8, 26, 0, 34), 0.75 * hump(x, z, 0, 0, 22)); land = smooth(0.12, 0.5, land + wob * 0.6); hill = rough * 5 + 13 * Math.max(hump(x, z, -27, 4, 20), hump(x, z, 27, -4, 20)); }
@@ -313,13 +315,22 @@ export class World {
     this.deck = h.slice(); const put = (x, z) => this.kegs.push({ x: round(x), z: round(z), up: 1 }); for (const s of [-1, 1]) for (const [x, z] of [[-16, 15], [-13.6, 16], [-16, -15], [16, 15], [16, -15], [13.5, -16.2], [-27, 9], [-27, -9], [-4, 17]]) put(s * (48 + x) + r() - 0.5, z + r() - 0.5);
     for (let n = 0; n < 6; n++) { const a = n / 6 * 6.283 + r() * 0.5; put(Math.sin(a) * 14, Math.cos(a) * 14); } for (let n = 0; n < 200 && this.kegs.length < 32; n++) { const x = (r() - 0.5) * 190, z = (r() - 0.5) * 190; if (this.at(x, z) > 1.5 && Math.hypot(Math.abs(x) - 48, z) > 42 && this.normal(x, z).y > 0.85) { put(x, z); if (r() < 0.6) put(x + 2, z + 1); } }
   }
+  /** What stands on Epstein's Island, each thing where it really is: level ground under it, and a block as high as its roof. What is seen of it is in built.js.
+   *  houses: x, z, half as long (w), half as wide (d), turned (a), on ground f, walls so high (t), the roof so much more in the middle (up). */
+  #village() {
+    const { N, HALF, h, stuff } = this, TALL = { villa: [2.7, 1.5], flat: [2.5, 0], hut: [1.8, 1], shed: [1.8, 0], temple: [4.2, 0], tower: [5.6, 0.8], ruin: [1.2, 0], pier: [0, 0] }, all = this.houses = [], spots = (q, e, f) => { const R = Math.hypot(q.w, q.d) + e, sin = Math.sin(q.a), cos = Math.cos(q.a), lo = v => Math.max(0, Math.floor((v - R + HALF) / CELL)), hi = v => Math.min(N - 1, Math.ceil((v + R + HALF) / CELL)); for (let j = lo(q.z); j <= hi(q.z); j++) for (let i = lo(q.x); i <= hi(q.x); i++) { const x = i * CELL - HALF - q.x, z = j * CELL - HALF - q.z; f(j * N + i, Math.abs(x * cos + z * sin), Math.abs(z * cos - x * sin)); } };
+    for (const [x, z, w, d, a, kind] of [...HOUSES, [TOWER[0], TOWER[1], 1.5, 1.5, 0.3, 'tower'], ...PIER.map(p => [...p, 'pier'])]) { const [t, up] = TALL[kind]; all.push({ x, z, w, d, a, kind, t, up: Math.min(up, Math.min(w, d) * 0.6), f: kind === 'pier' ? 0.95 : round(Math.max(1.3, this.at(x, z))) }); }
+    const level = (q, e) => spots(q, e, (k, u, v) => { const far = Math.hypot(Math.max(0, u - q.w), Math.max(0, v - q.d)); h[k] += (q.f - h[k]) * smooth(e, e * 0.3, far); });
+    for (const [x, z, r] of LEVEL) level({ x, z, w: r, d: r, a: 0, f: this.at(x, z) }, 3); for (const q of all) if (q.kind !== 'pier') level(q, 2.4); this.hold = h.slice();
+    for (const q of all) spots(q, 0, (k, u, v) => { if (u > q.w || v > q.d) return; const inn = Math.min(q.w - u, q.d - v); if (q.kind === 'ruin' && inn > 0.9) return; h[k] = Math.max(h[k], q.f + q.t + q.up * Math.min(1, inn / Math.min(q.w, q.d))); stuff[k] = 1; }); this.deck = h.slice();
+  }
   /** The Glitch: about a dozen pieces of other maps side by side, other ones every time. Each keeps its shape in its own middle and runs into the next at its edge; what stands on it
    *  (forts, ships, palms, lava, ice) comes along if it fits whole. parts: { map, x, z } for each, where x and z are how far it has moved; from: which of them a spot belongs to. */
   #sew() {
     const { N, HALF, h } = this, r = rng(this.seed ^ 31337), pick = a => a[Math.floor(r() * a.length)], all = MAPS.map(m => m[0]).filter(m => m !== 'glitch'), deck = []; for (const m of all) deck.splice(Math.floor(r() * (deck.length + 1)), 0, m);
     // Where the pieces go: four around the middle and eight around those, and then the big ones push the others aside
     const turn = r() * 6.283, spots = []; for (let n = 0; n < 12; n++) { const inn = n < 4, a = turn + (inn ? n / 4 : (n - 3.5) / 8) * 6.283 + (r() - 0.5) * 0.3, d = (inn ? 46 : 112) + (r() - 0.5) * 16; spots.push([Math.sin(a) * d, Math.cos(a) * d]); }
-    const list = []; for (const map of deck) { const p = PIECES[map], special = p && r() < p.often, half = ((MEDIUM[map] || LARGE[map] || 161) - 1) * CELL / 2, a = r() * 6.283, d = Math.sqrt(r()) * half * 0.55; list.push({ map, special, R: special ? p.r : 66, at: special ? pick(p.at) : [Math.sin(a) * d, Math.cos(a) * d] }); } list.sort((a, b) => b.R - a.R);
+    const list = []; for (const map of deck) { const p = PIECES[map], special = p && r() < p.often; if (p && p.only && !special) continue; const half = ((MEDIUM[map] || LARGE[map] || 161) - 1) * CELL / 2, a = r() * 6.283, d = Math.sqrt(r()) * half * 0.55; list.push({ map, special, R: special ? p.r : 66, at: special ? pick(p.at) : [Math.sin(a) * d, Math.cos(a) * d] }); } list.sort((a, b) => b.R - a.R);
     const parts = []; for (const slack of [0, 22, 45]) { if (parts.length >= (slack ? 5 : 1)) break; for (const q of list) {      // closer together if the big ones leave room for too few
       if (parts.some(p => p.map === q.map)) continue;
       let best = null, room = -Infinity; for (const [x, z] of spots) { const far = Math.hypot(x, z), to = Math.min(1, (168 - Math.min(88, q.R * 0.8)) / far), X = x * to, Z = z * to; let free = Infinity; for (const o of parts) free = Math.min(free, Math.hypot(o.X - X, o.Z - Z) - (q.R > 100 || o.R > 100 ? 104 : (q.R + o.R) * 0.42)); if (!parts.length) free = r(); if (free > room) { room = free; best = [X, Z]; } }
@@ -336,9 +347,9 @@ export class World {
     }
     // What comes along: the squares as they are, and the things on them
     const clear = (n, x, z, R) => { for (let a = 0; a < 16; a++) for (const f of [1, 0.6]) { const i = Math.round((x + Math.sin(a * 0.3927) * R * f + HALF) / CELL), j = Math.round((z + Math.cos(a * 0.3927) * R * f + HALF) / CELL); if (!(i >= 0 && j >= 0 && i < N && j < N) || !whole[j * N + i] || from[j * N + i] !== n) return false; } return true; };
-    this.ice = new Uint8Array(N * N); this.stuff = new Uint8Array(N * N); this.hull = new Uint8Array(N * N); this.hold = h.slice(); this.sand = new Float32Array(N * N).fill(NaN); this.fleet = []; this.towers = []; this.masts = []; this.palms = []; const trees = [];
+    this.ice = new Uint8Array(N * N); this.stuff = new Uint8Array(N * N); this.hull = new Uint8Array(N * N); this.hold = h.slice(); this.sand = new Float32Array(N * N).fill(NaN); this.fleet = []; this.towers = []; this.houses = []; this.masts = []; this.palms = []; const trees = [];
     parts.forEach((p, n) => {
-      const { w } = p, built = []; for (const s of w.fleet || []) if (clear(n, s.x + p.x, s.z + p.z, s.long + 1)) { this.fleet.push({ ...s, x: s.x + p.x, z: s.z + p.z }); built.push([s.x, s.z, s.long + 1]); } for (const s of w.towers || []) if (clear(n, s.x + p.x, s.z + p.z, s.r)) { this.towers.push({ ...s, x: s.x + p.x, z: s.z + p.z }); built.push([s.x, s.z, s.r]); }
+      const { w } = p, built = []; for (const s of w.fleet || []) if (clear(n, s.x + p.x, s.z + p.z, s.long + 1)) { this.fleet.push({ ...s, x: s.x + p.x, z: s.z + p.z }); built.push([s.x, s.z, s.long + 1]); } for (const s of w.towers || []) if (clear(n, s.x + p.x, s.z + p.z, s.r)) { this.towers.push({ ...s, x: s.x + p.x, z: s.z + p.z }); built.push([s.x, s.z, s.r]); } for (const s of (w.houses || []).filter(s => s.kind === 'temple')) { const R = Math.hypot(s.w, s.d) + 0.6; if (clear(n, s.x + p.x, s.z + p.z, R)) { this.houses.push({ ...s, x: s.x + p.x, z: s.z + p.z }); built.push([s.x, s.z, R]); } }
       for (let j = 0; j < w.N; j++) for (let i = 0; i < w.N; i++) {
         const g = j * w.N + i, ice = w.ice && w.ice[g], st = w.stuff && w.stuff[g]; if (!ice && !st) continue; const x = i * CELL - w.HALF, z = j * CELL - w.HALF, a = Math.round((x + p.x + HALF) / CELL), b = Math.round((z + p.z + HALF) / CELL), k = b * N + a; if (a < 0 || b < 0 || a >= N || b >= N || from[k] !== n || !whole[k]) continue;
         if (ice) this.ice[k] = 1; else if (built.some(s => (s[0] - x) ** 2 + (s[1] - z) ** 2 < s[2] * s[2])) { h[k] = w.h[g]; this.stuff[k] = st; if (w.sand) { this.sand[k] = w.sand[g]; this.hull[k] = w.hull[g]; } }
@@ -360,6 +371,10 @@ export class World {
       return;
     }
     if (this.map === 'frost') { for (let n = 0; n < 7000 && this.palms.length < 340; n++) { const x = (r() - 0.5) * SIZE, z = (r() - 0.5) * SIZE, y = this.at(x, z), s = 0.7 + r() * 0.75, turn = r() * 6.28; if (y > 1.3 && y < 17 && !(this.den && Math.hypot(x - this.den.x, z - this.den.z) < 80 && (this.slab(x, z) || this.#way(x, z))) && this.normal(x, z).y > 0.82 && Math.sin(x * 0.07 + 1) + Math.cos(z * 0.06) > r() * 2 - 1.2) this.palms.push({ x, z, s, turn, up: true, f: true }); } return; }      // firs (f), in woods
+    if (this.map === 'isle') {      // the palms stand where they do there; the scrub between them (sh) is everywhere that nothing else is
+      const free = (x, z) => { const k = Math.round((z + HALF) / CELL) * this.N + Math.round((x + HALF) / CELL); return !this.stuff[k] && this.at(x, z) > 0.7; }; for (let i = 0; i < TREES.length; i += 2) { const s = 0.5 + r() * 0.3, turn = r() * 6.28; if (free(TREES[i], TREES[i + 1])) this.palms.push({ x: TREES[i], z: TREES[i + 1], s, turn, up: true }); }
+      const most = this.palms.length + 260; for (let n = 0; n < 6000 && this.palms.length < most; n++) { const x = (r() - 0.5) * SIZE, z = (r() - 0.5) * SIZE, s = 0.6 + r() * 0.7, turn = r() * 6.28; if (this.at(x, z) > 1.6 && free(x, z) && this.normal(x, z).y > 0.75 && [[0, 0], [1.6, 0], [-1.6, 0], [0, 1.6], [0, -1.6]].every(([a, b]) => !laid(x + a, z + b)) && Math.sin(x * 0.09 + 2) + Math.cos(z * 0.08) > r() * 2.4 - 1.5) this.palms.push({ x, z, s, turn, up: true, sh: true }); } return;
+    }
     for (let n = 0; n < 900 && this.palms.length < 75; n++) { const x = (r() - 0.5) * SIZE, z = (r() - 0.5) * SIZE, y = this.at(x, z), s = 0.8 + r() * 0.6, turn = r() * 6.28; if (y > (this.tide ? 4.3 : 1) && y < 9 && this.normal(x, z).y > 0.85 && !(this.map === 'fort' && (Math.hypot(Math.abs(x) - 48, z) < 40 || Math.hypot(x, z) < 22)) && !(this.map === 'wreck' && this.stuff[Math.round((z + HALF) / CELL) * this.N + Math.round((x + HALF) / CELL)])) this.palms.push({ x, z, s, turn, up: true }); } if (this.stuff) this.palms = this.palms.filter(p => !this.stuff[Math.round((p.z + HALF) / CELL) * this.N + Math.round((p.x + HALF) / CELL)]); if (this.masts) this.palms.push(...this.masts);
   }
   /** Whether there is ice here, and not a hole in it. */
@@ -500,7 +515,7 @@ export class World {
   /** Whether a cannon here and one there would see each other, over the ground as it is now. */
   sees(a, b) { const y1 = this.at(a.x, a.z, a.y) + 1.8, y2 = this.at(b.x, b.z, b.y) + 1.8, d = Math.hypot(b.x - a.x, b.z - a.z), n = Math.ceil(d); for (let i = 1; i < n; i++) { const t = i / n; if (this.solid(a.x + (b.x - a.x) * t, y1 + (y2 - y1) * t, a.z + (b.z - a.z) * t)) return false; } return true; }
   /** Whether a cannon can come down here. */
-  fits(x, z, dry) { const y = this.at(x, z); return y > dry && (!this.lava || ((x - this.lava.x) ** 2 + (z - this.lava.z) ** 2 > 196 && this.liquid(x, z) == null)) && !(this.burning && this.spotOf(x, z, 4)) && this.normal(x, z).y > 0.8 && !this.slab(x, z) && !this.kegs.some(k => k.up && (k.x - x) ** 2 + (k.z - z) ** 2 < 50) && !(this.props && this.props.some(k => k.up && (k.x - x) ** 2 + (k.z - z) ** 2 < 64)) && !this.palms.some(t => t.up && (t.x - x) ** 2 + (t.z - z) ** 2 < 5) && !this.walled(x, z, y); }
+  fits(x, z, dry) { const y = this.at(x, z); return y > dry && !(this.houses && this.stuff[Math.round((z + this.HALF) / CELL) * this.N + Math.round((x + this.HALF) / CELL)]) && (!this.lava || ((x - this.lava.x) ** 2 + (z - this.lava.z) ** 2 > 196 && this.liquid(x, z) == null)) && !(this.burning && this.spotOf(x, z, 4)) && this.normal(x, z).y > 0.8 && !this.slab(x, z) && !this.kegs.some(k => k.up && (k.x - x) ** 2 + (k.z - z) ** 2 < 50) && !(this.props && this.props.some(k => k.up && (k.x - x) ** 2 + (k.z - z) ** 2 < 64)) && !this.palms.some(t => t.up && (t.x - x) ** 2 + (t.z - z) ** 2 < 5) && !this.walled(x, z, y); }
   /** Places all over the map, to choose from. post: only around there. */
   havens(r, post = null) { const { SIZE } = this, dry = 1.2 + (this.tide ? Math.max(0, this.swell()) : 0), list = []; for (let n = 0; n < 3000 && list.length < 260; n++) { const x = post ? post.x + (r() - 0.5) * 2 * post.r : (r() - 0.5) * SIZE * 0.95, z = post ? post.z + (r() - 0.5) * 2 * post.r : (r() - 0.5) * SIZE * 0.95; if (this.fits(x, z, dry)) list.push({ x: round(x), z: round(z) }); } return list; }
   /** How bad a place is, with the others where they are (0: as far as one could wish). Near to anyone is worst, and it gets better up to FAR; then whoever is further than a shot goes away from the nearest one;

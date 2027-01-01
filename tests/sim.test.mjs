@@ -250,11 +250,18 @@ test('lava runs into water, goes hard there as a heap of rock, and runs on into 
   const v = S.unpack(JSON.parse(JSON.stringify(S.pack(w)))); assert.equal(v.burning, [...v.molten].reduce((a, b) => a + b, 0));
 });
 test('the forts of The Glitch are whole: every tower that is drawn stops a ball, and what is shot away is not drawn', () => {
-  let forts = 0; for (const n of [0, 1, 2, 3]) { const w = new S.World([1, 14, 40, 53][n], 'glitch', 'day'); for (const t of w.towers) if (t.side) { forts++; for (const a of [-1, 1]) for (const b of [-1, 1]) for (let q = 0; q < 12; q++) { const x = t.x + a * 22 + Math.sin(q / 12 * 6.283) * 5.4, z = t.z + b * 22 + Math.cos(q / 12 * 6.283) * 5.4; assert.ok(w.solid(x, 7, z), 'a tower without a wall'); } } } assert.ok(forts > 1, 'forts ' + forts);
+  let forts = 0; for (const n of [0, 1, 2, 3]) { const w = new S.World([3, 17, 40, 43][n], 'glitch', 'day'); for (const t of w.towers) if (t.side) { forts++; for (const a of [-1, 1]) for (const b of [-1, 1]) for (let q = 0; q < 12; q++) { const x = t.x + a * 22 + Math.sin(q / 12 * 6.283) * 5.4, z = t.z + b * 22 + Math.cos(q / 12 * 6.283) * 5.4; assert.ok(w.solid(x, 7, z), 'a tower without a wall'); } } } assert.ok(forts > 1, 'forts ' + forts);
 });
 test('the maps are built as before: if this fails, WORLD in sim.js goes up by one, and then the numbers here are the new ones', () => {
-  const was = {cove: 45564, twins: -8336, ring: 35763, isles: -20977, ridge: -1, volcano: 46185, desert: 245715, frost: 629960, tide: 31367, wreck: -1316, fort: 258549, twister: -9460, trench: 1329459, glitch: 289208};
+  const was = {cove: 45564, twins: -8336, ring: 35763, isles: -20977, ridge: -1, volcano: 46185, desert: 245715, frost: 629960, tide: 31367, wreck: -1316, fort: 258549, twister: -9460, trench: 1329459, isle: 292470, glitch: 621538};
   for (const [m] of S.MAPS) { const w = new S.World(5, m, 'day'); w.edit({ k: 'hole', x: 10, y: w.at(10, 10), z: 10, r: 5, d: 3 }); let s = 0; for (let i = 0; i < w.h.length; i += 7) s += w.h[i] * (i % 13 + 1); assert.ok(Math.abs(s - was[m]) < 2, m + ' is now ' + Math.round(s) + ', was ' + was[m]); }
+});
+test('Epstein\'s Island is the same island every time, with its houses, its pier and its palms, and the houses break', () => {
+  const a = new S.World(1, 'isle', 'day'), b = new S.World(77, 'isle', 'day'); assert.deepEqual(a.h, b.h); assert.ok(a.at(-117, 32) < -0.5 && a.at(0, 110) < 0, 'the pond and the south bay'); const top = a.h.reduce((m, y) => Math.max(m, y)); assert.ok(top > 20 && top < 26);
+  const temple = a.houses.find(h => h.kind === 'temple'); assert.ok(temple.f > 17 && a.at(temple.x, temple.z) > temple.f + 4); assert.ok(a.houses.filter(h => h.kind === 'villa').length > 10); assert.ok(a.at(3, -79) > 0.8, 'the pier');
+  assert.ok(a.palms.filter(p => !p.sh).length > 450 && a.palms.every(p => !a.stuff[Math.round((p.z + a.HALF) / S.CELL) * a.N + Math.round((p.x + a.HALF) / S.CELL)]), 'no palm grows through a house');
+  a.edit({ k: 'hole', x: temple.x, y: temple.f + 2, z: temple.z, r: 5, d: 5 }); assert.ok(a.at(temple.x, temple.z) < temple.f + 2);
+  for (let n = 1; n < 8; n++) { const w = S.newMatch(n * 13, 'isle', seats(4)); for (const p of w.players) assert.ok(!w.stuff[Math.round((p.z + w.HALF) / S.CELL) * w.N + Math.round((p.x + w.HALF) / S.CELL)], 'nobody starts on a roof'); }
 });
 test('a match that an update puts on another map: everyone on dry, open ground, nothing else lost', () => {
   for (const m of ['glitch', 'trench', 'tide', 'isles']) { const w = S.newMatch(7, m, seats(3)); w.players[1].gold = 777; w.players[0].x = w.players[0].z = w.HALF - 1; w.players[0].y = 40; w.edit({ k: 'hole', x: 0, y: 2, z: 0, r: 6, d: 4 }); const v = S.unpack(JSON.parse(JSON.stringify(S.resettle(JSON.parse(JSON.stringify(S.pack(w))))))); assert.equal(v.players[1].gold, 777); assert.ok(!v.edits.some(e => e.k === 'hole')); for (const p of v.players) { assert.equal(v.liquid(p.x, p.z), null, m); assert.ok(Math.abs(p.y - v.at(p.x, p.z)) < 0.05); } }

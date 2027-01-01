@@ -9,6 +9,7 @@ can play each other. The name is a working title. Inspired by an old pirate arti
 
 * `docs/`: the game. No build step: these files are what is served.
   * `sim.js`: the rules (ground, shots, weapons, damage, gold, computer players). No graphics, no network.
+  * `isle.js`: the map Epstein's Island: Little Saint James, a real island in the U.S. Virgin Islands. Coast, ponds, roads, houses and palms: © OpenStreetMap contributors, under the [ODbL](https://www.openstreetmap.org/copyright), and so is the data in this file. Heights: U.S. Geological Survey (3DEP), public domain.
   * `host.js`: runs a match (turns, time limit, winner). Only on the host's device.
   * `net.js`: signing in, rooms, and links between devices.
   * `view.js`: the 3D picture. `sound.js`: the sounds.

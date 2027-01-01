@@ -59,6 +59,11 @@ export const SONGS = {
     C: ['D4:8', 'D#4:8', 'F4:6 E4:2', 'D#4:6 r:2', 'G4:8', 'G#4:8', 'A4:4 A#4:4', 'C#5:8'] },
     chords: { A: 'Dm Dm D# A Dm Gm C# A', B: 'Dm G# A# A Dm Cm A Dm', C: 'Dm D# F D# Gm G# A A' }, form: [['A', 'horn'], ['A', 'horn choir'], ['B', 'reed horn'], ['C', 'choir horn'], ['B', 'reed horn choir'], ['A', 'horn box choir'], ['B', 'whistle reed horn choir']] },
   trench: { title: 'Over the Top', beat: 8, e: 60 / 92 / 2, style: 'war', form: ['dawn', 'wait', 'climb', 'over2', 'after'] },
+  isle: { title: 'Turquoise', beat: 8, e: 0.172, style: 'calypso', parts: {
+    A: ['G5:1 E5:2 G5:1 E5:2 C5:2', 'D5:1 E5:2 D5:1 C5:3 r:1', 'A5:1 F5:2 A5:1 C6:2 A5:2', 'G5:3 F5:1 D5:3 r:1', 'E5:1 G5:2 C6:1 B5:2 G5:2', 'A5:1 F5:2 D5:1 F5:3 r:1', 'B4:1 D5:2 F5:1 E5:2 D5:2', 'C5:5 r:3'],
+    B: ['A5:2 A5:1 C6:3 A5:2', 'G5:2 G5:1 E5:4 r:1', 'F5:2 F5:1 A5:3 F5:2', 'E5:3 D5:1 C5:3 r:1', 'A5:1 B5:1 C6:2 A5:1 F5:1 A5:2', 'G5:1 E5:1 C5:2 E5:1 G5:1 C6:2', 'B5:3 A5:1 G5:2 F5:2', 'E5:2 D5:1 C5:3 r:2'],
+    C: ['E5:4 C5:4', 'F5:3 E5:1 D5:4', 'D5:4 B4:4', 'E5:6 r:2', 'A4:4 C5:4', 'D5:3 E5:1 F5:4', 'G5:4 F5:2 D5:2', 'C5:6 r:2'] },
+    chords: { A: 'C C F G C Dm G C', B: 'F C F C F C G C', C: 'C Dm G C Am Dm G C' }, form: [['A', 'bell'], ['A', 'whistle bell'], ['B', 'bell box'], ['C', 'choir bell', 'calm'], ['A', 'bell'], ['B', 'whistle bell box']] },
   glitch: { title: 'Dead Signal', beat: 8, e: 60 / 140 / 2, style: 'dub', form: ['in', 'drop', 'hook', 'low', 'drop', 'both'] } };
 // What goes on under the tune, in eighths from the start of the bar: bass notes, plucked chords, and drums (when, how loud; lo: big drum, mid: hand or snare, hi: shaker).
 const STYLES = {
@@ -68,6 +73,7 @@ const STYLES = {
   waltz: { bass: [0], pluck: [2, 4], lo: [[0, 0.32]], mid: [], hi: [2, 4], fill: [] },
   march: { bass: [0, 4], pluck: [2, 6], lo: [[0, 0.55], [4, 0.45]], mid: [[2, 0.16], [3, 0.07], [3.5, 0.07], [6, 0.16], [7, 0.1]], hi: [], fill: [4, 4.5, 5, 5.5, 6, 6.5, 7, 7.5] },
   storm: { bass: [0, 1, 2, 3, 4, 5, 6, 7], pluck: [3, 7], lo: [[0, 0.75], [1.5, 0.4], [3, 0.55], [4, 0.7], [5.5, 0.4], [6, 0.5], [7, 0.45]], mid: [[2, 0.3], [6, 0.34], [6.5, 0.14]], hi: [0, 0.5, 1, 2, 2.5, 3, 4, 4.5, 5, 6, 6.5, 7], fill: [4, 4.5, 5, 5.5, 6, 6.25, 6.5, 6.75, 7, 7.25, 7.5, 7.75] },
+  calypso: { bass: [0, 3, 4, 6], pluck: [1, 2, 5, 7], lo: [[0, 0.42], [4, 0.4], [7, 0.2]], mid: [[0, 0.1], [1.5, 0.1], [3, 0.14], [5, 0.1], [6, 0.14]], hi: [0, 1, 1.5, 2, 3, 3.5, 4, 5, 5.5, 6, 7, 7.5], fill: [4, 4.5, 5, 6, 6.5, 7, 7.5] },
   dub: {}, war: {}, maqam: {},
   heavy: { bass: [0, 1, 3, 4, 6], pluck: [2, 5], lo: [[0, 0.6], [1.5, 0.35], [3, 0.45], [4, 0.55], [6, 0.45]], mid: [[2, 0.16], [6, 0.2]], hi: [0, 1, 2, 3, 4, 5, 6, 7], fill: [4, 5, 5.5, 6, 6.5, 7, 7.5] } };
 const SEMI = { C: 0, 'C#': 1, D: 2, 'D#': 3, E: 4, F: 5, 'F#': 6, G: 7, 'G#': 8, A: 9, 'A#': 10, B: 11 };
