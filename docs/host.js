@@ -1,6 +1,6 @@
 // Runs a match: whose turn it is, what a shot does, who has won. It runs on one device, the host's (also when playing alone against
 // the computer), and tells every device, its own included, through [tell].
-import { nature, cost, kill, KILL_S, QUICK, TANK_S, newMatch, unpack, pack, standing, fire, think, weapon, SKIES, TURN_MS, MAX_PITCH, MIN_PITCH, lowest, wager, prize, deal } from './sim.js?v=2701012056';
+import { nature, cost, kill, KILL_S, QUICK, TANK_S, newMatch, unpack, pack, standing, fire, think, weapon, SKIES, TURN_MS, MAX_PITCH, MIN_PITCH, lowest, wager, prize, deal } from './sim.js?v=2701012106';
 const num = (v, a, b) => typeof v === 'number' && Number.isFinite(v) ? Math.max(a, Math.min(b, v)) : null;
 /** How long a match waits for someone who went to another app on their own turn. */
 export const PAUSE = 120000;
@@ -40,15 +40,15 @@ export class Host {
     this.tell({ t: 'aim', p: p.id, yaw: a.yaw, pitch: a.pitch, q: a.power, w: a.w }); this.after(this.quick ? 600 : 1500, () => { this.shoot(p.id, a); if (this.turn === p.id && !this.over) this.shoot(p.id, { ...a, w: 'ball' }); /* its gold may be gone by now */ });
   }
   /** The Terrain Laser: on until it is turned off, the gold or the time is gone. Every step is a little shot of its own, and the barrel may move meanwhile. */
-  beam(id, m) { if (id !== this.turn || this.over || this.paused) return; if (!m.on) { if (this.burning) this.#dark(); return; } if (this.burning) return; this.aim(id, { ...m, w: 'carve' }); this.burning = true; this.#burn(this.w.players.find(p => p.id === id)); }
+  beam(id, m) { if (id !== this.turn || this.over || this.paused) return; if (!m.on) { if (this.burning) this.#dark(); return; } const arm = weapon(m.w); if (this.burning || !arm.rate) return; this.aim(id, m); this.arm = arm; this.burning = true; this.#burn(this.w.players.find(p => p.id === id)); }
   #burn(p) {
-    if (!this.burning || this.turn !== p.id) return; if (cost(this.w, weapon('carve')) > p.gold || (this.w.players.length > 1 && Date.now() > this.ends)) return this.#dark();
-    this.w.ways.clear(); const o = fire(this.w, p.id, p.yaw, p.pitch, (this.steps = (this.steps || 0) + 1) % 4 ? 0 : 1, 'carve'); this.tell({ t: 'beam', p: p.id, o, now: standing(this.w) }); if (p.down || p.lives <= 0) return this.#dark(); this.after(250, () => this.#burn(p));
+    if (!this.burning || this.turn !== p.id) return; if (cost(this.w, this.arm) > p.gold || (this.w.players.length > 1 && Date.now() > this.ends)) return this.#dark();
+    this.w.ways.clear(); const o = fire(this.w, p.id, p.yaw, p.pitch, (this.steps = (this.steps || 0) + 1) % 4 ? 0 : 1, this.arm.id, Math.random, false, null, this.held ?? 0.5); this.tell({ t: 'beam', p: p.id, o, now: standing(this.w) }); if (p.down || p.lives <= 0) return this.#dark(); this.after(250, () => this.#burn(p));
   }
   #dark() { const p = this.turn; this.calm(); this.turn = null; const q = this.w.players.find(q => q.id === p), o = fire(this.w, p, q.yaw, q.pitch, 2, 'carve'); this.tell({ t: 'beam', p, off: true, o, now: standing(this.w) }); this.after(900, () => this.next()); }
-  aim(id, m) { if (id !== this.turn) return; const yaw = num(m.yaw, -1e4, 1e4); let pitch = num(m.pitch, MIN_PITCH, MAX_PITCH); if (yaw != null && pitch != null) { const p = this.w.players.find(p => p.id === id); p.yaw = yaw; p.pitch = pitch = Math.max(pitch, lowest(this.w, p, yaw)); /* the barrel can be hit where it points now */ this.tell({ t: 'aim', p: id, yaw, pitch, s: m.s === true, q: num(m.q, 0, 1), w: weapon(m.w).id, v: m.v === true, z: num(m.z, 0.4, 4) || 1 }); } }
+  aim(id, m) { if (id !== this.turn) return; const yaw = num(m.yaw, -1e4, 1e4); let pitch = num(m.pitch, MIN_PITCH, MAX_PITCH); if (yaw != null && pitch != null) { const p = this.w.players.find(p => p.id === id); p.yaw = yaw; this.held = num(m.q, 0, 1); p.pitch = pitch = Math.max(pitch, lowest(this.w, p, yaw)); /* the barrel can be hit where it points now */ this.tell({ t: 'aim', p: id, yaw, pitch, s: m.s === true, q: num(m.q, 0, 1), w: weapon(m.w).id, v: m.v === true, z: num(m.z, 0.4, 4) || 1 }); } }
   shoot(id, m) {
-    if (id !== this.turn || this.over || this.burning || m.w === 'carve') return; const yaw = num(m.yaw, -1e4, 1e4), low = num(m.pitch, MIN_PITCH, MAX_PITCH), power = num(m.power, 0, 1), arm = weapon(m.w), p = this.w.players.find(p => p.id === id);
+    if (id !== this.turn || this.over || this.burning || weapon(m.w).rate) return; const yaw = num(m.yaw, -1e4, 1e4), low = num(m.pitch, MIN_PITCH, MAX_PITCH), power = num(m.power, 0, 1), arm = weapon(m.w), p = this.w.players.find(p => p.id === id);
     if (yaw == null || low == null || power == null || cost(this.w, arm) > p.gold) return; const pitch = Math.max(low, lowest(this.w, p, yaw));
     if (this.w.props) this.w.roll(Math.min(1, (Date.now() - this.rolled) / TANK_S / 1000)); this.w.ways.clear(); 
     const tanks = this.w.tanks(); this.turn = null; this.calm(); const o = fire(this.w, id, yaw, pitch, power, arm.id); if (tanks) o.tanks = tanks; this.#show(o, yaw, pitch);

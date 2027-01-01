@@ -1,16 +1,16 @@
 // The screens, the controls, and what each device does with what the host tells it.
-import { machine, party } from './slots.js?v=2701012056';
-import { cost, reach, WORLD, resettle, WEAPONS, INSTANT, weapon, MAPS, MEDIUM, LARGE, SKIES, COLORS, color, PUFFY, PUFFY_GOLD, path, newMatch, decoy, unpack, MAX_PITCH, lowest, points, sandstorm } from './sim.js?v=2701012056';
-import { note, pic, vitals, send as sendLog, on as logOn, setOn as setLog, BUILD } from './diag.js?v=2701012056';
-import { keepAwake, awakeState } from './awake.js?v=2701012056';
-import { freshen, newer, fetched, moveTo, settled, carry, carried } from './update.js?v=2701012056';
-import { View } from './view.js?v=2701012056';
-import { Host } from './host.js?v=2701012056';
-import { isPrivate, roomName, opens, HostRoom, joinRoom, takeLink, openRooms, sweepLeft, signIn, signedIn, who, invite, hasKey, canOnline, device, VERSION } from './net.js?v=2701012056';
-import { bells, enlist, people as crewOf, send as sendInvite, allow } from './invite.js?v=2701012056';
-import { skinStart } from './skin.js?v=2701012056';
-import { fill, inApp, ios, needsHome, addHome, keepInvite, keptInvite, tall } from './home.js?v=2701012056';
-import { play as sound, wake, muted, setMuted, music, setMusic, theme, inMatch, tuneState } from './sound.js?v=2701012056';
+import { machine, party } from './slots.js?v=2701012106';
+import { cost, reach, PUSH, WORLD, resettle, WEAPONS, INSTANT, weapon, MAPS, MEDIUM, LARGE, SKIES, COLORS, color, PUFFY, PUFFY_GOLD, path, newMatch, decoy, unpack, MAX_PITCH, lowest, points, sandstorm } from './sim.js?v=2701012106';
+import { note, pic, vitals, send as sendLog, on as logOn, setOn as setLog, BUILD } from './diag.js?v=2701012106';
+import { keepAwake, awakeState } from './awake.js?v=2701012106';
+import { freshen, newer, fetched, moveTo, settled, carry, carried } from './update.js?v=2701012106';
+import { View } from './view.js?v=2701012106';
+import { Host } from './host.js?v=2701012106';
+import { isPrivate, roomName, opens, HostRoom, joinRoom, takeLink, openRooms, sweepLeft, signIn, signedIn, who, invite, hasKey, canOnline, device, VERSION } from './net.js?v=2701012106';
+import { bells, enlist, people as crewOf, send as sendInvite, allow } from './invite.js?v=2701012106';
+import { skinStart } from './skin.js?v=2701012106';
+import { fill, inApp, ios, needsHome, addHome, keepInvite, keptInvite, tall } from './home.js?v=2701012106';
+import { play as sound, wake, muted, setMuted, music, setMusic, theme, inMatch, tuneState } from './sound.js?v=2701012106';
 
 const $ = id => document.getElementById(id), el = (tag, text, cls) => { const e = document.createElement(tag); if (text != null) e.textContent = text; if (cls) e.className = cls; return e; };
 const SCREENS = ['home', 'menu', 'sign', 'online', 'list', 'lobby', 'hud', 'over', 'ask'], show = id => { for (const s of SCREENS) $(s).hidden = s !== id; $('arms').hidden = $('locked').hidden = $('alms').hidden = $('guests').hidden = $('bell').hidden = true; };
@@ -307,12 +307,12 @@ function people() {
 /** The host's switch in Creative Mode: whether the camera goes with every attack, on all screens. Without it they are over sooner (QUICK). */
 function chaser() { const b = $('chase'), on = !room.quick; b.hidden = !(room.host && G && G.w.free); b.setAttribute('aria-pressed', on); b.lastChild.textContent = on ? 'On' : 'Off'; }
 $('chase').onclick = () => { if (!room || !room.engine) return; room.quick = !room.quick; room.engine.quick = room.quick; chaser(); };
-function controls() { chaser();  const a = weapon(G.arm), mine = G.state === 'aim'; $('ctl').style.visibility = mine ? '' : 'hidden'; $('deg').hidden = $('sights').hidden = !mine; $('arm').children[0].textContent = a.name; $('arm').children[1].textContent = cost(G.w, a) ? a.rate ? a.rate + ' a second' : cost(G.w, a) + ' gold' : 'Free'; $('pow').style.visibility = INSTANT.has(a.kind) ? 'hidden' : ''; $('fire').textContent = a.kind === 'carve' ? lit() ? 'Stop' : 'Fire' : INSTANT.has(a.kind) ? 'Use' : 'Fire'; $('mark').hidden = G.last == null; $('mark').style.left = (G.last ?? 0) * 100 + '%'; showPower(); if (!mine) $('arms').hidden = true; }
+function controls() { chaser();  const a = weapon(G.arm), mine = G.state === 'aim'; $('ctl').style.visibility = mine ? '' : 'hidden'; $('deg').hidden = $('sights').hidden = !mine; $('arm').children[0].textContent = a.name; $('arm').children[1].textContent = cost(G.w, a) ? a.rate ? a.rate + ' a second' : cost(G.w, a) + ' gold' : 'Free'; $('pow').style.visibility = INSTANT.has(a.kind) && a.kind !== 'laser' ? 'hidden' : ''; $('fire').textContent = a.rate ? lit() ? 'Stop' : 'Fire' : INSTANT.has(a.kind) ? 'Use' : 'Fire'; $('mark').hidden = G.last == null; $('mark').style.left = (G.last ?? 0) * 100 + '%'; showPower(); if (!mine) $('arms').hidden = true; }
 /** The Terrain Laser burns (the last step of it was just now). */
 const lit = () => !!G && !!G.lit && Date.now() - G.lit < 1200;
 function trigger() {
   if (!G || slots.open || !$('arms').hidden || !$('ask').hidden) return; const a = weapon(G.arm);
-  if (G.state === 'aim' && (a.kind === 'carve' || lit())) { view.above = false; return tell({ t: 'beam', on: !lit(), yaw: G.yaw, pitch: G.pitch }); }
+  if (G.state === 'aim' && (a.rate || lit())) { view.above = false; return tell({ t: 'beam', on: !lit(), yaw: G.yaw, pitch: G.pitch, q: G.power, w: G.arm, z: Math.round(pinched * 100) / 100, s: view.sights }); }
   if (G.state === 'aim') { view.above = false; if (INSTANT.has(a.kind)) return send(0); G.last = G.power; send(G.power); }
 }
 function send(power) { G.state = 'sent'; controls(); tell({ t: 'fire', yaw: G.yaw, pitch: G.pitch, power, w: G.arm }); }
@@ -370,14 +370,17 @@ let cine = false, clockWas = -1, stepped = 0;
 let degWas = '';
 /** The dots in front of your own cannon. They follow the aim and the power, and leave out the wind: that part is yours to judge. */
 const line = (p, yaw, pitch) => { const q = reach(G.w, p, yaw, pitch), f = q.from, n = Math.max(2, Math.min(200, Math.hypot(q.x - f.x, q.y - f.y, q.z - f.z) | 0)); return Array.from({ length: n }, (_, i) => [f.x + (q.x - f.x) * (i + 1) / n, f.y + (q.y - f.y) * (i + 1) / n, f.z + (q.z - f.z) * (i + 1) / n]); };
+/** How far an Almighty Push reaches: along its end over the ground, and back along its sides. */
+const fan = (p, yaw) => { const d = points(G.w, p, yaw, 0), a = Math.atan2(d.x, d.z), at = (b, r) => { const x = p.x + Math.sin(a + b) * r, z = p.z + Math.cos(a + b) * r; return [x, Math.max(0, G.w.at(x, z, 99)) + 0.6, z]; }, side = s => Array.from({ length: 22 }, (_, i) => at(s * 0.69, (i + 1) * PUSH / 22)); const l = side(-1).concat(Array.from({ length: 50 }, (_, i) => at(-0.69 + 1.38 * i / 49, PUSH)), side(1)); return [...l, ...l]; };      // (twice: the first half of any list is drawn faintly)
 function guide() {
   const a = weapon(G.arm), mine = G.state === 'aim', me = mine && G.w.players.find(p => p.id === room.me);
   if (G.state === 'wait' && G.turn && G.theirs && typeof G.theirs.q === 'number') {      // watching someone: their dots too, however they look at it
     const t = G.theirs, c = view.cannons.get(G.turn), by = G.w.players.find(p => p.id === G.turn); G.saw = G.saw == null ? t.q : G.saw + (t.q - G.saw) * 0.25;
     if (by && t.w === 'carve') return view.dots(lit() ? [] : line(by, c.yaw, c.tilt ?? c.pitch));
-    return view.dots(!by || INSTANT.has(weapon(t.w).kind) ? [] : path(G.w, by, c.yaw, c.tilt ?? c.pitch, G.saw, t.w, 14));
+    if (by && t.w === 'push') return view.dots(fan(by, c.yaw));
+    return view.dots(!by || (INSTANT.has(weapon(t.w).kind) && t.w !== 'laser') ? [] : path(G.w, by, c.yaw, c.tilt ?? c.pitch, G.saw, t.w, 14));
   }
-  G.saw = null; if (me && a.kind === 'carve') return view.dots(lit() ? [] : line(me, G.yaw, G.pitch)); view.dots(!me || INSTANT.has(a.kind) ? [] : path(G.w, me, G.yaw, G.pitch, G.power, G.arm, 14));
+  G.saw = null; if (me && a.kind === 'carve') return view.dots(lit() ? [] : line(me, G.yaw, G.pitch)); if (me && a.kind === 'push') return view.dots(fan(me, G.yaw)); view.dots(!me || (INSTANT.has(a.kind) && a.kind !== 'laser') ? [] : path(G.w, me, G.yaw, G.pitch, G.power, G.arm, 14));
 }
 function frame(now) {
   requestAnimationFrame(frame); drawnAt = performance.now(); const dt = (now - screenAt) / 1000; screenAt = now;
