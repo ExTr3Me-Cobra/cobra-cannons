@@ -1,8 +1,8 @@
 // Draws the island, the sea, the cannons and the explosions, and shows the list of events the host sends (see sim.js).
 import * as T from './lib/three.js?h=865732442';
-import { Built, mast as rig } from './built.js?v=2701011819';
-import { N, SIZE, CELL, HALF, COLORS, BED, seat, points, muzzle, lowest, rng, INSTANT, weapon, kill, KILL_S, QUICK, REAL_TWISTER, sandstorm } from './sim.js?v=2701011819';
-import { play as sound } from './sound.js?v=2701011819';
+import { Built, mast as rig } from './built.js?v=2701011837';
+import { N, SIZE, CELL, HALF, color, sides, BED, seat, points, muzzle, lowest, rng, INSTANT, weapon, kill, KILL_S, QUICK, REAL_TWISTER, sandstorm } from './sim.js?v=2701011837';
+import { play as sound } from './sound.js?v=2701011837';
 
 // The three kinds of weather: the sky from top to horizon, the three layers of a cloud, the haze, the light, and the sea (shallow, deep).
 const LOOKS = {
@@ -184,7 +184,7 @@ export class View {
   // ------------------------------------------------ a match
   /** Shows [w], this device's own copy of the match. */
   open(w) { this.flagged = null; this.dotted.visible = this.faint.visible = false;
-    if (this.stage) { this.scene.remove(this.stage); this.stage.traverse(m => { if (m.geometry && !m.isSprite) m.geometry.dispose(); }); } this.stage = new T.Group(); this.scene.add(this.stage); this.w = w; this.teams = new Set(w.players.map(p => p.team)).size < w.players.length; this.cannons.clear(); this.balls = []; this.run = null; this.focus = null;
+    if (this.stage) { this.scene.remove(this.stage); this.stage.traverse(m => { if (m.geometry && !m.isSprite) m.geometry.dispose(); }); } this.stage = new T.Group(); this.scene.add(this.stage); this.w = w; this.teams = sides(w.players); this.cannons.clear(); this.balls = []; this.run = null; this.focus = null;
     const { N, SIZE } = w, geo = this.geo = new T.BufferGeometry(), at = new Float32Array(N * N * 3), uv = new Float32Array(N * N * 2); for (let j = 0, k = 0; j < N; j++) for (let i = 0; i < N; i++, k++) { at[k * 3] = i * CELL - SIZE / 2; at[k * 3 + 2] = j * CELL - SIZE / 2; uv[k * 2] = i / (N - 1); uv[k * 2 + 1] = 1 - j / (N - 1); }
     for (const [name, a, n] of [['position', at, 3], ['normal', new Float32Array(N * N * 3), 3], ['color', new Float32Array(N * N * 3), 3], ['uv', uv, 2]]) geo.setAttribute(name, new T.BufferAttribute(a, n));
     const grain = new T.CanvasTexture(paint(128, 128, g => { const r = rng(4); g.fillStyle = '#e9e9e9'; g.fillRect(0, 0, 128, 128); for (let i = 0; i < 1500; i++) { const v = 200 + r() * 55 | 0; g.fillStyle = `rgb(${v},${v},${v})`; g.fillRect(r() * 128, r() * 128, 1 + r() * 3, 1 + r() * 5); } })); grain.wrapS = grain.wrapT = T.RepeatWrapping; grain.repeat.set(26 * SIZE / 128, 26 * SIZE / 128); grain.colorSpace = T.SRGBColorSpace;
@@ -319,7 +319,7 @@ export class View {
     for (const t of [...this.trees, ...this.cacti, ...this.firs]) t.instanceMatrix.needsUpdate = true; }
   #cannon(p) {
     const g = new T.Group(), base = new T.Group(), arm = new T.Group(), add = (to, geo, mat, x = 0, y = 0, z = 0) => { const m = new T.Mesh(geo, mat); m.position.set(x, y, z); m.castShadow = true; m.receiveShadow = true; to.add(m); return m; };
-    const wood = new T.MeshLambertMaterial({ color: 0x7a4a22 }), dark = new T.MeshLambertMaterial({ color: 0x3c2614 }), gold = new T.MeshPhongMaterial({ color: 0xe0a92b, shininess: 90, specular: 0xfff0b0 }), body = new T.MeshPhongMaterial({ color: COLORS[p.color], shininess: 70, specular: 0x99a0aa }), black = new T.MeshLambertMaterial({ color: 0x101010 });
+    const wood = new T.MeshLambertMaterial({ color: 0x7a4a22 }), dark = new T.MeshLambertMaterial({ color: 0x3c2614 }), gold = new T.MeshPhongMaterial({ color: 0xe0a92b, shininess: 90, specular: 0xfff0b0 }), body = new T.MeshPhongMaterial({ color: color(p, this.w.players), shininess: 70, specular: 0x99a0aa }), black = new T.MeshLambertMaterial({ color: 0x101010 });
     for (const s of [-1, 1]) { add(base, new T.BoxGeometry(0.2, 0.75, 2), wood, s * 0.72, 0.72, -0.1); add(base, new T.BoxGeometry(0.22, 0.4, 0.8), wood, s * 0.72, 1.15, 0.05); for (const z of [0.6, -0.8]) { const w = add(base, new T.CylinderGeometry(0.42, 0.42, 0.18, 14), dark, s * 0.92, 0.42, z); w.rotation.z = Math.PI / 2; const c = add(base, new T.CylinderGeometry(0.13, 0.13, 0.24, 8), gold, s * 0.92, 0.42, z); c.rotation.z = Math.PI / 2; } }
     add(base, new T.BoxGeometry(1.4, 0.16, 0.3), wood, 0, 0.14, -0.35);      // open in the middle, so the barrel can swing all the way up and down between the sides
     const shape = [[0, -0.85], [0.2, -0.82], [0.24, -0.74], [0.5, -0.68], [0.6, -0.5], [0.58, 0], [0.46, 1], [0.42, 1.55], [0.55, 1.65], [0.56, 1.9], [0.36, 1.92], [0.3, 1.5]].map(([x, y]) => new T.Vector2(x, y));
@@ -388,7 +388,7 @@ export class View {
     else if (e.k === 'broad') { sound.broadside(); this.seen = V(e.x, e.y, e.z); const s = this.ship.position; for (let i = 0; i < 24; i++) this.bit(s.x + Math.random() * 8 - 4, 3 + Math.random() * 2, s.z + Math.random() * 8 - 4, { c: i % 4 ? '#f1ede6' : '#ffb040', a: 1.2, b: 5, life: 1.6, vy: 1.5 }); for (let i = 0; i < 12; i++) this.bit(e.x, e.y + 0.5, e.z, { c: '#ff4a3a', a: 0.6, b: 1.8, life: 1.6, vx: Math.random() - 0.5, vy: 4 + Math.random() * 5, vz: Math.random() - 0.5 }); }
     else if (e.k === 'hurt') { p.hp = e.hp; this.tag(p); }
     else if (e.k === 'gold') { p.gold += e.gold; }
-    else if (e.k === 'lost') { sound.lost(); p.hp = 0; p.shield = false; p.lives = e.lives; this.tag(p); c.gone = true; for (let i = 0; i < 24; i++) this.bit(c.x, c.y + 1, c.z, { look: 'hard', c: i % 3 ? COLORS[p.color] : '#e0a92b', a: 0.4, life: 1.5, g: 14, vx: (Math.random() - 0.5) * 12, vy: 5 + Math.random() * 9, vz: (Math.random() - 0.5) * 12 }); }
+    else if (e.k === 'lost') { sound.lost(); p.hp = 0; p.shield = false; p.lives = e.lives; this.tag(p); c.gone = true; for (let i = 0; i < 24; i++) this.bit(c.x, c.y + 1, c.z, { look: 'hard', c: i % 3 ? color(p, this.w.players) : '#e0a92b', a: 0.4, life: 1.5, g: 14, vx: (Math.random() - 0.5) * 12, vy: 5 + Math.random() * 9, vz: (Math.random() - 0.5) * 12 }); }
     else if (e.k === 'move') { this.arrive(p, e); this.seen = V(e.x, e.y + 1, e.z); }
     else if (e.k === 'chest') { sound.coin(); for (let i = 0; i < 22; i++) this.bit(e.x, w.at(e.x, e.z) + 0.5, e.z, { look: 'hard', c: i % 2 ? '#ffd23e' : '#fff0a0', a: 0.35, life: 1.4, g: 15, vx: (Math.random() - 0.5) * 7, vy: 6 + Math.random() * 7, vz: (Math.random() - 0.5) * 7 }); }
     else if (e.k === 'hide') { w.chests[e.i] = e.c; this.setChests(); this.mapOld = true; }
@@ -535,6 +535,6 @@ export class View {
     }
     for (const t of w.chests) { const x = at(t.x), z = at(t.z), q = S * 0.022; g.strokeStyle = '#d8262c'; g.lineWidth = S * 0.016; g.beginPath(); g.moveTo(x - q, z - q); g.lineTo(x + q, z + q); g.moveTo(x + q, z - q); g.lineTo(x - q, z + q); g.stroke(); }
     if (this.flagged && !this.run) { const x = at(this.flagged.x), z = at(this.flagged.z), a = S * 0.03; g.fillStyle = '#ffd23e'; g.strokeStyle = '#1b2136'; g.lineWidth = S * 0.012; g.beginPath(); g.moveTo(x, z); g.lineTo(x, z - a * 3); g.lineTo(x + a * 2.2, z - a * 2); g.lineTo(x, z - a); g.stroke(); g.fill(); }
-    for (const p of w.players) if (p.lives > 0 && p.hp > 0) { const c = this.cannons.get(p.id), x = at(c.x), z = at(c.z); if (p.id === mine) { g.strokeStyle = 'rgba(255,255,255,.85)'; g.lineWidth = S * 0.014; g.beginPath(); g.moveTo(x, z); const [a, b] = this.#way(c); g.lineTo(x + a * S * 0.2, z + b * S * 0.2); g.stroke(); } g.fillStyle = COLORS[p.color]; g.strokeStyle = '#fff'; g.lineWidth = S * 0.012; g.beginPath(); g.arc(x, z, S * 0.034, 0, 7); g.fill(); g.stroke(); }
+    for (const p of w.players) if (p.lives > 0 && p.hp > 0) { const c = this.cannons.get(p.id), x = at(c.x), z = at(c.z); if (p.id === mine) { g.strokeStyle = 'rgba(255,255,255,.85)'; g.lineWidth = S * 0.014; g.beginPath(); g.moveTo(x, z); const [a, b] = this.#way(c); g.lineTo(x + a * S * 0.2, z + b * S * 0.2); g.stroke(); } g.fillStyle = color(p, w.players); g.strokeStyle = '#fff'; g.lineWidth = S * 0.012; g.beginPath(); g.arc(x, z, S * 0.034, 0, 7); g.fill(); g.stroke(); }
   }
 }

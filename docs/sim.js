@@ -10,6 +10,8 @@ export const GRAVITY = 16, SPEED_MIN = 8, SPEED_MAX = 46, STEP = 1 / 60, MAX_PIT
 /** How high the bottom of the sea lies. */
 export const BED = -2.3;
 export const COLORS = ['#ff4d4d', '#2ea8ff', '#ffc52e', '#4fd662'];
+/** Whether a match is played in teams, and the color of a player: in teams that of the side, red or blue. */
+export const sides = all => new Set(all.map(p => p.team)).size < all.length, color = (p, all) => COLORS[sides(all) ? p.team : p.color];
 export const MAPS = [['cove', 'Cobra Cove'], ['twins', 'Twin Fangs'], ['ring', 'The Coil'], ['isles', 'Broken Scales'], ['ridge', 'Serpent Spine'], ['volcano', 'Mount Venom'], ['desert', 'Sidewinder Dunes'], ['frost', 'Frostfang Peak'], ['tide', 'High Tide'], ['wreck', 'Shipwreck Graveyard'], ['fort', 'Blackpowder Fort'], ['twister', 'The Maelstrom'], ['glitch', 'The Glitch']];
 /** The maps that are bigger than small: how many squares to a side. medium: 264 across instead of 128. */
 export const MEDIUM = { desert: 331, wreck: 331, fort: 331 };
@@ -476,7 +478,8 @@ export function fire(w, id, yaw, pitch, power, weaponId, r = Math.random, dry = 
   function settle() { for (const p of w.up()) { const y = w.at(p.x, p.z, p.y), fell = p.y - y; if (Math.abs(fell) < 0.02) continue; p.y = y; say('drop', { p: p.id, y: round(y) }); const wet = w.liquid(p.x, p.z); if (wet != null || y < 0.1) lose(p, wet > 0 ? 'lava' : 'sea'); else if (fell > 2.5) harm(p, (fell - 2.5) * 9); } }
   function blast(x, y, z, arm, direct = null) {
     say('boom', { x: round(x), y: round(y), z: round(z), r: arm.blast });
-    for (const p of w.up()) { const d = p === direct ? 0 : Math.sqrt((p.x - x) ** 2 + (p.y + 0.8 - y) ** 2 + (p.z - z) ** 2); if (d < arm.blast + 1.2 && (p === direct || w.inside(p.x, p.z, p.y) === w.inside(p.x, p.z, y))) harm(p, arm.hurt * (d < 2 ? 1 : 1 - 0.75 * (d - 2) / (arm.blast - 0.8))); }
+    for (const p of w.up()) { if (p !== me && p.team === me.team) continue;      // no friendly fire; only what the ground does can still get them
+      const d = p === direct ? 0 : Math.sqrt((p.x - x) ** 2 + (p.y + 0.8 - y) ** 2 + (p.z - z) ** 2); if (d < arm.blast + 1.2 && (p === direct || w.inside(p.x, p.z, p.y) === w.inside(p.x, p.z, y))) harm(p, arm.hurt * (d < 2 ? 1 : 1 - 0.75 * (d - 2) / (arm.blast - 0.8))); }
     w.kegs.forEach((c, i) => { if (!c.up || (c.x - x) ** 2 + (c.z - z) ** 2 > (arm.blast + 0.8) ** 2 || Math.abs(w.at(c.x, c.z) - y) > arm.blast + 2) return; c.up = 0; later.push({ at: t + 0.16 + r() * 0.2, run() { say('keg', { i }); blast(c.x, w.at(c.x, c.z) + 0.6, c.z, KEG); } }); });      // one barrel sets off the next
     w.chests.forEach((c, i) => { if ((c.x - x) ** 2 + (c.z - z) ** 2 < (arm.blast + 0.6) ** 2 && Math.abs(w.at(c.x, c.z) - y) < arm.blast + 2) { say('chest', { i, x: c.x, z: c.z }); me.found += c.gold; pay(me, c.gold, 'treasure'); w.chests[i] = w.chest(r); say('hide', { i, c: w.chests[i] }); } });
     if (w.at(x, z, y) > -4.5 && Math.abs(x) < w.HALF && Math.abs(z) < w.HALF) change({ k: 'hole', x, y, z, r: arm.blast * 0.95, d: arm.dig });
@@ -592,7 +595,7 @@ export function think(w, id, skill = 1, tries = 0, r = Math.random) {
   const aim = (yaw, pitch, power, arm) => { const a = aimFor(w, me, yaw, pitch), q = fire(w, id, a.yaw, a.pitch, power, arm.id, r, true); return q && { yaw: a.yaw, pitch: a.pitch, power, x: q.x, y: q.y, z: q.z }; }, does = (a, arm) => ({ yaw: Math.round(a.yaw * 1000) / 1000, pitch: round(a.pitch), power: Math.round((a.power || 0) * 1000) / 1000, w: arm });
   const has = id => me.gold >= cost(w, weapon(id)), BALL = WEAPONS[0], near = foes.slice().sort((a, b) => far(a) - far(b)), caved = within(me);
   /** Whether a shot that lands there would hurt its own side more than it is worth. */
-  const own = (q, arm) => up.some(p => p.team === me.team && Math.hypot(p.x - q.x, p.y - q.y, p.z - q.z) < (arm.blast || 4) + 1);
+  const own = (q, arm) => up.some(p => p.team === me.team && Math.hypot(p.x - q.x, p.y - q.y, p.z - q.z) < (p === me ? (arm.blast || 4) + 1 : 2.5));
   /** Lets the turn go by: a cannonball to where nobody is. */
   const pass = () => { let best = null, room = -1; for (let n = 0; n < 14; n++) { const a = aim(r() * 6.283, 0.2 + r() * 0.8, 0.2 + r() * 0.8, BALL); if (!a) continue; const d = Math.min(...up.map(p => Math.hypot(p.x - a.x, p.z - a.z))); if (d > room) { room = d; best = a; } } return best && room > 6 ? does(best, 'ball') : null; };
   if (w.tide && w.swell() > 0 && me.y - w.swell() < 0.3 && r() < [0.5, 0.85, 1][skill]) { const up = has('tower') ? 'tower' : has('hop') ? 'hop' : null; if (up) return does(me, up); }      // the sea is coming
@@ -669,6 +672,11 @@ export const SYMBOLS = [['cobra', 1, 50, 6], ['skull', 2, 25, 3], ['chest', 3, 1
 export const DEVIL = 0.1;
 export function deal(r = Math.random) { const won = r() < DEVIL; let s = [0, 0, 0]; if (!won) do s = [0, 1, 2].map(() => Math.floor(r() * 6)); while (s[0] === s[1] && s[1] === s[2]); return { won, r: s }; }
 export const spin = (r = Math.random) => [0, 1, 2].map(() => STOPS[Math.floor(r() * STOPS.length)]);
+/** The Golden Puffy: never among the stops. Whoever bets half of their gold or more gets three of it once in a hundred spins: the bet back and 10,000 on top. */
+export const PUFFY = 6, PUFFY_ODDS = 0.01, PUFFY_GOLD = 10000;
+export const wager = (n, gold, r = Math.random) => n * 2 >= gold && r() < PUFFY_ODDS ? [PUFFY, PUFFY, PUFFY] : spin(r);
+/** What comes back for a bet. */
+export const prize = (n, r) => r[0] === PUFFY ? n + PUFFY_GOLD : n * pays(r);
 /** How big a show a result gets: 0 nothing, 1 the bet back, 2 a small win, 3 a big one, 4 a huge one, 5 the jackpot. */
 export const tier = times => times >= 50 ? 5 : times >= 12 ? 4 : times >= 4 ? 3 : times > 1 ? 2 : times ? 1 : 0;
 /** How many times the bet comes back: all three alike, two alike anywhere, or nothing. */

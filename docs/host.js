@@ -1,6 +1,6 @@
 // Runs a match: whose turn it is, what a shot does, who has won. It runs on one device, the host's (also when playing alone against
 // the computer), and tells every device, its own included, through [tell].
-import { nature, cost, kill, KILL_S, QUICK, newMatch, unpack, pack, standing, fire, think, weapon, SKIES, TURN_MS, MAX_PITCH, MIN_PITCH, lowest, spin, pays, deal } from './sim.js?v=2701011819';
+import { nature, cost, kill, KILL_S, QUICK, newMatch, unpack, pack, standing, fire, think, weapon, SKIES, TURN_MS, MAX_PITCH, MIN_PITCH, lowest, wager, prize, deal } from './sim.js?v=2701011837';
 const num = (v, a, b) => typeof v === 'number' && Number.isFinite(v) ? Math.max(a, Math.min(b, v)) : null;
 /** How long a match waits for someone who went to another app on their own turn. */
 export const PAUSE = 120000;
@@ -50,7 +50,7 @@ export class Host {
   /** Someone puts gold into the slot machine, while watching or with the machine still open on the own turn. Everyone is told, so every screen has the same gold. */
   bet(id, m) {
     const p = this.w.players.find(p => p.id === id), now = Date.now(), n = m.n; if (!p) return; if (this.over || !Number.isInteger(n) || n < 1 || n > p.gold || now - (this.spun?.[id] || 0) < 900) return this.tell({ t: 'slot', p: id });
-    (this.spun ||= {})[id] = now; const r = spin(), win = n * pays(r); p.gold += win - n; const gift = p.gold < 1 ? 1 : undefined; if (gift) p.gold = 1; this.tell({ t: 'slot', p: id, r, bet: n, win, gift });      // whoever has lost everything gets a single coin
+    (this.spun ||= {})[id] = now; const r = wager(n, p.gold), win = prize(n, r); p.gold += win - n; const gift = p.gold < 1 ? 1 : undefined; if (gift) p.gold = 1; this.tell({ t: 'slot', p: id, r, bet: n, win, gift });      // whoever has lost everything gets a single coin
   }
   /** The devil's deal of someone who is out. */
   deal(id) {
