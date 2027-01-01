@@ -3,7 +3,7 @@
 // Phones find each other through small files in the game's own private library, on a branch of its own, and then talk directly.
 import { note } from './diag.js?v=2701012109';
 const REPO = 'ExTr3Me-Cobra/cobra-cannons-library', BRANCH = 'rooms', ROOM_AGE = 45 * 60000;
-export const VERSION = 25;
+export const VERSION = 26;
 const ICE = { iceServers: [{ urls: 'stun:stun.l.google.com:19302' }, { urls: 'stun:stun.cloudflare.com:3478' }] };
 const wait = ms => new Promise(ok => setTimeout(ok, ms)), box = (() => { try { localStorage.x_ = '1'; localStorage.removeItem('x_'); return localStorage; } catch (e) { return {}; } })();
 /** Online play needs the game's own site: elsewhere (a preview) nothing asks for the key. */
