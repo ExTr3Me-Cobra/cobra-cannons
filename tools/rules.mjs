@@ -1,8 +1,10 @@
-// The rule tests in eight shares on all processors (a third of the time of one go): node tools/rules.mjs. Every test runs exactly once.
+// The rule tests, each in a process of its own, on all processors, the longest first: node tools/rules.mjs [words]. Every test runs exactly once.
+// With words ("song address"): only the tests whose names have one of them, for a change that cannot touch the rest.
 import fs from 'node:fs'; import os from 'node:os'; import path from 'node:path'; import { spawn } from 'node:child_process';
-const root = path.join(import.meta.dirname, '..'), dir = fs.mkdtempSync(path.join(os.tmpdir(), 'rules-')), N = 8; for (const d of ['docs', 'tools', 'tests', 'package.json']) fs.cpSync(path.join(root, d), path.join(dir, d), { recursive: true });
-const [head, ...tests] = fs.readFileSync(path.join(dir, 'tests/sim.test.mjs'), 'utf8').split(/^(?=test\()/m), left = [...Array(N).keys()]; let ran = 0, bad = 0;
-for (const n of left) fs.writeFileSync(path.join(dir, `tests/share${n}.mjs`), head + tests.map((t, i) => i % N === n ? t : 'test.skip' + t.slice(4)).join(''));
+const root = path.join(import.meta.dirname, '..'), dir = fs.mkdtempSync(path.join(os.tmpdir(), 'rules-')); for (const d of ['docs', 'tools', 'tests', 'package.json']) fs.cpSync(path.join(root, d), path.join(dir, d), { recursive: true });
+const [head, ...all] = fs.readFileSync(path.join(dir, 'tests/sim.test.mjs'), 'utf8').split(/^(?=test\()/m), words = process.argv.slice(2), title = t => t.slice(0, t.indexOf('\n') + 1 || undefined).slice(0, 160), LONG = ['every island has', 'twister dies', 'a blizzard blows', 'whoever starts', 'the barrel stops', 'the dots end', 'one in ten comes'], heavy = t => LONG.some(w => title(t).includes(w));
+const tests = all.filter(t => !words.length || words.some(w => title(t).includes(w))).sort((a, b) => heavy(b) - heavy(a)), left = [...tests.keys()]; let ran = 0, bad = 0;
+for (const n of left) fs.writeFileSync(path.join(dir, `tests/share${n}.mjs`), head + all.map(t => t === tests[n] ? t : 'test.skip' + t.slice(4)).join(''));      // the others are skipped, but what stands between them stays
 const one = n => new Promise(ok => { let s = ''; const c = spawn(process.execPath, ['--no-warnings', '--test-reporter=tap', `tests/share${n}.mjs`], { cwd: dir, env: { ...process.env, NODE_TEST_CONTEXT: '' } }); c.stdout.on('data', d => s += d); c.stderr.on('data', d => s += d); c.on('close', code => { const k = /^# pass (\d+)/m.exec(s); ran += k ? +k[1] : 0; if (code || !k) { bad++; console.log((s.match(/^not ok[\s\S]*?^ {2}\.\.\./gm) || [s.slice(-1500)]).join('\n')); } ok(); }); });
 await Promise.all(Array.from({ length: Math.min(4, os.cpus().length) }, async () => { while (left.length) await one(left.shift()); })); fs.rmSync(dir, { recursive: true });
-console.log(`${ran} of ${tests.length} rule tests passed`); process.exit(bad || ran !== tests.length ? 1 : 0);
+console.log(`${ran} of ${tests.length} rule tests passed`); process.exit(bad || !tests.length || ran !== tests.length ? 1 : 0);
