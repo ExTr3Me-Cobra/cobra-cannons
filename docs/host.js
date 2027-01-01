@@ -1,6 +1,6 @@
 // Runs a match: whose turn it is, what a shot does, who has won. It runs on one device, the host's (also when playing alone against
 // the computer), and tells every device, its own included, through [tell].
-import { kill, KILL_S, newMatch, unpack, pack, standing, fire, think, weapon, SKIES, TURN_MS, MAX_PITCH, MIN_PITCH } from './sim.js?v=2701010307';
+import { kill, KILL_S, newMatch, unpack, pack, standing, fire, think, weapon, SKIES, TURN_MS, MAX_PITCH, MIN_PITCH } from './sim.js?v=2701010322';
 const num = (v, a, b) => typeof v === 'number' && Number.isFinite(v) ? Math.max(a, Math.min(b, v)) : null;
 export class Host {
   constructor(seats, { map, lives, skill = 1, teams = false, sky = 'any' }, tell, from = null) { this.tell = tell; this.skill = skill; this.w = from ? unpack(from.d) : newMatch(Math.random() * 4294967296 >>> 0, map, seats, { lives, teams: teams && seats.length === 4, sky: sky === 'any' ? SKIES[Math.random() * SKIES.length | 0][0] : sky }); this.away = new Set(); this.tries = {}; this.n = from ? from.n : 0; if (from) { this.last = from.last; this.tries = from.tries; } this.turn = null; this.timers = new Set(); }
@@ -10,7 +10,7 @@ export class Host {
   /** Everything needed to go on with this match after the page has loaded again: new Host(seats, options, tell, saved), then resume(). */
   save() { return { d: pack(this.w), n: this.n, last: this.last, tries: this.tries }; }
   /** Goes on as soon as everyone is back, and after [ms] without those who are not. */
-  resume(ms = 30000) { const until = Date.now() + ms, look = () => { if (!this.away.size || Date.now() > until) this.after(1200, () => this.next()); else this.after(300, look); }; look(); }
+  resume(ms = 30000) { const until = Date.now() + ms, look = () => { if (!this.away.size || Date.now() > until) this.after(600, () => this.next()); else this.after(150, look); }; look(); }
   /** For a device that comes in while the match is going. */
   again() { return [{ t: 'start', d: pack(this.w) }, ...(this.turn ? [{ ...this.said, left: Math.max(0, this.ends - Date.now()) }] : [])]; }
   next() {

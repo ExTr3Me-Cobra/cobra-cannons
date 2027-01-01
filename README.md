@@ -1,4 +1,4 @@
-# Cobra Cannons
+# Cobra Cannon!
 
 **Play:** https://extr3me-cobra.github.io/cobra-cannons/ (playing with friends needs a key)
 

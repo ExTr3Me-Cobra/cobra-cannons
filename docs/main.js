@@ -1,16 +1,16 @@
 // The screens, the controls, and what each device does with what the host tells it.
-import { WEAPONS, INSTANT, weapon, MAPS, SKIES, COLORS, GUIDES, path, newMatch, unpack, MAX_PITCH, MIN_PITCH } from './sim.js?v=2701010307';
-import { note, pic, vitals, send as sendLog, on as logOn, setOn as setLog, BUILD } from './diag.js?v=2701010307';
-import { keepAwake, awakeState } from './awake.js?v=2701010307';
-import { freshen, newer, moveTo, carry, carried } from './update.js?v=2701010307';
-import { View } from './view.js?v=2701010307';
-import { Host } from './host.js?v=2701010307';
-import { HostRoom, joinRoom, openRooms, sweepLeft, signIn, signedIn, who, invite, hasKey, canOnline, device, VERSION } from './net.js?v=2701010307';
-import { inApp, ios, needsHome, addHome, keepInvite, keptInvite } from './home.js?v=2701010307';
-import { play as sound, wake, muted, setMuted, music, setMusic, theme, inMatch, tuneState } from './sound.js?v=2701010307';
+import { WEAPONS, INSTANT, weapon, MAPS, SKIES, COLORS, GUIDES, path, newMatch, unpack, MAX_PITCH, MIN_PITCH } from './sim.js?v=2701010322';
+import { note, pic, vitals, send as sendLog, on as logOn, setOn as setLog, BUILD } from './diag.js?v=2701010322';
+import { keepAwake, awakeState } from './awake.js?v=2701010322';
+import { freshen, newer, fetched, moveTo, settled, carry, carried } from './update.js?v=2701010322';
+import { View } from './view.js?v=2701010322';
+import { Host } from './host.js?v=2701010322';
+import { isPrivate, roomName, opens, HostRoom, joinRoom, takeLink, openRooms, sweepLeft, signIn, signedIn, who, invite, hasKey, canOnline, device, VERSION } from './net.js?v=2701010322';
+import { inApp, ios, needsHome, addHome, keepInvite, keptInvite } from './home.js?v=2701010322';
+import { play as sound, wake, muted, setMuted, music, setMusic, theme, inMatch, tuneState } from './sound.js?v=2701010322';
 
 const $ = id => document.getElementById(id), el = (tag, text, cls) => { const e = document.createElement(tag); if (text != null) e.textContent = text; if (cls) e.className = cls; return e; };
-const SCREENS = ['home', 'menu', 'sign', 'online', 'lobby', 'hud', 'over', 'ask'], show = id => { for (const s of SCREENS) $(s).hidden = s !== id; $('arms').hidden = true; };
+const SCREENS = ['home', 'menu', 'sign', 'online', 'list', 'lobby', 'hud', 'over', 'ask'], show = id => { for (const s of SCREENS) $(s).hidden = s !== id; $('arms').hidden = $('locked').hidden = true; };
 const keep = (k, v) => { try { localStorage[k] = v; } catch (e) {} }, had = k => { try { return localStorage[k]; } catch (e) { return undefined; } };
 const view = new View($('sea')); let screenAt = performance.now();
 let G = null;          // the match on this screen: { w, me, turn, ends, ... }
@@ -40,22 +40,39 @@ function signUp(name, key = '') { roomLook++; $('nameIn').value = name || (who()
 $('oSign').onclick = () => signUp();
 $('signGo').onclick = async () => { $('signGo').disabled = true; $('signNote').textContent = 'Checking'; try { await signIn($('nameIn').value, $('keyIn').value); $('keyIn').value = ''; keepInvite(null); online(); } catch (e) { $('signNote').textContent = 'Could not sign in: ' + e.message + '.'; } $('signGo').disabled = false; };
 let roomLook = 0;
+/** What is going on, under both lists. */
+const tellAll = t => { $('onNote').textContent = $('listNote').textContent = t; };
 function online() {
-  $('hello').textContent = 'Ahoy, ' + who(); $('onNote').textContent = ''; $('rooms').replaceChildren(); show('online'); const turn = ++roomLook;
-  (async () => { while (turn === roomLook && !$('online').hidden) { if (!document.hidden) try { const all = await openRooms(); if (turn !== roomLook) return; $('rooms').replaceChildren(...all.slice(0, 5).map(r => { const s = el('div', null, 'seat'), b = el('button', 'Join'); b.onclick = () => join(r.code); s.append(el('span', r.host + '\'s room, ' + r.code), b); return s; })); } catch (e) { $('onNote').textContent = 'Could not look for rooms: ' + e.message + '.'; } await new Promise(ok => setTimeout(ok, 6000)); } })();
-  const code = new URLSearchParams(location.search).get('room'); if (code) { history.replaceState(null, '', location.pathname); $('codeIn').value = code.slice(0, 4).toUpperCase(); join(code); }
+  roomLook++; $('hello').textContent = 'Ahoy, ' + who(); tellAll(''); show('online');
+  const code = new URLSearchParams(location.search).get('room'); if (code) { history.replaceState(null, '', location.pathname); join(code); }
 }
-const busy = on => { for (const b of $('online').querySelectorAll('button:not([data-back])')) b.disabled = on; };
-$('oJoin').onclick = () => { if ($('codeIn').value.trim().length === 4) join($('codeIn').value); else $('onNote').textContent = 'A room code has four letters.'; };
-$('codeIn').onkeydown = ev => { if (ev.key === 'Enter') $('oJoin').click(); };
+$('oFind').onclick = () => { tellAll('Looking for rooms'); $('rooms').replaceChildren(); show('list'); lookForRooms(true); };
+$('listBack').onclick = () => { joining++; busy(false); online(); };
+/** The open rooms, looked up again every few seconds while the list is on the screen. */
+async function lookForRooms(first) {
+  const turn = ++roomLook;
+  while (turn === roomLook && !$('list').hidden) {
+    if (!document.hidden) try {
+      const all = await openRooms(); if (turn !== roomLook) return;
+      $('rooms').replaceChildren(...all.map(r => { const s = el('div', null, 'seat'), b = el('button', 'Join'); s.dataset.code = r.code; { const n = el('span', roomName(r.dir)); n.append(el('small', r.host)); s.append(n); } if (r.lock) { s.append($('lockPic').content.cloneNode(true)); b.setAttribute('aria-label', 'Join with a code'); s.onclick = () => askCode(r); } else b.onclick = () => join(r.code); s.append(b); return s; }));
+      if (first || !all.length) tellAll(all.length ? '' : 'No rooms are open right now. New ones show up here by themselves.'); first = !all.length;
+    } catch (e) { tellAll('Could not look for rooms: ' + e.message + '.'); first = true; } await new Promise(ok => setTimeout(ok, 5000));
+  }
+}
+const busy = on => { for (const b of document.querySelectorAll('#online button:not([data-back]), #rooms button')) b.disabled = on; };
+let asked = null;
+function askCode(r) { asked = r; $('kTitle').textContent = roomName(r.dir); $('kNote').textContent = ''; $('codeIn').value = ''; $('locked').hidden = false; $('codeIn').focus(); }
+$('kBack').onclick = () => { $('locked').hidden = true; };
+$('kGo').onclick = () => { const code = $('codeIn').value.trim(); if (!isPrivate(code)) $('kNote').textContent = 'The code is four digits.'; else if (!opens(asked, code)) { $('kNote').textContent = 'That is not the code of this room.'; $('codeIn').value = ''; $('codeIn').focus(); } else { $('locked').hidden = true; join(code); } };
+$('codeIn').oninput = () => { if ($('codeIn').value.trim().length === 4) $('kGo').click(); }; $('codeIn').onkeydown = ev => { if (ev.key === 'Enter') $('kGo').click(); };
 
 // ---------------------------------------------------------------- the room
 const MOST = 4, NAMES = ['Barnacle', 'Cutlass', 'Squid'];
 $('oHost').onclick = async () => {
-  leave(); busy(true); $('onNote').textContent = 'Opening a room';
+  leave(); busy(true); tellAll('Opening a room');
   const r = { host: true, map: had('cannonMap') || 'cove', lives: 2, skill: 1, sky: 'any', seats: [{ id: 'p0', name: who(), dev: device() }], me: 'p0' };
   r.net = hostNet(r);
-  try { r.code = await r.net.open(); room = r; lobby(); } catch (e) { note('noroom', e); $('onNote').textContent = 'Could not open a room: ' + e.message + '.'; } busy(false);
+  try { r.code = await r.net.open($('oLock').checked); room = r; lobby(); } catch (e) { note('noroom', e); tellAll('Could not open a room: ' + e.message + '.'); } busy(false);
 };
 const hostNet = r => new HostRoom({ join() {}, message: (m, l) => fromGuest(r, m, l), leave: l => guestGone(r, l), trouble: t => { note('trouble', t); if (room === r) $('lNote').textContent = 'Trouble reaching the library: ' + t + '.'; } });
 function fromGuest(r, m, link) {
@@ -64,6 +81,7 @@ function fromGuest(r, m, link) {
     if (link.seat) return; if (m.v !== VERSION) return link.send({ t: 'no', why: 'One of you has an older version. Close the game on both devices and open it again.' });
     const dev = String(m.dev || '').slice(0, 20); let s = r.seats.find(s => s.dev === dev && s.id !== 'p0');      // also before this phone has noticed that the old link is dead
     if (!s) {
+      if (isPrivate(r.code) && String(m.code) !== r.code) return link.send({ t: 'no', why: 'This room is private. Ask the host for the code.' });
       if (r.engine && !r.engine.over) return link.send({ t: 'no', why: 'That match has already started.' });
       if (r.seats.length >= MOST) { const i = r.seats.findIndex(s => s.bot); if (i < 0) return link.send({ t: 'no', why: 'The room is full.' }); r.seats.splice(i, 1); }
       let name = String(m.name || 'Guest').trim().slice(0, 9) || 'Guest'; for (let n = 2; r.seats.some(s => s.name === name); n++) name = String(m.name).slice(0, 8) + n;
@@ -71,64 +89,74 @@ function fromGuest(r, m, link) {
     }
     const was = s.link; s.away = false; s.link = link; link.seat = s; if (was && was !== link) was.close(); link.send({ t: 'you', id: s.id, code: r.code }); sound.puff();
     if (r.engine && !r.engine.over) { r.engine.back(s.id); for (const x of r.engine.again()) link.send(x); } seatsNow();
-  } else if (link.seat) act(link.seat.id, m);
+  } else if (m.t === 'ready') link.ready = String(m.build); else if (link.seat) act(link.seat.id, m);
 }
 function guestGone(r, link) { const s = link.seat; if (moving || r !== room || !s || s.link !== link) return; s.link = null; if (r.engine && !r.engine.over) { s.away = true; r.engine.gone(s.id); feed(s.name + ' lost the connection'); } else r.seats.splice(r.seats.indexOf(s), 1); seatsNow(); }
 /** What a player does reaches the engine of the match, on the host's device only. */
 function act(id, m) { const e = room.engine; if (!e) return; if (m.t === 'aim') e.aim(id, m); else if (m.t === 'fire') e.shoot(id, m); }
-const plain = r => ({ t: 'room', seats: r.seats.map(({ id, name, bot, away }) => ({ id, name, bot, away })), map: r.map, lives: r.lives, skill: r.skill, sky: r.sky, teams: r.teams, guide: r.guide, code: r.code });
+const plain = r => ({ t: 'room', seats: r.seats.map(({ id, name, bot, away }) => ({ id, name, bot, away })), map: r.map, lives: r.lives, skill: r.skill, sky: r.sky, teams: r.teams, guide: r.guide, code: r.code, title: r.net ? roomName(r.net.dir) : '' });
 function seatsNow() { if (room.net) room.net.send(plain(room)); if (!$('lobby').hidden) lobby(); if (G) people(); }
 async function join(code) {
-  leave(); busy(true); const turn = ++joining, r = { seats: [], me: null }, say = t => { if (turn === joining) $('onNote').textContent = t; };
-  try { r.link = await joinRoom(code, { message: m => fromHost(r, m), close: () => lost(r) }, say); if (turn !== joining) { r.link.close(); return false; } room = r; r.link.send({ t: 'hi', name: who(), dev: device(), v: VERSION }); back = ''; say('Waiting for the host'); } catch (e) { note('nojoin', e); say('Could not join: ' + e.message + '.'); }
-  if (turn === joining) busy(false); return room === r;
+  leave(); busy(true); const turn = ++joining, r = { seats: [], me: null }, say = t => { if (turn === joining) tellAll(t); };
+  try { r.link = await joinRoom(code, { message: m => fromHost(r, m), close: () => lost(r) }, say); if (turn !== joining) { r.link.close(); return false; } room = r; r.link.send({ t: 'hi', name: who(), dev: device(), v: VERSION, code: code.trim() }); back = ''; say('Waiting for the host'); } catch (e) { note('nojoin', e); say('Could not join: ' + e.message + '.'); }
+  if (turn === joining) { busy(false); if (room !== r && !$('list').hidden) lookForRooms(false); } return room === r;
 }
 /** After a break in the connection, such as a phone call or another app for a moment: back into the same room without a tap. The button in the menu stays for when that does not work. */
 async function getBack(code, why) {
-  back = code; online(); const from = menus, gone = () => menus !== from || !!room; $('onNote').textContent = 'Getting you back in';
+  back = code; online(); const from = menus, gone = () => menus !== from || !!room; tellAll('Getting you back in');
   for (let n = 0; n < 4; n++) {
     while (document.hidden) await new Promise(ok => setTimeout(ok, 300)); if (gone()) return; if (await join(code)) return; if (gone()) return;
     if (n > 1 && /no open room/.test($('onNote').textContent)) { back = ''; return menu('The host closed the room.'); } await new Promise(ok => setTimeout(ok, 2000)); if (gone()) return;
   }
   menu(why);
 }
-function lost(r, why = 'The connection was lost. If the match is still going, you can rejoin it.', going = true) { if (moving || room !== r) return; note('lost', why); const again = going && r.me && r.code; if (again && G) mine = { ...own(), seed: G.w.seed }; leave(); back = ''; if (again) getBack(r.code, why); else menu(why); }
-function fromHost(r, m) { if (r !== room) { if (!room) room = r; else return; } if (m.t === 'no') return lost(r, String(m.why), false); if (m.t === 'bye') return lost(r, 'The host closed the room.', false); if (m.t === 'you') { r.me = m.id; r.code = m.code; } else if (m.t === 'update') carryOn(String(m.build), { join: r.code }); else if (m.t === 'lobby') { G = null; queue = []; lobby(); } else if (m.t === 'room') { Object.assign(r, { seats: m.seats, map: m.map, lives: m.lives, skill: m.skill, sky: m.sky, teams: m.teams, guide: m.guide }); if (G && !$('hud').hidden) people(); else if ($('over').hidden) lobby(); } else hear(m); }
+function lost(r, why = 'The connection was lost. If the match is still going, you can rejoin it.', going = true) { if (moving || room !== r) return; if (r.soon) return guestMoves(r); note('lost', why); const again = going && r.me && r.code; if (again && G) mine = { ...own(), seed: G.w.seed }; leave(); back = ''; if (again) getBack(r.code, why); else menu(why); }
+function fromHost(r, m) { if (r !== room) { if (!room) room = r; else return; } if (m.t === 'no') return lost(r, String(m.why), false); if (m.t === 'bye') return lost(r, 'The host closed the room.', false); if (m.t === 'you') { r.me = m.id; r.code = m.code; } else if (m.t === 'soon') fetched(String(m.build)).then(ok => { if (ok && r.link) r.link.send({ t: 'ready', build: m.build }); }); else if (m.t === 'update') { r.soon = String(m.build); fetched(r.soon); setTimeout(() => guestMoves(r), 9000); } else if (m.t === 'now') guestMoves(r); else if (m.t === 'lobby') { G = null; queue = []; lobby(); } else if (m.t === 'room') { Object.assign(r, { seats: m.seats, map: m.map, lives: m.lives, skill: m.skill, sky: m.sky, teams: m.teams, guide: m.guide, title: m.title }); if (G && !$('hud').hidden) people(); else if ($('over').hidden) lobby(); } else hear(m); }
 function leave() { roomLook++; const r = room; room = null; G = null; queue = []; if (!r) return; if (r.engine) r.engine.stop(); if (r.net) r.net.close(); if (r.link) r.link.close(); }
 function picks(id, list, now, set) { $(id).replaceChildren(...list.map(([v, name]) => { const b = el('button', name); b.setAttribute('aria-pressed', v === now); b.disabled = !room.host; b.onclick = () => { set(v); seatsNow(); lobby(); }; return b; })); }
 let shownMap = '';
 function lobby() {
-  const r = room; show('lobby'); theme(r.map); $('lTitle').textContent = r.solo ? 'You against the computer' : r.host ? 'Your room' : 'Waiting for the host'; $('codeBox').hidden = $('lShare').hidden = r.solo; $('code').textContent = r.code || '';
+  const r = room; show('lobby'); theme(r.map); $('lTitle').textContent = r.solo ? 'You against the computer' : r.host ? roomName(r.net.dir) : r.title || 'Waiting for the host'; $('codeBox').hidden = !isPrivate(r.code); $('lShare').hidden = r.solo; $('code').textContent = r.code || '';
   const seats = r.seats.map((s, i) => { const d = el('div', null, 'seat'), dot = el('i'); dot.style.background = COLORS[i]; d.append(dot, el('span', s.name + (s.id === r.me && s.name !== 'You' ? ' (you)' : s.bot ? ' (computer)' : '') + (r.teams && r.seats.length === MOST ? i % 2 ? ', blue side' : ', red side' : ''))); if (r.host && s.bot) { const x = el('button', 'Remove'); x.onclick = () => { r.seats.splice(r.seats.indexOf(s), 1); seatsNow(); lobby(); }; d.append(x); } return d; });
   if (r.host && r.seats.length < MOST) { const d = el('div', null, 'seat'), b = el('button', 'Add a computer player'); b.onclick = () => { r.seats.push({ id: ['p1', 'p2', 'p3'].find(id => !r.seats.some(s => s.id === id)), name: NAMES.find(n => !r.seats.some(s => s.name === n)), bot: true }); r.seats.sort((a, b) => a.id < b.id ? -1 : 1); seatsNow(); lobby(); }; d.append(b); seats.push(d); }
   $('seats').replaceChildren(...seats); picks('oMap', MAPS, r.map, v => { r.map = v; keep('cannonMap', v); }); picks('oSky', [['any', 'Any'], ...SKIES], r.sky, v => r.sky = v); $('teamBox').hidden = r.seats.length < MOST; picks('oTeams', [[false, 'Everyone for themselves'], [true, '2 against 2']], !!r.teams, v => r.teams = v); picks('oGuide', GUIDES, r.guide ?? 1, v => r.guide = v); picks('oLives', [[1, '1'], [2, '2'], [3, '3']], r.lives, v => r.lives = v); picks('oSkill', [[0, 'Easy'], [1, 'Normal'], [2, 'Hard']], r.skill, v => r.skill = v);
-  $('lStart').hidden = !r.host; $('lStart').disabled = r.seats.length < 2; $('lNote').textContent = r.host ? r.seats.length < 2 ? 'Send the code to a friend, or add a computer player.' : '' : 'The match starts when the host presses Start.';
+  $('lStart').hidden = !r.host; $('lStart').disabled = r.seats.length < 2; $('lNote').textContent = r.host ? r.seats.length < 2 ? isPrivate(r.code) ? 'Give the code to your friends, or add a computer player.' : 'Your friends see this room in their list. Or add a computer player.' : '' : 'The match starts when the host presses Start.';
   const sky = r.sky && r.sky !== 'any' ? r.sky : 'day'; if (shownMap !== r.map + sky) { shownMap = r.map + sky; view.open(newMatch(7, r.map, [], { sky })); } view.mode = 'spin'; view.focus = null;
 }
-$('lShare').onclick = async () => { const url = location.origin + location.pathname + '?room=' + room.code; try { if (navigator.share) await navigator.share({ title: 'Cobra Cannons', text: 'Join my cannon match, room ' + room.code, url }); else { await navigator.clipboard.writeText(url); $('lNote').textContent = 'Invite link copied.'; } } catch (e) { if (e.name !== 'AbortError') $('lNote').textContent = 'Tell them the code: ' + room.code; } };
+$('lShare').onclick = async () => { const url = location.origin + location.pathname + '?room=' + room.code; try { if (navigator.share) await navigator.share({ title: 'Cobra Cannon!', text: 'Join my cannon match' + (isPrivate(room.code) ? ', code ' + room.code : ''), url }); else { await navigator.clipboard.writeText(url); $('lNote').textContent = 'Invite link copied.'; } } catch (e) { if (e.name !== 'AbortError') $('lNote').textContent = 'The invite could not be sent. They can also find your room in their list.'; } };
 $('lLeave').onclick = () => { leave(); menu(); };
 $('lStart').onclick = start;
 function start() { const r = room; if (r.engine) r.engine.stop(); r.seats = r.seats.filter(s => !s.away); r.engine = new Host(r.seats.map(({ id, name, bot }) => ({ id, name, bot: !!bot })), r, m => { if (r.net) r.net.send(m); hear(m); }); r.engine.hold = hold; r.engine.start(); }
 
 // ---------------------------------------------------------------- a new version in the middle of a match
 let moving = false, fresh = '', mine = null;
-setInterval(async () => { if (G && room && room.host && !fresh && !document.hidden) fresh = await newer(); }, 45000);
-const own = () => ({ power: G.power, last: G.last, lastDeg: G.lastDeg, arm: G.arm, flag: view.flagged });
-const carryOn = (build, o) => { moving = true; carry({ ...o, my: G && own() }); banner('New version! One moment'); setTimeout(() => moveTo(build), 500); };
-/** Asked by the match before every turn, on the host's device. true: the match is saved and this page is about to load again. */
+let freshAt = 0;
+/** The host's device looks for a new version and has everyone fetch it first. */
+async function prepare(build) { if (!build || !await fetched(build)) return; if (fresh !== build) { fresh = build; freshAt = Date.now(); } if (room && room.net) room.net.send({ t: 'soon', build }); }
+setInterval(async () => { if (G && room && room.host && !moving && !document.hidden) prepare(fresh || await newer()); }, 20000);
+const own = () => ({ power: G.power, last: G.last, lastDeg: G.lastDeg, arm: G.arm, flag: view.flagged, cam: [view.eye.toArray(), view.look.toArray()] });
+/** What is still flying on this screen may land first. */
+const idle = async () => { for (const from = Date.now(); G && (view.run || queue.length) && Date.now() - from < 5000; ) await new Promise(ok => setTimeout(ok, 60)); };
+async function carryOn(build, o, hand) { moving = true; await idle(); carry({ ...o, my: G && own() }); moveTo(build, hand()); }
+/** A guest changes over once the host has (the host says "now"), so it finds the match waiting and its picture never goes away. */
+function guestMoves(r) { if (moving || room !== r || !r.soon) return; carryOn(r.soon, { join: r.code }, () => ({ link: r.link && r.link.hand() })); }
+/** Asked by the match before every turn, on the host's device. true: the match is saved and the new version is about to take over. */
 function hold() {
-  if (!fresh) return false; const r = room, build = fresh; fresh = '';
-  try { const { solo, map, lives, skill, sky, teams, guide, code } = r; carryOn(build, { room: { solo, map, lives, skill, sky, teams, guide, code, seats: r.seats.map(({ id, name, bot, dev }) => ({ id, name, bot, dev })) }, engine: r.engine.save(), net: r.net && r.net.leaveOpen() }); if (r.net) r.net.send({ t: 'update', build }); return true; }
+  if (!fresh || moving) return false; const r = room, build = fresh; if (r.net && Date.now() - freshAt < 90000 && r.seats.some(s => s.link && !s.away && s.link.ready !== build)) return false; fresh = '';      // not before everyone has it, but not for ever
+  try { const { solo, map, lives, skill, sky, teams, guide, code } = r, o = { room: { solo, map, lives, skill, sky, teams, guide, code, seats: r.seats.map(({ id, name, bot, dev }) => ({ id, name, bot, dev })) }, engine: r.engine.save(), net: r.net && r.net.leaveOpen() }; if (r.net) r.net.send({ t: 'update', build }); const links = r.net ? r.net.hands() : []; carryOn(build, o, () => ({ links })); return true; }
   catch (e) { moving = false; note('error', e); return false; }
 }
 /** After the loading: back to where it was. */
 async function takeUp(c) {
-  note('update', 'taking the match up again'); mine = c.my;
+  const hand = (window.LIVE && LIVE.hand) || {}; note('update', 'taking the match up again'); mine = c.my;
   if (c.engine) {
     const r = room = { ...c.room, host: true, me: 'p0' }; for (const s of r.seats) if (!s.bot && s.id !== 'p0') s.away = true; if (c.net) { r.net = hostNet(r); r.net.reopen(c.net); }
     r.engine = new Host(r.seats.map(({ id, name, bot }) => ({ id, name, bot: !!bot })), r, m => { if (r.net) r.net.send(m); hear(m); }, c.engine); r.engine.hold = hold; for (const s of r.seats) if (s.away) r.engine.away.add(s.id);
-    hear({ t: 'start', d: r.engine.save().d }); banner('Updated! The match goes on'); r.engine.resume();
-  } else getBack(c.join, 'The game was updated, but this device could not get back in. Tap Rejoin your match.');
+    hear({ t: 'start', d: r.engine.save().d }); feed('New version, the match goes on'); if (r.net) r.net.adopt(hand.links || []); r.engine.resume();
+  } else {
+    const r = { seats: [], me: null, code: c.join }; r.link = takeLink(hand.link, { message: m => fromHost(r, m), close: () => lost(r) }); if (r.link) { room = r; r.link.send({ t: 'hi', name: who(), dev: device(), v: VERSION, code: c.join }); await new Promise(ok => setTimeout(ok, 8000)); if (room !== r || G) return; leave(); }
+    settled(); getBack(c.join, 'The game was updated, but this device could not get back in. Tap Rejoin your match.');
+  }
 }
 
 // ---------------------------------------------------------------- the match on this screen
@@ -154,7 +182,7 @@ function next() {
 /** The state of this screen in a few numbers. After the same shot they must be the same on every device. */
 function sum() { let t = 0; for (const y of G.w.h) t += y; return { ground: Math.round(t), edits: (G.w.edits || []).length, players: G.w.players.map(p => [p.id, Math.round(p.x * 10) / 10, Math.round(p.z * 10) / 10, p.hp, p.lives, p.gold]) }; }
 function settle(now) { if (!G) return; now.players.forEach((q, i) => Object.assign(G.w.players[i], q)); G.w.chests = now.chests; view.setChests(); for (const p of G.w.players) { const c = view.cannons.get(p.id); c.x = p.x; c.z = p.z; view.tag(p); } people(); }
-function begin(m) { G = { w: unpack(m.d), state: 'wait', arm: 'ball', turn: null, power: 0.6, last: null }; view.open(G.w); shownMap = ''; view.mode = 'aim'; view.focus = room.me; view.above = false; show('hud'); $('feed').replaceChildren(); banner(MAPS.find(x => x[0] === G.w.map)[1]); if (mine && mine.seed && mine.seed !== G.w.seed) mine = null; if (mine) { G.power = mine.power ?? 0.6; G.last = mine.last; G.lastDeg = mine.lastDeg; G.arm = mine.arm || 'ball'; view.flag(mine.flag); mine = null; } people(); controls(); theme(G.w.map); inMatch(true); }
+function begin(m) { G = { w: unpack(m.d), state: 'wait', arm: 'ball', turn: null, power: 0.6, last: null }; view.open(G.w); shownMap = ''; view.mode = 'aim'; view.focus = room.me; view.above = false; show('hud'); $('feed').replaceChildren(); banner(MAPS.find(x => x[0] === G.w.map)[1]); if (mine && mine.seed && mine.seed !== G.w.seed) mine = null; const was = mine; if (mine) { G.power = mine.power ?? 0.6; G.last = mine.last; G.lastDeg = mine.lastDeg; G.arm = mine.arm || 'ball'; view.flag(mine.flag); mine = null; } people(); controls(); theme(G.w.map); inMatch(true); if (was && was.cam) { view.eye.fromArray(was.cam[0]); view.look.fromArray(was.cam[1]); } view.frame(0.001); settled(); }
 function told(e, p) {
   if (!G || !room) return;      // the person left while the shot was still being shown
   if (p && p.id === room.me && (e.k === 'move' || e.k === 'lost')) { view.flag(null); G.last = G.lastDeg = null; }      // from a new place the last shot says nothing
@@ -232,9 +260,11 @@ addEventListener('pagehide', () => { if (!moving && room && room.net) room.net.c
 document.fonts && document.fonts.load('30px "Lilita One"').then(() => { if (G) G.w.players.forEach(p => view.tag(p)); }).catch(() => {});
 
 shownMap = 'coveday'; view.open(newMatch(7, 'cove', [])); requestAnimationFrame(frame);
-if (/^(localhost|127\.)/.test(location.hostname)) window.game = { view, solo, set fresh(v) { fresh = v; }, get G() { return G; }, get room() { return room; }, tuneState };      // for the tests
+if (/^(localhost|127\.)/.test(location.hostname)) window.game = { view, solo, prepare, get G() { return G; }, get room() { return room; }, tuneState };      // for the tests
 if (inApp() && !ios) wake();      // on Android a game on the Home Screen may play at once; an iPhone wants a tap first
 const left = carried(); note('ready', BUILD); sweepLeft(left && left.net ? left.net.dir : '').catch(e => note('room', e)); let quiet = 0, quietSaid = false; vitals(() => { const g = G, k = g && g.state; if (g && !$('hud').hidden && (k === 'wait' || k === 'show' || k === 'sent')) { if ((quiet += 5) >= 70 && !quietSaid) { quietSaid = true; note('stuck', 'nothing to do for ' + quiet + ' s in state ' + k); } } else { quiet = 0; quietSaid = false; } return { state: k, turn: g && g.turn, cam: view.mode, run: view.run && Math.round(view.run.t * 10) / 10, queue: queue.length, calls: view.gl.info.render.calls, sharp: view.sharp, shadow: view.sun.castShadow, awake: awakeState(), sound: tuneState(), muted, music, room: room && room.code }; });
 let inv = canOnline && invite(); if (inv && !hasKey(inv.key)) keepInvite(inv);
-if (canOnline && needsHome()) { show('home'); await addHome(inv, (new URLSearchParams(location.search).get('room') || '').replace(/[^a-z]/gi, '').slice(0, 4).toUpperCase()); }
+if (canOnline && needsHome()) { show('home'); await addHome(inv, (new URLSearchParams(location.search).get('room') || '').replace(/[^a-z0-9]/gi, '').slice(0, 4).toUpperCase()); }
 if (!inv && canOnline && !signedIn()) inv = keptInvite(); if (inv && !hasKey(inv.key)) signUp(inv.name, inv.key); else if (left) takeUp(left).catch(e => { note('error', e); leave(); menu('The game was updated, but the match could not go on.'); }); else if (canOnline && new URLSearchParams(location.search).get('room')) { if (signedIn()) online(); else signUp(); } else menu();
+if (!left) { view.frame(0.016); settled(); }
+if (window.LIVE) LIVE.off(() => { view.gl.dispose(); view.gl.forceContextLoss(); });

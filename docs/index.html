@@ -2,18 +2,34 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<title>Cobra Cannons</title>
+<title>Cobra Cannon!</title>
 <meta name="claude:search" content="A 3D turn-based artillery game on a tropical island. Aim a pirate cannon, watch the wind, stop the power bar and blast the other cannons. The ground blows apart, twelve weapons cost gold and buried treasure pays. Also known as a cannon duel or tank artillery game.">
 <meta name="description" content="A private cannon duel game made for a group of friends.">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<meta name="apple-mobile-web-app-title" content="Cobra Cannons">
+<meta name="apple-mobile-web-app-title" content="Cobra Cannon!">
 <meta name="theme-color" content="#1c6fb0">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon-192.png"><link rel="apple-touch-icon" href="icon-192.png">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Lilita+One&display=swap">
+<script id="live">
+// Lets a new version take over inside this page (update.js). It notes every clock, listener and watcher the game starts, so that the old version
+// can be stopped as a whole; the next one then finds the page as it was. If this script itself changes, the page loads again instead.
+(() => {
+  let gen = 0, made = [], eyes = [], off = []; const W = window, dc = W.RTCDataChannel && RTCDataChannel.prototype, add = EventTarget.prototype.addEventListener, later = W.setTimeout, every = W.setInterval, draw = W.requestAnimationFrame, Eye = W.MutationObserver;
+  const was = { fetch: W.fetch, RTCPeerConnection: W.RTCPeerConnection }, say = { error: console.error, warn: console.warn }, send = dc && dc.send;
+  for (const t of [W, document]) t.addEventListener = (k, f, o) => { made.push([t, k, f, o]); return add.call(t, k, f, o); };
+  W.setTimeout = (f, ms, ...a) => { const g = gen; return later.call(W, () => { if (g === gen) f(...a); }, ms); };
+  W.setInterval = (f, ms, ...a) => { const g = gen, id = every.call(W, () => { if (g === gen) f(...a); else clearInterval(id); }, ms); return id; };
+  W.requestAnimationFrame = f => { const g = gen; return draw.call(W, t => { if (g === gen) f(t); }); };
+  W.MutationObserver = class extends Eye { constructor(f) { super(f); eyes.push(this); } };
+  W.LIVE = { times: 0, hand: {}, off: f => off.push(f), later: later.bind(W), retire() {
+    for (const f of off) try { f(); } catch (e) { say.error.call(console, e); } gen++; this.times++; for (const [t, k, f, o] of made) t.removeEventListener(k, f, o); for (const e of eyes) e.disconnect();
+    Object.assign(W, was); Object.assign(console, say); if (dc) dc.send = send; made = []; eyes = []; off = []; } };
+})();
+</script>
 <style>
 :root{--ink:#1b2136;--sun:#ffc52e;--fire:#ff5a2e;--card:#fff6e0;--t:max(10px,env(safe-area-inset-top));--b:max(12px,env(safe-area-inset-bottom));--l:max(12px,env(safe-area-inset-left));--r:max(12px,env(safe-area-inset-right));color-scheme:only light}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
@@ -32,7 +48,7 @@ h1{margin:0;font-size:clamp(50px,15vmin,104px);line-height:.86;text-align:center
 .small{font:500 15px/1.4 system-ui,sans-serif;color:#4b5068}
 .row{display:flex;gap:10px;align-items:center}.row>button{flex:1}
 input{font:500 17px system-ui,sans-serif;width:100%;min-height:48px;border:2px solid var(--ink);border-radius:12px;padding:8px 12px;background:#fff;color:var(--ink);-webkit-user-select:text;user-select:text}
-#keyIn{-webkit-text-security:disc}#codeIn{text-transform:uppercase;letter-spacing:.2em;font-family:inherit}
+#keyIn{-webkit-text-security:disc}#codeIn{letter-spacing:.3em;font-family:inherit;text-align:center;font-size:30px}#locked{z-index:20}#rooms span{white-space:normal;line-height:1.15}#rooms small{display:block;font:500 14px/1.3 system-ui,sans-serif;color:#4b5068}#rooms small::first-letter{text-transform:uppercase}.tick{display:flex;gap:10px;align-items:center;min-height:44px;cursor:pointer;font:500 16px/1.3 system-ui,sans-serif}.tick input{width:26px;height:26px;min-height:0;flex:none;margin:0;padding:0;accent-color:#37c65a}.lock{width:20px;height:20px;flex:none}
 .pick{display:flex;gap:6px}.pick button{flex:1;min-height:44px;padding:4px 6px;font-size:15px;box-shadow:none;border-width:2px;border-radius:11px;background:#fff}.pick button[aria-pressed=true]{background:var(--sun)}
 .seat{display:flex;align-items:center;gap:10px;min-height:44px}.seat i{width:22px;height:22px;border-radius:50%;border:3px solid var(--ink);flex:none}.seat span{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.seat button{min-height:44px;padding:4px 12px;font-size:15px;box-shadow:none;border-width:2px}
 #code{font-size:46px;letter-spacing:.14em;line-height:1;text-align:center;-webkit-user-select:text;user-select:text}
@@ -71,10 +87,11 @@ textarea{width:100%;font:500 16px/1.4 system-ui,sans-serif;padding:11px;border:2
 </head>
 <body>
 <canvas id="sea" aria-label="The island"></canvas>
-<div id="menu" class="screen" hidden><h1>Cobra<br>Cannons</h1><div class="card"><button class="play" id="mPlay">Play</button><button id="mBack" hidden>Rejoin your match</button><div class="row"><button class="soft" data-music></button><button class="soft" data-report>Report a problem</button></div><div class="small" id="mNote" role="status"></div></div></div>
-<div id="home" class="screen veil" hidden><div class="card"><h2>Add it to your Home Screen</h2><div class="small">Cobra Cannons plays from your Home Screen, full screen and like any other app. It takes a few seconds, once.</div><div id="hRoom" hidden></div><button class="go" id="hNow" hidden>Add it now</button><div id="hSteps"></div><div class="small" id="hNote" role="status"></div><button id="hStay">Continue in the browser</button></div></div>
-<div id="sign" class="screen veil" hidden><div class="card"><h2>Sign in</h2><div class="small">Choose your name and enter the Cobra Cannons key. It is not the same key as Cobra Keys.</div><input id="nameIn" maxlength="9" placeholder="Name" aria-label="Name" autocapitalize="off" autocomplete="off"><input id="keyIn" placeholder="Key, or the whole invite link" aria-label="Key" autocapitalize="off" autocomplete="off" autocorrect="off" spellcheck="false"><div class="small">While you play, a log of what the game does goes to its private library, so problems can be fixed.</div><div class="small" id="signNote" role="status"></div><div class="row"><button class="soft" data-back>Back</button><button class="go" id="signGo">Sign in</button></div></div></div>
-<div id="online" class="screen veil" hidden><div class="card"><h2 id="hello"></h2><button class="go" id="oHost">Start a room</button><div class="row"><input id="codeIn" maxlength="4" placeholder="Code" aria-label="Room code" autocapitalize="characters" autocomplete="off" spellcheck="false"><button id="oJoin" style="flex:none">Join</button></div><div id="rooms"></div><div class="small" id="onNote" role="status"></div><div class="row"><button class="soft" data-back>Back</button><button class="soft" id="oSign">Name or key</button></div></div></div>
+<template id="lockPic"><svg class="lock" viewBox="0 0 24 24" aria-hidden="true"><path d="M7.500 11V7.500a4.500 4.500 0 0 1 9 0V11" fill="none" stroke="currentColor" stroke-width="2.600"/><rect x="4.500" y="10.500" width="15" height="11" rx="3" fill="currentColor"/></svg></template>
+<div id="menu" class="screen" hidden><h1>Cobra<br>Cannon!</h1><div class="card"><button class="play" id="mPlay">Play</button><button id="mBack" hidden>Rejoin your match</button><button class="soft" data-music></button><div class="small" id="mNote" role="status"></div></div></div>
+<div id="home" class="screen veil" hidden><div class="card"><h2>Add it to your Home Screen</h2><div class="small">Cobra Cannon! plays from your Home Screen, full screen and like any other app. It takes a few seconds, once.</div><div id="hRoom" hidden></div><button class="go" id="hNow" hidden>Add it now</button><div id="hSteps"></div><div class="small" id="hNote" role="status"></div><button id="hStay">Continue in the browser</button></div></div>
+<div id="sign" class="screen veil" hidden><div class="card"><h2>Sign in</h2><div class="small">Choose your name and enter the Cobra Cannon! key. It is not the same key as Cobra Keys.</div><input id="nameIn" maxlength="9" placeholder="Name" aria-label="Name" autocapitalize="off" autocomplete="off"><input id="keyIn" placeholder="Key, or the whole invite link" aria-label="Key" autocapitalize="off" autocomplete="off" autocorrect="off" spellcheck="false"><div class="small">While you play, a log of what the game does goes to its private library, so problems can be fixed.</div><div class="small" id="signNote" role="status"></div><div class="row"><button class="soft" data-back>Back</button><button class="go" id="signGo">Sign in</button></div></div></div>
+<div id="online" class="screen veil" hidden><div class="card"><h2 id="hello"></h2><button class="go" id="oHost">Start a room</button><label class="tick"><input type="checkbox" id="oLock"><span>Private room. Friends need a code to join.</span></label><button id="oFind">Join a room</button><div class="small" id="onNote" role="status"></div><div class="row"><button class="soft" data-back>Back</button><button class="soft" id="oSign">Name or key</button></div></div></div>
 <div id="lobby" class="screen veil" hidden><div class="card"><h2 id="lTitle"></h2><div id="codeBox"><div id="code"></div></div><button class="soft" id="lShare">Send an invite</button><div id="seats"></div><div id="opts"><div class="small">Island</div><div class="pick many" id="oMap"></div><div class="small" style="margin-top:8px">Weather</div><div class="pick" id="oSky"></div><div class="small" style="margin-top:8px">Aim guide</div><div class="pick" id="oGuide"></div><div class="small" style="margin-top:8px">Lives</div><div class="pick" id="oLives"></div><div id="teamBox"><div class="small" style="margin-top:8px">Sides, with four players</div><div class="pick" id="oTeams"></div></div><div class="small" style="margin-top:8px">Computer players</div><div class="pick" id="oSkill"></div></div><div class="small" id="lNote" role="status"></div><div class="row"><button class="soft" id="lLeave">Leave</button><button class="go" id="lStart">Start</button></div></div></div>
 <div id="hud" hidden>
   <div id="who"></div>
@@ -85,9 +102,11 @@ textarea{width:100%;font:500 16px/1.4 system-ui,sans-serif;padding:11px;border:2
 </div>
 <div id="arms" hidden><div id="armList"></div></div>
 <div id="over" class="screen" hidden><h1 id="oText"></h1><div class="card"><div id="oList"></div><div class="row"><button class="go" id="oAgain">Play again</button><button class="soft" id="oOut">Leave</button></div></div></div>
+<div id="list" class="screen veil" hidden><div class="card"><h2>Open rooms</h2><div id="rooms"></div><div class="small" id="listNote" role="status"></div><button class="soft" id="listBack">Back</button></div></div>
+<div id="locked" class="screen veil" hidden><div class="card"><h2 id="kTitle"></h2><div class="small">This room is private. Ask the host for the four digits.</div><input id="codeIn" maxlength="4" inputmode="numeric" pattern="[0-9]*" placeholder="0000" aria-label="Room code" autocomplete="off"><div class="small" id="kNote" role="status"></div><div class="row"><button class="soft" id="kBack">Back</button><button class="go" id="kGo">Join</button></div></div></div>
 <div id="report" class="screen veil" hidden><div class="card"><h2>Report a problem</h2><div class="small">Say what went wrong. It is sent with a picture of the game and a log of what happened just before.</div><textarea id="rText" rows="4" maxlength="600" placeholder="What happened?" aria-label="What happened?"></textarea><div class="small" id="rNote" role="status"></div><div class="row"><button class="soft" id="rBack">Back</button><button class="go" id="rSend">Send</button></div></div></div>
 <div id="ask" class="screen veil" hidden><div class="card"><h2>The match goes on</h2><div class="row"><button class="soft" id="mute"></button><button class="soft" data-music></button></div><button class="soft" data-report>Report a problem</button><div class="small" id="askNote"></div><div class="row"><button class="soft" id="askNo">Stay</button><button class="go" id="askYes">Leave match</button></div></div></div>
-<script type="module" src="diag.js?v=2701010307"></script>
-<script type="module" src="main.js?v=2701010307"></script>
+<script type="module" src="diag.js?v=2701010322"></script>
+<script type="module" src="main.js?v=2701010322"></script>
 </body>
 </html>

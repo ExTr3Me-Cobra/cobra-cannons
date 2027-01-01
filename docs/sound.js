@@ -1,5 +1,5 @@
 // Every sound but the song is made here, so there are no other sound files. Nothing plays before the first tap: browsers do not allow it.
-import { note } from './diag.js?v=2701010307';
+import { note } from './diag.js?v=2701010322';
 // Songs (tools/song.js): one for the menu and one for each map, loaded when needed. Each file holds half a second of itself before and after one
 // full round, so the jump back is never heard. Here: the seconds of one round.
 export const ROUNDS = { menu: 69.888, cove: 47.52, twins: 51.2, ring: 53.76, isles: 55.2, ridge: 51.2, volcano: 52.8 }; const LEAD = 0.5;
@@ -10,7 +10,7 @@ export function wake() {
   try {
     // An iPhone can say the sound is running while its clock stands still: then start again with a fresh one.
     const now = performance.now(); if (ctx && broken) afresh('it was interrupted'); if (ctx && ctx.state === 'running' && now - heardAt > 700) { if (ctx.currentTime === heard) afresh('its clock stood still'); else { heard = ctx.currentTime; heardAt = now; } }
-    if (!ctx) { ctx = new (window.AudioContext || window.webkitAudioContext)(); { const c = ctx; note('sound', 'made, ' + c.state); c.addEventListener('statechange', () => { note('sound', c.state); if (c === ctx && c.state === 'interrupted') broken = true; }); } out = ctx.createGain(); out.gain.value = muted ? 0 : 0.7; const c = ctx.createDynamicsCompressor(); out.connect(c); c.connect(ctx.destination);
+    if (!ctx) { ctx = new (window.AudioContext || window.webkitAudioContext)(); { const c = ctx; note('sound', 'made, ' + c.state); listen(c); } out = ctx.createGain(); out.gain.value = muted ? 0 : 0.7; const c = ctx.createDynamicsCompressor(); out.connect(c); c.connect(ctx.destination);
       hiss = ctx.createBuffer(1, ctx.sampleRate * 2, ctx.sampleRate); const d = hiss.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; }
     if (ctx.state !== 'running') { const s = ctx.createBufferSource(); s.buffer = ctx.createBuffer(1, 1, 22050); s.connect(ctx.destination); s.start(0); ctx.resume().catch(e => note('sound', 'the phone refused: ' + e.message)); } startTune();
   } catch (e) { note('sound', e); }
@@ -40,6 +40,10 @@ const go = () => { if (ctx && !document.hidden && ctx.state !== 'running') ctx.r
 document.addEventListener('visibilitychange', () => { if (!ctx) return; if (document.hidden) { if (ctx.state === 'interrupted') broken = true; ctx.suspend().catch(() => {}); } else for (const ms of [0, 250, 800, 2000, 4000]) setTimeout(go, ms); });
 for (const t of ['pageshow', 'focus']) addEventListener(t, go);
 function afresh(why) { note('sound', why + ', so it starts again'); if (tune) startAt = (startAt + ctx.currentTime - began) % ROUNDS[playing]; const old = ctx; ctx = tune = tuneOut = null; playing = ''; broken = false; old.close().catch(() => {}); }
+function listen(c) { c.addEventListener('statechange', () => { if (c !== ctx) return; note('sound', c.state); if (c.state === 'interrupted') broken = true; }); }
+// The next version of the game goes on with the same sound, so the song does not stop.
+const L = window.LIVE, was = L && L.hand.sound; if (was && was.is === 1 && was.ctx) { ({ ctx, tune, tuneOut, out, hiss, song, songName, startName, startAt, began, playing, want, calm, broken } = was); listen(ctx); startTune(); }
+if (L) L.off(() => { L.hand.sound = { is: 1, ctx, tune, tuneOut, out, hiss, song, songName, startName, startAt, began, playing, want, calm, broken }; ctx = null; });
 export const tuneState = () => ({ ready: !!tune, song: playing, running: ctx && ctx.state, clock: ctx && Math.round(ctx.currentTime), level: tuneOut && tuneOut.gain.value });
 function noise(long, loud, from, to, kind = 'lowpass') { if (!ctx || muted) return; const s = ctx.createBufferSource(), f = ctx.createBiquadFilter(), g = ctx.createGain(), t = ctx.currentTime; s.buffer = hiss; f.type = kind; f.frequency.setValueAtTime(from, t); f.frequency.exponentialRampToValueAtTime(to, t + long); g.gain.setValueAtTime(loud, t); g.gain.exponentialRampToValueAtTime(0.001, t + long); s.connect(f); f.connect(g); g.connect(out); s.start(t, Math.random()); s.stop(t + long); }
 function tone(from, to, long, loud, shape = 'sine', wait = 0) { if (!ctx || muted) return; const o = ctx.createOscillator(), g = ctx.createGain(), t = ctx.currentTime + wait; o.type = shape; o.frequency.setValueAtTime(from, t); o.frequency.exponentialRampToValueAtTime(to, t + long); g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(loud, t + 0.01); g.gain.exponentialRampToValueAtTime(0.001, t + long); o.connect(g); g.connect(out); o.start(t); o.stop(t + long + 0.02); }

@@ -8,7 +8,7 @@ const box = (() => { try { localStorage.getItem('x'); return localStorage; } cat
 export const BUILD = new URL(import.meta.url).searchParams.get('v') || 'unstamped';
 const session = t0.toString(36) + Math.random().toString(36).slice(2, 5);
 let lines = [], part = 0, dropped = 0, sending = false, lastSend = Date.now(), vital = () => ({}), stopUntil = 0;
-export const on = () => box.cannonLog !== '0';
+let done = false; export const on = () => !done && box.cannonLog !== '0';
 export function setOn(v) { box.cannonLog = v ? '1' : '0'; if (!v) { lines = []; try { box.removeItem('cannonDiag'); box.removeItem('cannonDiagOld'); } catch (e) {} } }
 
 const scrub = s => { s = String(s); if (box.cannonKey) s = s.split(box.cannonKey).join('[key]'); if (box.libKey) s = s.split(box.libKey).join('[key]'); return s.replace(/(github_pat_|gh[a-z]_)\w+/g, '[key]').replace(/key=[^&\s"']+/g, 'key=[key]').replace(/\b\d{1,3}(\.\d{1,3}){3}\b/g, '[ip]'); };
@@ -48,12 +48,13 @@ setInterval(() => { if (!document.hidden) { let v; try { v = vital(); } catch (e
 
 // ---------------------------------------------------------------- keeping and sending
 const phone = () => ({ name: box.cannonWho || '', dev: box.cannonDev || '', build: BUILD, at: t0, session, app: navigator.standalone === true || matchMedia('(display-mode: standalone)').matches || matchMedia('(display-mode: fullscreen)').matches, agent: navigator.userAgent, screen: innerWidth + 'x' + innerHeight + ' @' + devicePixelRatio, cores: navigator.hardwareConcurrency, memory: navigator.deviceMemory, net: navigator.connection && navigator.connection.effectiveType, lang: navigator.language, zone: new Date().getTimezoneOffset(), settings: { music: box.cannonMusic, mute: box.cannonMute } });
-let old = null, ready = false; try { if (box.cannonDiag) { box.cannonDiagOld = box.cannonDiag; box.removeItem('cannonDiag'); } old = JSON.parse(box.cannonDiagOld || 'null'); } catch (e) {}
+let old = null, ready = false; try { if (box.cannonDiag) { box.cannonDiagOld = box.cannonDiag; box.removeItem('cannonDiag'); } old = (window.LIVE && LIVE.hand.log) || JSON.parse(box.cannonDiagOld || 'null'); } catch (e) {}
 /** What has not been sent yet is also kept on the device, without pictures: if the phone closes the game, the next start sends it. */
-function save() { if (!on()) return; try { let keep = lines.filter(l => l[1] !== 'pic'), s; while ((s = JSON.stringify({ head: phone(), part, dropped, lines: keep })).length > KEPT && keep.length > 20) keep = keep.slice(keep.length >> 1); box.cannonDiag = s; } catch (e) {} }
+let moved; if (window.LIVE) LIVE.off(() => { moved = 1; save(); if (on()) LIVE.hand.log = { head: phone(), part, dropped, moved, lines: lines.slice() }; done = true; });      // a new version takes over: it sends the rest
+function save() { if (!on()) return; try { let keep = lines.filter(l => l[1] !== 'pic'), s; while ((s = JSON.stringify({ head: phone(), part, dropped, moved, lines: keep })).length > KEPT && keep.length > 20) keep = keep.slice(keep.length >> 1); box.cannonDiag = s; } catch (e) {} }
 const enc = o => { const u = new TextEncoder().encode(JSON.stringify(o)); let s = ''; for (let i = 0; i < u.length; i += 32768) s += String.fromCharCode.apply(null, u.subarray(i, i + 32768)); return btoa(s); };
 const api = (path, method, body) => realFetch(REPO + path, { method, body: body && JSON.stringify(body), headers: { Authorization: 'Bearer ' + box.cannonKey, Accept: 'application/vnd.github+json' } });
-async function branch() { const t = await (await api('/git/trees', 'POST', { tree: [{ path: 'README.md', mode: '100644', type: 'blob', content: 'Play logs of Cobra Cannons, for looking into problems. Anything here may be deleted.\n' }] })).json(), c = await (await api('/git/commits', 'POST', { message: 'Play logs', tree: t.sha, parents: [] })).json(); await api('/git/refs', 'POST', { ref: 'refs/heads/' + BRANCH, sha: c.sha }); }
+async function branch() { const t = await (await api('/git/trees', 'POST', { tree: [{ path: 'README.md', mode: '100644', type: 'blob', content: 'Play logs of Cobra Cannon!, for looking into problems. Anything here may be deleted.\n' }] })).json(), c = await (await api('/git/commits', 'POST', { message: 'Play logs', tree: t.sha, parents: [] })).json(); await api('/git/refs', 'POST', { ref: 'refs/heads/' + BRANCH, sha: c.sha }); }
 async function put(doc) {
   const h = doc.head, slug = (h.name || 'player').toLowerCase().replace(/[^a-z0-9]+/g, '-').slice(0, 20), path = `/contents/logs/${new Date(h.at).toISOString().slice(0, 10)}/${slug}~${h.dev || 'new'}~${h.session}~${String(doc.part).padStart(3, '0')}.json`, body = { message: 'Play log', branch: BRANCH, content: enc(doc) };
   for (let n = 0; n < 6; n++) { const r = await api(path, 'PUT', body); if (r.ok) return true; if (r.status === 422) return true; /* there already */ if (r.status === 404 && n < 2) await branch(); else if (r.status === 409) await new Promise(ok => setTimeout(ok, 400 + Math.random() * 1200 * (n + 1))); else { stopUntil = Date.now() + 300000; return false; } } return false;
@@ -61,7 +62,7 @@ async function put(doc) {
 /** Sends what is new. Without a key (only ever played alone) it waits on the device until there is one. */
 export async function send() {
   if (sending || !on() || !box.cannonKey || Date.now() < stopUntil) return false; sending = true; lastSend = Date.now(); let ok = false;
-  try { if (old) { old.head.name ||= box.cannonWho || ''; old.left = true; if (await put(old)) { old = null; box.removeItem('cannonDiagOld'); } }
+  try { if (old) { old.head.name ||= box.cannonWho || ''; if (!old.moved) old.left = true; if (await put(old)) { old = null; box.removeItem('cannonDiagOld'); } }
     const n = lines.length, was = dropped; if (n) { ok = await put({ head: phone(), part, dropped, lines: lines.slice(0, n) }); if (ok) { lines.splice(0, Math.max(0, n - (dropped - was))); part++; save(); } } else ok = true; } catch (e) {} sending = false; return ok;
 }
 let timer = 0; function soon() { if (!timer) timer = setTimeout(() => { timer = 0; send(); }, Math.max(3000, 30000 - (Date.now() - lastSend))); }
