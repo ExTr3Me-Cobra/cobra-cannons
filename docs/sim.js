@@ -62,7 +62,7 @@ export const WEAPONS = [
   // Experimental (x): on a page of their own, and nothing to do with pirates
   { id: 'duck', x: 1, name: 'Angry Duck', cost: 450, kind: 'duck', blast: 5, hurt: 80, dig: 1.8, tip: 'Hops after the nearest enemy, then blows up' },
   { id: 'void', x: 1, name: 'Black Hole', cost: 2500, kind: 'void', blast: 15, hurt: 140, dig: 4, tip: 'Swallows the land and everyone near, then collapses' },
-  { id: 'laser', x: 1, name: 'Space Laser', cost: 375 /* for each step, four in a second */, rate: 1500, kind: 'laser', hurt: 12, tip: 'Burns from orbit where your dots end. Steer it' },
+  { id: 'laser', x: 1, name: 'Space Laser', cost: 900, kind: 'laser', blast: 3.2, hurt: 75, dig: 5.5, tip: 'Burns a trench from orbit, the way you shot' },
   { id: 'seek', x: 1, name: 'Homing Missile', cost: 800, kind: 'seek', blast: 4.5, hurt: 65, dig: 1.8, tip: 'Turns toward the nearest enemy in flight' },
   { id: 'meteor', x: 1, name: 'Meteor Shower', cost: 700, kind: 'meteor', blast: 3.8, hurt: 38, dig: 1.8, tip: 'Ten burning rocks around where it lands' },
   { id: 'zap', x: 1, name: 'Chain Lightning', cost: 650, kind: 'zap', blast: 2.6, hurt: 25, dig: 0.8, tip: 'Jumps from enemy to enemy' },
@@ -84,7 +84,7 @@ export function resettle(d) {
 /** What falls from above, and no wind moves. */
 const STILL = new Set(['shell', 'rock', 'grand', 'bomb']);
 /** Used on the spot, with nothing to aim. */
-export const INSTANT = new Set(['tower', 'hop', 'rum', 'shield', 'carve', 'laser', 'push']);
+export const INSTANT = new Set(['tower', 'hop', 'rum', 'shield', 'carve', 'push']);
 export const weapon = id => WEAPONS.find(w => w.id === id) || WEAPONS[0];
 
 export function rng(seed) { let a = seed >>> 0; return () => { a = (a + 0x6D2B79F5) >>> 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
@@ -602,7 +602,7 @@ export const standing = w => JSON.parse(JSON.stringify({ players: w.players, che
  * Fires, changes the world, and gives the list of what happened with the time of each: the balls' paths (30 spots a second), explosions,
  * changes to the ground, damage, gold, lives. [raid]: nobody fires, but bombs fall: [{ at, b: where from and how fast }]. [dry] (for the computer's aiming): only follows the ball and says where it came down.
  */
-export function fire(w, id, yaw, pitch, power, weaponId, r = Math.random, dry = false, raid = null, q = 0.5) {      // (q: the power a Space Laser is aimed with; its power, and the Terrain Laser's, says what kind of step it is)
+export function fire(w, id, yaw, pitch, power, weaponId, r = Math.random, dry = false, raid = null) {
   const me = raid ? { team: -1, gold: 0, hits: 0, hurt: 0, good: 0, found: 0 } : w.players.find(p => p.id === id), arm = raid ? BOMB : weapon(weaponId), ev = [], balls = [], later = []; let scored = false, t = 0, down = null, last = 0;
   const say = (k, more) => { ev.push({ t: round(t), k, ...more }); last = t; };
   const pay = (p, gold, why) => { if (raid) return; p.gold += gold; say('gold', { p: p.id, gold, why }); };
@@ -650,6 +650,11 @@ export function fire(w, id, yaw, pitch, power, weaponId, r = Math.random, dry = 
     if (b.kind === 'void') {      // it eats its way down in a bowl that gets wider, with everyone and every tree around it, and then blows up
       end(); const D = 4.2, R = 30; say('void', { x, y, z, r: R, d: D }); later.push({ at: t + 0.4, run() { change({ k: 'gust', in: 1, x, y, z, r: 26 }); for (const p of near(x, y, z, R)) { const d = Math.hypot(p.x - x, p.z - z); if (d > 2.6) shove(p, 'drag', x + (p.x - x) / d * 2.4, z + (p.z - z) / d * 2.4, round(1 + d / 18)); } } }, { at: t + D, run() { say('shock', { x, y, z, r: 24 }); blast(x, Math.max(-4, w.at(x, z, y)), z, arm); } });
       for (let i = 0; i < 7; i++) later.push({ at: t + 0.7 + i * 0.45, run() { const Y = w.at(x, z, y); if (Y > -4.5 || i > 3) change({ k: 'hole', x, y: Math.max(Y, -3) + 6, z, r: 5 + i * 1.8, d: 7.6, ...(i < 6 ? { s: 1 } : {}) }); } }); return true; }
+    if (b.kind === 'laser') {      // a trench along the way of the shot. It digs as the Terrain Laser does: few big bites, and what floats comes down at the end
+      end(); say('laser', { x, y, z }); const burnt = new Set(); for (let i = 0; i < 14; i++) later.push({ at: t + 1.2 + i * 0.1, run() {
+        const X = round(x + ux * (i - 6.5) * 2.1), Z = round(z + uz * (i - 6.5) * 2.1); if (Math.abs(X) > w.HALF - 2 || Math.abs(Z) > w.HALF - 2) return; const Y = round(w.at(X, Z, 99)); say('ray', { x: X, y: Math.max(Y, 0), z: Z });
+        for (const p of w.up()) if ((p === me || p.team !== me.team) && !p.lost && !burnt.has(p) && !w.inside(p.x, p.z, p.y) && Math.hypot(p.x - X, p.z - Z) < 3) { burnt.add(p); harm(p, arm.hurt); } if (i % 2 && Y > -4.5) change({ k: 'hole', x: X, y: Y, z: Z, r: 5, d: arm.dig, s: 1 }); } });
+      later.push({ at: t + 2.6, run() { change({ k: 'hole', x, y: -99, z, r: 0.01, d: 0 }); } }); return true; }
     if (b.kind === 'meteor') { end(); say('mark', { x, y, z }); for (let i = 0; i < 10; i++) { const a = r() * 6.283, d = i ? Math.sqrt(r()) * 12 : 0, X = x + Math.sin(a) * d, Z = z + Math.cos(a) * d; rain('rock', t + 0.5 + i * 0.16, X, Math.max(0, w.at(X, Z)), Z, ux * 14, uz * 14); } return true; }
     if (b.kind === 'piano') { end(); say('mark', { x, y, z }); rain('grand', t + 0.6, x, y, z); return true; }
     if (b.kind === 'zap') { end(); say('bolt', { x, y, z }); blast(x, y, z, arm); const had = new Set(); let from = { x, y, z }, n = 0; const jump = () => { const p = n < 4 && prey(from.x, from.z, n ? 24 : 15, had); if (!p) return; had.add(p); say('bolt', { x: p.x, y: round(p.y + 1), z: p.z, fx: from.x, fy: from.y, fz: from.z }); from = { x: p.x, y: round(p.y + 1), z: p.z }; harm(p, [50, 42, 34, 26][n++]); later.push({ at: t + 0.28, run: jump }); }; later.push({ at: t + 0.28, run: jump }); return true; }
@@ -663,10 +668,6 @@ export function fire(w, id, yaw, pitch, power, weaponId, r = Math.random, dry = 
   else if (arm.kind === 'hop' && !dry) { t = 0.3; say('puff', { x: me.x, y: me.y, z: me.z }); t = 0.9; const to = (w.den && r() < CAVE && w.lair(r, 14)) || w.spot(r, 25), e = w.bed(to); if (e) change(e); move(me, to); }
   else if (arm.rate && power === 2) { if (!dry) change({ k: 'hole', x: me.x, y: -99, z: me.z, r: 0.01, d: 0 }); }      // it is over: takes nothing, but whatever floats now comes down
   else if (arm.kind === 'carve') { const q = reach(w, me, yaw, pitch); if (!dry) { say('beam', { p: id, x: round(q.x), y: round(q.y), z: round(q.z), hit: q.hit }); if (q.hit && (q.y > BED_LEFT + 0.1 || w.at(q.x, q.z, q.y) > BED_LEFT + 0.1)) change({ k: 'hole', x: q.x, y: q.y, z: q.z, r: 5, d: 5.5, f: BED_LEFT, ...(power ? {} : { s: 1 }) }); } }      // one step of it; the bottom layer stays, so nobody drowns
-  else if (arm.kind === 'laser') {      // one step of it: from the sky to where a ball would come down
-    const e = path(w, me, yaw, pitch, q, 'ball', 14).at(-1); if (!dry && e && Math.abs(e[0]) < w.HALF - 1 && Math.abs(e[2]) < w.HALF - 1) {
-      const X = round(e[0]), Z = round(e[2]), Y = round(w.at(X, Z, 99)); say('ray', { x: X, y: Math.max(Y, 0), z: Z }); for (const p of w.up()) if ((p === me || p.team !== me.team) && !p.lost && !w.inside(p.x, p.z, p.y) && Math.hypot(p.x - X, p.z - Z) < 3.5) harm(p, arm.hurt);
-      if (Y > BED_LEFT + 0.1) change({ k: 'hole', x: X, y: Y, z: Z, r: 4.5, d: 4.5, f: BED_LEFT, ...(power ? {} : { s: 1 }) }); } }
   else if (arm.kind === 'push') {      // over the ground, the way the cannon looks. How high the barrel points does not matter
     const d = points(w, me, yaw, 0), l = Math.hypot(d.x, d.z) || 1, g = { k: 'gust', x: me.x, y: me.y, z: me.z, r: PUSH, dx: round(d.x / l), dz: round(d.z / l) }; if (!dry) { t = 0.35; say('gust', { p: id, x: round(me.x), y: round(me.y), z: round(me.z), dx: g.dx, dz: g.dz, r: PUSH }); change(g);
       for (const c of w.kegs) { const f = c.up && gusted(g, c.x, c.z); if (!f) continue; const n = Math.hypot(c.x - me.x, c.z - me.z), go = 12 + 32 * f; c.x = round(c.x + (c.x - me.x) / n * go); c.z = round(c.z + (c.z - me.z) / n * go); if (Math.abs(c.x) > w.HALF - 2 || Math.abs(c.z) > w.HALF - 2 || w.at(c.x, c.z) < 0.3) c.up = 0; }

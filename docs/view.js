@@ -1,10 +1,10 @@
 // Draws the island, the sea, the cannons and the explosions, and shows the list of events the host sends (see sim.js).
 import * as T from './lib/three.js?h=865732442';
-import { Shots } from './shots.js?v=2701012110';
-import { Built, mast as rig } from './built.js?v=2701012110';
-import { War } from './war.js?v=2701012110';
-import { N, SIZE, CELL, HALF, color, sides, BED, seat, points, muzzle, lowest, rng, INSTANT, weapon, kill, KILL_S, QUICK, REAL_TWISTER, sandstorm } from './sim.js?v=2701012110';
-import { play as sound } from './sound.js?v=2701012110';
+import { Shots } from './shots.js?v=2701012116';
+import { Built, mast as rig } from './built.js?v=2701012116';
+import { War } from './war.js?v=2701012116';
+import { N, SIZE, CELL, HALF, color, sides, BED, seat, points, muzzle, lowest, rng, INSTANT, weapon, kill, KILL_S, QUICK, REAL_TWISTER, sandstorm } from './sim.js?v=2701012116';
+import { play as sound } from './sound.js?v=2701012116';
 
 // The three kinds of weather: the sky from top to horizon, the three layers of a cloud, the haze, the light, and the sea (shallow, deep).
 const LOOKS = {
@@ -434,7 +434,7 @@ export class View {
     else if (e.k === 'edit' && e.e.k === 'gust') {      // trees fly to where they stand now
       const was = w.palms.map(p => p.up && [p.x, w.at(p.x, p.z), p.z]); w.edit(e.e); w.palms.forEach((p, i) => { delete p.to; if (e.e.in) { if (was[i] && !p.up) { p.fly = was[i]; p.to = [e.e.x, e.e.y + 5, e.e.z]; p.late = Math.hypot(was[i][0] - e.e.x, was[i][2] - e.e.z) / 32; } } else if (was[i] && (p.x !== was[i][0] || p.z !== was[i][2])) { p.fly = was[i]; p.late = Math.hypot(was[i][0] - e.e.x, was[i][2] - e.e.z) / 70; } }); this.flying = 0; this.mapOld = true; if (this.war && e.e.in) this.war.blast(e.e.x, e.e.y, e.e.z, e.e.r); else if (this.war) for (const d of [12, 26, 40]) this.war.blast(e.e.x + e.e.dx * d, w.at(e.e.x + e.e.dx * d, e.e.z + e.e.dz * d), e.e.z + e.e.dz * d, d * 0.5); }
     else if (e.k === 'edit') { const old = e.e.k === 'column' && w.h.slice(), was = old && w.players.map(p => w.at(p.x, p.z, p.y)); if (e.e.k === 'tide') { w.edit(e.e); for (const q of w.players) { q.y += e.e.d; const a = this.cannons.get(q.id); a.y += e.e.d; } this.ground(); this.swell = -e.e.d; this.stage.position.y = this.swell; this.run.told(e, p); return; }
-      const dry = e.e.k === 'hole' && w.at(e.e.x, e.e.z) > 0; w.edit(e.e); if (this.war) this.war.dug(e.e); if (e.e.k === 'clear') { this.run.told(e, p); return; } const wide = w.fell.length ? { ...e.e, r: Math.max(e.e.r, ...w.fell.map(f => Math.hypot(f.x - e.e.x, f.z - e.e.z) + 1)) } : e.e; const cut = w.fell.filter(f => f.way > 0.3), now = cut.map(f => w.h[f.k]); cut.forEach(f => { w.h[f.k] = f.from; }); this.ground(wide); cut.forEach((f, i) => { w.h[f.k] = now[i]; }); if (cut.length) this.#topple(cut, wide); else if (w.fell.length > 2) this.#crash(w.fell); if ((e.e.k === 'rock' || e.e.k === 'lava') && this.flow) this.flow.cool = 0;
+      const dry = e.e.k === 'hole' && w.at(e.e.x, e.e.z) > 0; w.edit(e.e); if (this.war) this.war.dug(e.e); if (e.e.k === 'clear') { this.run.told(e, p); return; } const wide = w.fell.length ? { ...e.e, r: Math.max(e.e.r, ...w.fell.map(f => Math.hypot(f.x - e.e.x, f.z - e.e.z) + 1)) } : e.e; const cut = w.fell.filter(f => f.way > 0.3), now = cut.map(f => w.h[f.k]); cut.forEach(f => { w.h[f.k] = f.from; }); const laser = this.cutting; this.cutting = laser || !!e.e.s; this.ground(wide); this.cutting = laser; if (!laser && e.e.s && this.owed && performance.now() - this.rested > 1000) this.rest(); cut.forEach((f, i) => { w.h[f.k] = now[i]; }); if (cut.length) this.#topple(cut, wide); else if (w.fell.length > 2) this.#crash(w.fell); if ((e.e.k === 'rock' || e.e.k === 'lava') && this.flow) this.flow.cool = 0;
       if (dry && w.at(e.e.x, e.e.z) < 0) { this.ripple(e.e.x, e.e.z); for (let i = 0; i < 16; i++) { const a = i * 0.39, r = e.e.r * 0.8; this.bit(e.e.x + Math.sin(a) * r, 0.2, e.e.z + Math.cos(a) * r, { c: i % 2 ? '#eafcff' : '#8fdcf0', a: 0.5, b: 1.1, life: 0.9, g: 9, vx: -Math.sin(a) * 4, vy: 3 + Math.random() * 2, vz: -Math.cos(a) * 4 }); } }      // the sea rushes in
       if (old) { sound.rumble(); this.rise = { f: 0, at: e.e, spots: [], gain: w.players.map((p, i) => w.at(p.x, p.z, p.y) - was[i]) }; for (let k = 0; k < old.length; k++) if (old[k] !== w.h[k]) this.rise.spots.push([k, old[k]]); this.#grow(0); } }
     else if (e.k === 'tide') { sound.rumble(); sound.splash(); }
