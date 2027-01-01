@@ -1,8 +1,8 @@
 // Draws the island, the sea, the cannons and the explosions, and shows the list of events the host sends (see sim.js).
 import * as T from './lib/three.js?h=865732442';
-import { Built, mast as rig } from './built.js?v=2701011732';
-import { N, SIZE, CELL, HALF, COLORS, BED, seat, points, muzzle, lowest, rng, INSTANT, weapon, kill, KILL_S, REAL_TWISTER } from './sim.js?v=2701011732';
-import { play as sound } from './sound.js?v=2701011732';
+import { Built, mast as rig } from './built.js?v=2701011740';
+import { N, SIZE, CELL, HALF, COLORS, BED, seat, points, muzzle, lowest, rng, INSTANT, weapon, kill, KILL_S, QUICK, REAL_TWISTER } from './sim.js?v=2701011740';
+import { play as sound } from './sound.js?v=2701011740';
 
 // The three kinds of weather: the sky from top to horizon, the three layers of a cloud, the haze, the light, and the sea (shallow, deep).
 const LOOKS = {
@@ -331,7 +331,7 @@ export class View {
   // ------------------------------------------------ showing a shot
   /** Which way over the ground a cannon points: on a slope that is not just its yaw. */
   #way(c) { const d = points(this.w, c, c.yaw, 0), l = Math.hypot(d.x, d.z) || 1; return [d.x / l, d.z / l]; }
-  show(shot, told) { this.run = { ...shot, t: 0, at: 0, told, kill: kill(shot) }; this.balls = []; this.mode = 'shot'; this.focus = null; this.track = null; const from = this.cannons.get(shot.by); if (from) this.way = this.#way(from); this.watch = INSTANT.has(weapon(shot.w).kind) ? shot.by : null; this.wide_ = shot.env === 'tide' ? { x: 0, z: 0, r: 66, y: 34, at: 0 } : shot.env === 'twister' ? { x: this.w.twist.x, z: this.w.twist.z, r: 88, y: 30, at: 22 } : null; if (shot.env === 'frost' || shot.env === 'desert') this.seen = V(this.look.x, this.look.y, this.look.z); }      // with nothing flying, the camera stays with the cannon
+  show(shot, told, quick) { this.run = { ...shot, t: 0, at: 0, told, quick, kill: quick ? null : kill(shot) }; this.balls = []; if (!quick) { this.mode = 'shot'; this.focus = null; } else if (shot.by) this.focus = shot.by; this.track = null; const from = this.cannons.get(shot.by); if (from) this.way = this.#way(from); this.watch = INSTANT.has(weapon(shot.w).kind) ? shot.by : null; this.wide_ = shot.env === 'tide' ? { x: 0, z: 0, r: 66, y: 34, at: 0 } : shot.env === 'twister' ? { x: this.w.twist.x, z: this.w.twist.z, r: 88, y: 30, at: 22 } : null; if (shot.env === 'frost' || shot.env === 'desert') this.seen = V(this.look.x, this.look.y, this.look.z); }      // with nothing flying, the camera stays with the cannon
   #event(e) {
     const w = this.w, p = e.p && w.players.find(p => p.id === e.p), c = e.p && this.cannons.get(e.p);
     if (e.k === 'ball') { const m = new T.Mesh(new T.SphereGeometry(e.kind === 'roller' ? 0.5 : 0.36, 14, 10), e.kind === 'rocket' || e.kind === 'broad' ? new T.MeshLambertMaterial({ color: 0xd8262c }) : e.kind === 'drill' ? new T.MeshPhongMaterial({ color: 0xa9b4c2, shininess: 90 }) : e.kind === 'warp' ? new T.MeshBasicMaterial({ color: 0xb070ff }) : new T.MeshPhongMaterial({ color: 0x23262e, shininess: 80 })); m.castShadow = true; this.stage.add(m); this.balls.push({ m, e, from: this.run.t, puff: 0 }); }
@@ -382,7 +382,7 @@ export class View {
   get frozen() { const k = this.run && this.run.kill; return !!k && k.f != null && k.f < 1; }
   /** How fast time goes: almost not at all while the camera goes once around the ball and the cannon it is about to hit. */
   #pace(raw) {
-    const r = this.run, k = r && r.kill; if (!k || k.f >= 1) return 1;
+    const r = this.run, k = r && r.kill; if (r && r.quick) return QUICK; if (!k || k.f >= 1) return 1;
     if (k.f == null) {
       if (r.t >= k.at || r.t + raw < k.at) return 1; this.#play(Math.max(0, k.at - r.t)); if (this.run !== r) return 1; const c = this.cannons.get(k.p); if (k.x == null) { k.x = c.x; k.y = c.y + 1; k.z = c.z; } const ball = r.ev.filter(e => e.k === 'ball' && e.pts.length > 5).map(e => e.pts.slice(Math.max(0, Math.min(e.pts.length / 3 - 1, Math.round((k.at - e.t) * 30))) * 3).slice(0, 3)).sort((a, b) => Math.hypot(a[0] - k.x, a[2] - k.z) - Math.hypot(b[0] - k.x, b[2] - k.z))[0] || [k.x, k.y, k.z];
       k.mid = V((ball[0] + c.x) / 2, Math.max((ball[1] + c.y + 1) / 2, c.y + 0.8), (ball[2] + c.z) / 2); k.wide = Math.max(7.5, Math.hypot(ball[0] - c.x, ball[2] - c.z) * 1.1 + 5); k.f = 0; k.from = Math.atan2(this.eye.x - k.mid.x, this.eye.z - k.mid.z); k.far = Math.hypot(this.eye.x - k.mid.x, this.eye.z - k.mid.z); k.high = this.eye.y; k.look = this.look.clone(); sound.slowmo(KILL_S);
@@ -463,28 +463,29 @@ export class View {
     eye.set(mix(g.a.x, eye.x, f), mix(g.a.y, eye.y, f) + g.lift * 4 * f * (1 - f), mix(g.a.z, eye.z, f)); look.set(eye.x + Math.sin(yaw) * Math.cos(up) * 18, eye.y + Math.sin(up) * 18, eye.z + Math.cos(yaw) * Math.cos(up) * 18); return f;
   }
   #camera(dt) {
-    let eye, look, pace = 4, head = null; const c = this.focus && this.cannons.get(this.focus), down = this.sights && c && !this.run && !this.above && this.mode === 'aim', big = this.magnify, zoom = down ? 0.72 : 1 / Math.max(1, big), away = 1 / Math.min(1, big);
+    const run = this.run && !this.run.quick ? this.run : null;      // (a quick one is not followed: the camera stays behind the cannon, as while aiming)
+    let eye, look, pace = 4, head = null; const c = this.focus && this.cannons.get(this.focus), down = this.sights && c && !run && !this.above && this.mode === 'aim', big = this.magnify, zoom = down ? 0.72 : 1 / Math.max(1, big), away = 1 / Math.min(1, big);
     if (this.zoom !== zoom) { this.zoom = Math.abs(this.zoom - zoom) < 0.002 ? zoom : mix(this.zoom, zoom, 1 - Math.exp(-9 * dt)); this.cam.fov = this.wide * this.zoom; this.cam.updateProjectionMatrix(); }
-    if (!down) this.near = 0; const fresh = c && !this.run && this.went !== this.focus; this.went = this.run ? null : this.focus; if (this.run || this.above || down || !c) this.going = null;
+    if (!down) this.near = 0; const fresh = c && !run && this.went !== this.focus; this.went = run ? null : this.focus; if (run || this.above || down || !c) this.going = null;
     if (down) {      // iron sights: a camera just over the barrel, so its end shows at the bottom, in the very direction the ball leaves, as tilted as the cannon is. It is fixed there once it has arrived
       const d = points(this.w, c, c.yaw, c.tilt), u = points(this.w, c, c.yaw, c.tilt + Math.PI / 2), at = muzzle(this.w, c, c.yaw, c.tilt); for (const q of 'xyz') at[q] += u[q] * 1.15 - d[q] * 2.4;
       this.near = Math.min(1, this.near + dt * 2.5); const k = this.near >= 1 ? 1 : 1 - Math.exp(-20 * dt); this.eye.lerp(at, k); this.look.lerp(V(at.x + d.x * 40, at.y + d.y * 40, at.z + d.z * 40), k); this.cam.up.lerp(V(u.x, u.y, u.z), k).normalize(); this.cam.position.copy(this.eye); this.cam.lookAt(this.look); return;
     }
     if (this.above && this.w) { const [a, b] = c ? this.#way(c) : [0, 1], x = c ? c.x * 0.35 : 0, z = c ? c.z * 0.35 : 0, far = (innerWidth < innerHeight ? 95 : 72) * this.big; eye = V(x - a * far * 0.62, far, z - b * far * 0.62); look = V(x, 0, z); }
-    else if (this.run && this.wide_ && this.w) { const q = this.wide_, a = Math.atan2(this.eye.x - q.x, this.eye.z - q.z) + 0.12; eye = V(q.x + Math.sin(a) * q.r, q.y, q.z + Math.cos(a) * q.r); look = V(q.x, q.at, q.z); pace = 1.6; }      // the sea comes or goes, or the twister: seen from above the shore
-    else if (this.run && this.watch) { const q = this.cannons.get(this.watch), a = q.yaw + 2.3, y = this.w.at(q.x, q.z, q.y), far = this.w.inside(q.x, q.z, q.y) ? 8 : 15; eye = V(q.x + Math.sin(a) * far, y + 5, q.z + Math.cos(a) * far); look = V(q.x, q.y - 0.5, q.z); pace = 5; this.#clearWay(V(q.x, q.y + 1.5, q.z), eye); }
-    else if (this.run && this.lead) {       // straight behind the ball on its way, at its height and level with the world, however the cannon leaned
+    else if (run && this.wide_ && this.w) { const q = this.wide_, a = Math.atan2(this.eye.x - q.x, this.eye.z - q.z) + 0.12; eye = V(q.x + Math.sin(a) * q.r, q.y, q.z + Math.cos(a) * q.r); look = V(q.x, q.at, q.z); pace = 1.6; }      // the sea comes or goes, or the twister: seen from above the shore
+    else if (run && this.watch) { const q = this.cannons.get(this.watch), a = q.yaw + 2.3, y = this.w.at(q.x, q.z, q.y), far = this.w.inside(q.x, q.z, q.y) ? 8 : 15; eye = V(q.x + Math.sin(a) * far, y + 5, q.z + Math.cos(a) * far); look = V(q.x, q.y - 0.5, q.z); pace = 5; this.#clearWay(V(q.x, q.y + 1.5, q.z), eye); }
+    else if (run && this.lead) {       // straight behind the ball on its way, at its height and level with the world, however the cannon leaned
       const { p, d } = this.lead, t = this.track, flat = Math.hypot(d.x, d.z), to = flat > 0.05 ? Math.atan2(d.x, d.z) : t ? t.a : Math.atan2(...this.way);
       if (!t || t.p !== p) this.track = { p, a: t ? t.a : to, x: p.x, y: p.y, z: p.z }; else { const x = p.x - t.x, y = p.y - t.y, z = p.z - t.z; for (const v of [this.eye, this.look]) { v.x += x; v.y += y; v.z += z; } t.x = p.x; t.y = p.y; t.z = p.z; }      // goes along with the ball, so it never lags behind or beside it
       const a = this.track.a = turnTo(this.track.a, to, 1 - Math.exp(-14 * dt)), sin = Math.sin(a), cos = Math.cos(a); this.way = [sin, cos]; eye = V(p.x - sin * 9, p.y + 1.3, p.z - cos * 9); look = V(p.x + sin * 9, p.y + 1.3, p.z + cos * 9); pace = 7; this.#clearWay(p, eye); }
-    else if (this.run && this.seen) { const [a, b] = this.way || [0, 1]; eye = V(this.seen.x - a * 17, Math.max(this.seen.y, 0) + 10, this.seen.z - b * 17); look = this.seen; pace = 2.5; this.#clearWay(V(this.seen.x, this.seen.y + 1, this.seen.z), eye); }
+    else if (run && this.seen) { const [a, b] = this.way || [0, 1]; eye = V(this.seen.x - a * 17, Math.max(this.seen.y, 0) + 10, this.seen.z - b * 17); look = this.seen; pace = 2.5; this.#clearWay(V(this.seen.x, this.seen.y + 1, this.seen.z), eye); }
     else if (c && this.mode !== 'spin') {       // behind the cannon, and as tilted as the ground it stands on: the cannon is always straight on the screen, and the world leans
       const d = points(this.w, c, c.yaw, 0), u = head = seat(this.w, c.x, c.z, c.y), rise = c.tilt ?? c.pitch, high = 1 + rise * (rise > 0 ? 5 : 9); eye = this.#behind(c, d, u, away); look = V(c.x + d.x * 18 + u.x * high, c.y + d.y * 18 + u.y * high, c.z + d.z * 18 + u.z * high); pace = 7;
       if (this.going || (fresh && !this.above && this.eye.distanceTo(eye) > 3 && !(this.w.den && (this.w.inside(eye.x, eye.z, eye.y) || this.w.inside(this.eye.x, this.eye.z, this.eye.y))))) { const f = this.#glide(dt, eye, look); head = { x: u.x * f, y: mix(1, u.y, f), z: u.z * f }; pace = 1e4; } }
     else if (this.mode === 'shot') { eye = this.eye.clone(); look = this.look.clone(); }      // between two turns: stays where the shot came down
     else { const a = this.time * 0.07; const q = this.big || 1; eye = V(Math.sin(a) * 84 * q, 30 * q, Math.cos(a) * 84 * q); look = V(0, 2, 0); pace = 2; }
     if (this.w) { const g = this.w.ground(eye.x, eye.z, eye.y); eye.y = Math.max(Math.min(eye.y, (g.c ?? Infinity) - 0.7), g.y + 1.8, 1.6); }
-    const kc = this.run && this.run.kill; if (kc && kc.f != null) { this.#killCamera(kc, dt); eye = this.eye.clone(); look = this.look.clone(); }
+    const kc = run && run.kill; if (kc && kc.f != null) { this.#killCamera(kc, dt); eye = this.eye.clone(); look = this.look.clone(); }
     if (this.w && this.w.den && (this.w.inside(eye.x, eye.z, eye.y) || this.w.inside(this.eye.x, this.eye.z, this.eye.y)) && !this.#open(this.eye, eye)) { this.eye.copy(eye); this.look.copy(look); }      // into the cave or out of it, not through the rock
     const k = 1 - Math.exp(-pace * dt); this.eye.lerp(eye, k); this.look.lerp(look, k); if (this.w) { const g = this.w.ground(this.eye.x, this.eye.z, this.eye.y); this.eye.y = Math.max(Math.min(this.eye.y, (g.c ?? Infinity) - 0.6), g.y + 1.2); }
     this.shake = Math.max(0, this.shake - dt * 1.6); const s = this.shake * 0.5; this.cam.up.lerp(head ? V(head.x, head.y, head.z) : V(0, 1, 0), 1 - Math.exp(-9 * dt)).normalize(); this.cam.position.copy(this.eye).add(V((Math.random() - 0.5) * s, (Math.random() - 0.5) * s, (Math.random() - 0.5) * s)); this.cam.lookAt(this.look);

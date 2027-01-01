@@ -1,16 +1,16 @@
 // The screens, the controls, and what each device does with what the host tells it.
-import { machine } from './slots.js?v=2701011732';
-import { cost, WEAPONS, INSTANT, weapon, MAPS, MEDIUM, LARGE, SKIES, COLORS, GUIDES, path, newMatch, unpack, MAX_PITCH, lowest, points } from './sim.js?v=2701011732';
-import { note, pic, vitals, send as sendLog, on as logOn, setOn as setLog, BUILD } from './diag.js?v=2701011732';
-import { keepAwake, awakeState } from './awake.js?v=2701011732';
-import { freshen, newer, fetched, moveTo, settled, carry, carried } from './update.js?v=2701011732';
-import { View } from './view.js?v=2701011732';
-import { Host } from './host.js?v=2701011732';
-import { isPrivate, roomName, opens, HostRoom, joinRoom, takeLink, openRooms, sweepLeft, signIn, signedIn, who, invite, hasKey, canOnline, device, VERSION } from './net.js?v=2701011732';
-import { bells, enlist, people as crewOf, send as sendInvite, allow } from './invite.js?v=2701011732';
-import { skinStart } from './skin.js?v=2701011732';
-import { fill, inApp, ios, needsHome, addHome, keepInvite, keptInvite, tall } from './home.js?v=2701011732';
-import { play as sound, wake, muted, setMuted, music, setMusic, theme, inMatch, tuneState } from './sound.js?v=2701011732';
+import { machine } from './slots.js?v=2701011740';
+import { cost, WEAPONS, INSTANT, weapon, MAPS, MEDIUM, LARGE, SKIES, COLORS, GUIDES, path, newMatch, unpack, MAX_PITCH, lowest, points } from './sim.js?v=2701011740';
+import { note, pic, vitals, send as sendLog, on as logOn, setOn as setLog, BUILD } from './diag.js?v=2701011740';
+import { keepAwake, awakeState } from './awake.js?v=2701011740';
+import { freshen, newer, fetched, moveTo, settled, carry, carried } from './update.js?v=2701011740';
+import { View } from './view.js?v=2701011740';
+import { Host } from './host.js?v=2701011740';
+import { isPrivate, roomName, opens, HostRoom, joinRoom, takeLink, openRooms, sweepLeft, signIn, signedIn, who, invite, hasKey, canOnline, device, VERSION } from './net.js?v=2701011740';
+import { bells, enlist, people as crewOf, send as sendInvite, allow } from './invite.js?v=2701011740';
+import { skinStart } from './skin.js?v=2701011740';
+import { fill, inApp, ios, needsHome, addHome, keepInvite, keptInvite, tall } from './home.js?v=2701011740';
+import { play as sound, wake, muted, setMuted, music, setMusic, theme, inMatch, tuneState } from './sound.js?v=2701011740';
 
 const $ = id => document.getElementById(id), el = (tag, text, cls) => { const e = document.createElement(tag); if (text != null) e.textContent = text; if (cls) e.className = cls; return e; };
 const SCREENS = ['home', 'menu', 'sign', 'online', 'list', 'lobby', 'hud', 'over', 'ask'], show = id => { for (const s of SCREENS) $(s).hidden = s !== id; $('arms').hidden = $('locked').hidden = $('alms').hidden = $('guests').hidden = $('bell').hidden = true; };
@@ -180,7 +180,7 @@ async function carryOn(build, o, hand) { moving = true; await idle(); carry({ ..
 /** A guest changes over once the host has (the host says "now"), so it finds the match waiting and its picture never goes away. */
 function guestMoves(r) { if (moving || room !== r || !r.soon) return; carryOn(r.soon, { join: r.code }, () => ({ link: r.link && r.link.hand() })); }
 /** All of a match that its host needs to go on with it. */
-const all = r => { const { solo, map, lives, skill, sky, teams, guide, free, endless, code } = r; return { room: { solo, map, lives, skill, sky, teams, guide, free, endless, code, seats: r.seats.map(({ id, name, bot, dev, skill, team }) => ({ id, name, bot, dev, skill, team })) }, engine: r.engine.save(), net: r.net && r.net.leaveOpen() }; };
+const all = r => { const { solo, map, lives, skill, sky, teams, guide, free, endless, quick, code } = r; return { room: { solo, map, lives, skill, sky, teams, guide, free, endless, quick, code, seats: r.seats.map(({ id, name, bot, dev, skill, team }) => ({ id, name, bot, dev, skill, team })) }, engine: r.engine.save(), net: r.net && r.net.leaveOpen() }; };
 // After a long time in the background a phone may not draw the game any more, though it still runs: the picture stands still and the phone
 // calls the page unresponsive. So on the menu a long time away starts the page afresh, and anywhere else it does if no picture comes.
 let drawnAt = performance.now(), hiddenAt = 0, shownAt = 0, tickAt = 0;
@@ -248,10 +248,10 @@ function next() {
       G.state = 'show'; G.by = m.o.by; G.shown = m; G.turn = null;
       if (m.o.env) {      // the turn of the sea, of the blizzard or of the twister
         G.env = 0; controls(); people(); view.above = false; const t = m.o.ev.find(e => e.k === 'tide'), z = m.o.ev.find(e => e.k === 'blizzard'), y = m.o.ev.find(e => e.k === 'twister'); banner(y ? y.on ? 'The twister is back!' : 'The twister dies down' : z ? G.w.map === 'desert' ? z.on ? 'A sandstorm blows in!' : 'The sandstorm clears' : z.on ? 'A blizzard blows in!' : 'The blizzard clears' : 'The tide rises');
-        view.show(m.o, told); view.run.done = () => { if (!G) return; G.shown = null; settle(m.now); note('sum', sum()); next(); }; continue;
+        view.show(m.o, told, m.quick); view.run.done = () => { if (!G) return; G.shown = null; settle(m.now); note('sum', sum()); next(); }; continue;
       }
       const by = G.w.players.find(p => p.id === m.o.by), c = view.cannons.get(by.id); view.aim(by.id, m.yaw, m.pitch); c.yaw = m.yaw; c.pitch = m.pitch; by.gold -= cost(G.w, weapon(m.o.w)); controls(); if (m.o.w !== 'ball') feed(by.name + (by.name === 'You' ? ' use ' : ' uses ') + weapon(m.o.w).name);
-      view.above = false; if (by.id === room.me) { const b = m.o.ev.find(e => e.k === 'ball'); if (b) { const q = b.pts, n = q.length; view.flag({ x: q[n - 3], y: q[n - 2], z: q[n - 1] }); G.lastDeg = degOf(m.yaw, m.pitch); } } view.show(m.o, told); view.photo(180, d => pic('shot ' + m.o.w, d), 1); view.run.done = () => { if (!G) return; G.shown = null; settle(m.now); note('sum', sum()); next(); };
+      view.above = false; if (by.id === room.me) { const b = m.o.ev.find(e => e.k === 'ball'); if (b) { const q = b.pts, n = q.length; view.flag({ x: q[n - 3], y: q[n - 2], z: q[n - 1] }); G.lastDeg = degOf(m.yaw, m.pitch); } } view.show(m.o, told, m.quick); view.photo(180, d => pic('shot ' + m.o.w, d), 1); view.run.done = () => { if (!G) return; G.shown = null; settle(m.now); note('sum', sum()); next(); };
     } else if (m.t === 'pause') {
       if (G.turn !== m.p) continue; G.paused = m.on; if (m.on) { if (m.p !== room.me) banner(p.name + ' stepped away. The match waits'); } else { G.ends = Date.now() + m.left; if (m.p === room.me && G.state === 'wait') { G.state = 'aim'; controls(); } banner(m.p === room.me ? 'Your turn' : p.name + ' is back'); }
     } else if (m.t === 'risen') { Object.assign(p, { lives: 1, hp: 0, down: true, shield: false }); G.call = 0; news(p.name + ' made a deal with the devil', 'devil'); sound.broadside(); sound.howl(); people(); }
@@ -287,7 +287,10 @@ function people() {
   if (!G) return; $('who').replaceChildren(...G.w.players.map(p => { const s = room.seats.find(s => s.id === p.id), d = el('div', null, 'p plate' + (p.id === G.turn ? ' now' : '') + (p.lives <= 0 ? ' out' : '')), i = el('i'), hp = el('s'); hp.append(el('em')); i.style.background = COLORS[p.color]; hp.style.setProperty('--hp', p.hp + '%'); const hearts = el('u', G.w.endless ? '∞' : '♥'.repeat(Math.max(0, p.lives))); hearts.setAttribute('aria-label', p.lives + ' lives'); d.append(i, el('b', p.name + (p.shield ? ' ◆' : '') + (s && s.away ? ' (away)' : '')), hearts, hp); return d; }), ...omen());
   const me = G.w.players.find(p => p.id === room.me); $('gold').replaceChildren(el('i'), String(me ? me.gold - (G.unseen || 0) : '')); $('arm').disabled = !me || me.lives <= 0; heirs();
 }
-function controls() { const a = weapon(G.arm), mine = G.state === 'aim'; $('ctl').style.visibility = mine ? '' : 'hidden'; $('deg').hidden = $('sights').hidden = !mine; $('arm').children[0].textContent = a.name; $('arm').children[1].textContent = cost(G.w, a) ? cost(G.w, a) + ' gold' : 'Free'; $('pow').style.visibility = INSTANT.has(a.kind) ? 'hidden' : ''; $('fire').textContent = INSTANT.has(a.kind) ? 'Use' : 'Fire'; $('mark').hidden = G.last == null; $('mark').style.left = (G.last ?? 0) * 100 + '%'; showPower(); if (!mine) $('arms').hidden = true; }
+/** The host's switch in Creative Mode: whether the camera goes with every attack, on all screens. Without it they are over sooner (QUICK). */
+function chaser() { const b = $('chase'), on = !room.quick; b.hidden = !(room.host && G && G.w.free); b.setAttribute('aria-pressed', on); b.lastChild.textContent = on ? 'On' : 'Off'; }
+$('chase').onclick = () => { if (!room || !room.engine) return; room.quick = !room.quick; room.engine.quick = room.quick; chaser(); };
+function controls() { chaser();  const a = weapon(G.arm), mine = G.state === 'aim'; $('ctl').style.visibility = mine ? '' : 'hidden'; $('deg').hidden = $('sights').hidden = !mine; $('arm').children[0].textContent = a.name; $('arm').children[1].textContent = cost(G.w, a) ? cost(G.w, a) + ' gold' : 'Free'; $('pow').style.visibility = INSTANT.has(a.kind) ? 'hidden' : ''; $('fire').textContent = INSTANT.has(a.kind) ? 'Use' : 'Fire'; $('mark').hidden = G.last == null; $('mark').style.left = (G.last ?? 0) * 100 + '%'; showPower(); if (!mine) $('arms').hidden = true; }
 function trigger() {
   if (!G || slots.open || !$('arms').hidden || !$('ask').hidden) return; const a = weapon(G.arm);
   if (G.state === 'aim') { view.above = false; if (INSTANT.has(a.kind)) return send(0); G.last = G.power; send(G.power); }

@@ -362,6 +362,8 @@ export function path(w, p, yaw, pitch, power, weaponId, secs) {
 /** The moment a shot takes a life, whoever's and however (one's own too: blown up, drowned, burned or crushed): just before it happens. null if it takes none, or if
  *  nature did it. Every screen stops time there for KILL_S seconds, and the host waits that much longer with the next turn. x, y, z: where; missing when it is the cannon itself. */
 export const KILL_S = 2.8;
+/** How many times faster a shot goes that no camera follows: the host's switch in Creative Mode. */
+export const QUICK = 3;
 export function kill(o) {
   const end = !o.env && o.ev.find(e => e.k === 'lost'); if (!end) return null; const at = o.ev.filter(e => (e.k === 'boom' || e.k === 'splash') && Math.abs(e.t - end.t) < 0.02).pop();
   return { p: end.p, at: Math.max(0.01, end.t - 0.15), ...(at ? { x: at.x, y: at.y, z: at.z } : {}) };

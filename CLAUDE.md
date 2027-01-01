@@ -75,3 +75,4 @@ Keep it that way when adding something:
 - Creative Mode (`room.free`, `w.free`, set by the host in the room): `cost` gives 0 for everything, for bots too.
 - The user wants fast updates: one finished piece at a time goes live, with `sh tools/ship.sh <file with the commit message> <checks>`, which runs the checks for that piece side by side. The full set is for changes that touch everything.
 - Alone in the room a match has no time limit (`alone` in `host.js`). Lives without end (`w.endless`, ∞ in the room) can be picked alone or in Creative Mode, and both begin with them.
+- Creative Mode has a switch for the host at the top of the match (`#chase`, `room.quick`): off means no camera follows an attack on any screen, and shots go `QUICK` times as fast. The `shot` message carries it (`quick`).
