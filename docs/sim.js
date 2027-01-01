@@ -7,10 +7,10 @@ export const GRAVITY = 16, SPEED_MIN = 8, SPEED_MAX = 46, STEP = 1 / 60, MAX_PIT
 export const BED = -2.3;
 export const COLORS = ['#ff4d4d', '#2ea8ff', '#ffc52e', '#4fd662'];
 export const MAPS = [['cove', 'Cobra Cove'], ['twins', 'Twin Fangs'], ['ring', 'The Coil'], ['isles', 'Broken Scales'], ['ridge', 'Serpent Spine'], ['volcano', 'Mount Venom'], ['desert', 'Sidewinder Dunes'], ['frost', 'Frostfang Peak']];
-/** The maps that are bigger than small: how many squares to a side. medium: 176 across instead of 128. */
-export const MEDIUM = { desert: 221 };
-/** And the biggest: 224 across. */
-export const LARGE = { frost: 281 };
+/** The maps that are bigger than small: how many squares to a side. medium: 264 across instead of 128. */
+export const MEDIUM = { desert: 331 };
+/** And the biggest: 336 across. */
+export const LARGE = { frost: 421 };
 /** How high the ice lies. It is thin: a hole in it opens the sea below. */
 const ICE = 0.75;
 /** On a bigger map nobody is put further than this from anyone else, so a plain cannonball can always get there. */
@@ -66,21 +66,21 @@ export class World {
       else if (this.map === 'isles') { land = 0; for (const [cx, cz, r] of [[0, 0, 19], [38, 4, 20], [20, 36, 18], [-19, 35, 20], [-39, 0, 18], [-20, -36, 20], [21, -35, 18]]) land = Math.max(land, hump(x, z, cx, cz, r)); land = smooth(0.08, 0.45, land + wob * 0.5); hill = rough * 8; }
       else if (this.map === 'ridge') { const q = x / 54, s = Math.abs(z - 44 * q * (1 - q * q)) + wob * 14; land = smooth(25, 13, s) * smooth(60, 48, Math.abs(x)); hill = rough * 5 + 11 * smooth(11, 0, s); }
       else if (this.map === 'volcano') { const d = Math.sqrt(x * x + z * z); land = smooth(0.95, 0.72, far + wob); hill = rough * 4 * smooth(6, 20, d) + 17 * smooth(32, 10, d) - 23 * smooth(8.5, 5, d); }      // the middle is a shaft full of lava, down to below the sea
-      else if (this.map === 'desert') {      // long dunes with a steep side, four flat-topped rocks, and a pool in the middle
-        const d = Math.sqrt(x * x + z * z), u = (x * 0.9 + z * 0.42) / 23 + noise(x * 0.03 + 5, z * 0.03) * 1.7, f = u - Math.floor(u), open = smooth(13, 27, d); let top = 0;
-        for (const [cx, cz, r, up] of [[-39, -27, 15, 12], [43, 24, 13, 14], [13, -55, 11, 10], [-24, 50, 12, 11]]) top = Math.max(top, up * smooth(r, r - 5, Math.sqrt((x - cx) ** 2 + (z - cz) ** 2) + (noise(x * 0.16, z * 0.16) - 0.5) * 5));
+      else if (this.map === 'desert') {      // long dunes with a steep side, flat-topped rocks, and a pool in the middle
+        const d = Math.sqrt(x * x + z * z), u = (x * 0.9 + z * 0.42) / 23 + noise(x * 0.03 + 5, z * 0.03) * 1.7, f = u - Math.floor(u), open = smooth(18, 36, d); let top = 0;
+        for (const [cx, cz, r, up] of [[-50, -34, 18, 12], [56, 30, 16, 15], [16, -72, 14, 10], [-32, 66, 15, 12], [78, -44, 13, 11], [-88, 22, 14, 13], [34, 88, 11, 9], [-62, -80, 12, 10]]) top = Math.max(top, up * smooth(r, r - 5, Math.sqrt((x - cx) ** 2 + (z - cz) ** 2) + (noise(x * 0.16, z * 0.16) - 0.5) * 5));
         land = smooth(0.95, 0.78, far + wob * 0.6); hill = 0.5 + open * (rough * 3 + (2 + rough * 4) * (f < 0.68 ? smooth(0, 0.68, f) : smooth(1, 0.68, f)) * (1 - Math.min(1, top / 6))) + top;
       }
-      else if (this.map === 'frost') {      // one big mountain with sharp ribs and two shoulders, low hills around it, and a frozen lake on either side
-        const mx = x + 6, mz = z - 4, d = Math.sqrt(mx * mx + mz * mz), a = Math.atan2(mz, mx), rib = Math.abs(noise(x * 0.075 + 20, z * 0.075 + 3) * 2 - 1), up = Math.max(0, 1 - d / (43 + 7 * Math.sin(a * 3 + 1) + (rough - 0.5) * 10));
-        land = smooth(0.96, 0.8, far + wob * 0.7); hill = 0.8 + rough * 6 + 4 * smooth(0.55, 0.85, noise(x * 0.035 + 3, z * 0.035 + 8)) + 33 * up ** 1.25 + 9 * (1 - rib) * smooth(0, 0.45, up) + 9 * hump(x, z, 30, 26, 17) + 8 * hump(x, z, -36, -24, 16);
+      else if (this.map === 'frost') {      // one big mountain with sharp ribs, two shoulders and a smaller brother, low hills around it, and frozen lakes
+        const mx = x + 6, mz = z - 4, d = Math.sqrt(mx * mx + mz * mz), a = Math.atan2(mz, mx), rib = Math.abs(noise(x * 0.075 + 20, z * 0.075 + 3) * 2 - 1), up = Math.max(0, 1 - d / (58 + 9 * Math.sin(a * 3 + 1) + (rough - 0.5) * 10));
+        land = smooth(0.96, 0.8, far + wob * 0.7); hill = 0.8 + rough * 6 + 4 * smooth(0.55, 0.85, noise(x * 0.035 + 3, z * 0.035 + 8)) + 42 * up ** 1.25 + 9 * (1 - rib) * smooth(0, 0.45, up) + 10 * hump(x, z, 42, 38, 23) + 9 * hump(x, z, -50, -35, 21) + 19 * hump(x, z, 92, 62, 30) * (1.25 - rib * 0.5) + 11 * hump(x, z, -104, -52, 24);
       }
       else { land = smooth(0.92, 0.62, far + wob); hill = rough * 11 + 5 * hump(x, z, 4, -4, 26); }
       land *= smooth(0.98, 0.85, far);
       const y = -5 + land * (6.3 + hill * land); this.h[j * N + i] = y < 0 && !(this.map === 'volcano' && x * x + z * z < 100) ? y * BED / -5 : y;      // the sea is shallow: there is ground a little below it everywhere
-      if (this.map === 'desert') { const k = j * N + i, f = smooth(12, 5, Math.sqrt(x * x + z * z) + wob * 12); this.h[k] += (-1.5 - this.h[k]) * f; }
+      if (this.map === 'desert') { const k = j * N + i, f = smooth(17, 8, Math.sqrt(x * x + z * z) + wob * 14); this.h[k] += (-1.5 - this.h[k]) * f; }
       if (this.ice) {      // the lakes, and floes in the sea around
-        const k = j * N + i; let f = 0; for (const [cx, cz, r] of [[62, -34, 19], [-60, 42, 21]]) f = Math.max(f, smooth(r, r - 7, Math.sqrt((x - cx) ** 2 + (z - cz) ** 2) + wob * 22)); this.h[k] += (ICE - this.h[k]) * f; if (f > 0.97) this.ice[k] = 1;
+        const k = j * N + i; let f = 0; for (const [cx, cz, r] of [[88, -48, 27], [-86, 60, 30], [6, 108, 20]]) f = Math.max(f, smooth(r, r - 7, Math.sqrt((x - cx) ** 2 + (z - cz) ** 2) + wob * 22)); this.h[k] += (ICE - this.h[k]) * f; if (f > 0.97) this.ice[k] = 1;
         if (this.h[k] < -0.6 && far > 0.8 && far < 0.99 && noise(x * 0.11 + 60, z * 0.11 + 60) > 0.63) { this.h[k] = ICE; this.ice[k] = 1; }
       }
     }
@@ -88,15 +88,15 @@ export class World {
   #plant() {
     const r = rng(this.seed ^ 0x5bd1e995); this.palms = []; const { SIZE } = this;
     if (this.map === 'desert') {      // palms around the water, cacti everywhere else (c)
-      for (let n = 0; n < 2500 && this.palms.length < 105; n++) { const wet = n < 260, a = r() * 6.283, d = 9 + r() * 12, x = wet ? Math.cos(a) * d : (r() - 0.5) * SIZE, z = wet ? Math.sin(a) * d : (r() - 0.5) * SIZE, y = this.at(x, z), s = 0.75 + r() * 0.6, turn = r() * 6.28; if (y > (wet ? 0.5 : 1.4) && this.normal(x, z).y > 0.86 && (wet ? this.palms.length < 24 : x * x + z * z > 600)) this.palms.push({ x, z, s, turn, up: true, ...(wet ? {} : { c: true }) }); }
+      for (let n = 0; n < 2500 && this.palms.length < 190; n++) { const wet = n < 400, a = r() * 6.283, d = 12 + r() * 16, x = wet ? Math.cos(a) * d : (r() - 0.5) * SIZE, z = wet ? Math.sin(a) * d : (r() - 0.5) * SIZE, y = this.at(x, z), s = 0.75 + r() * 0.6, turn = r() * 6.28; if (y > (wet ? 0.5 : 1.4) && this.normal(x, z).y > 0.86 && (wet ? this.palms.length < 36 : x * x + z * z > 1100)) this.palms.push({ x, z, s, turn, up: true, ...(wet ? {} : { c: true }) }); }
       return;
     }
-    if (this.map === 'frost') { for (let n = 0; n < 4000 && this.palms.length < 190; n++) { const x = (r() - 0.5) * SIZE, z = (r() - 0.5) * SIZE, y = this.at(x, z), s = 0.7 + r() * 0.75, turn = r() * 6.28; if (y > 1.3 && y < 17 && this.normal(x, z).y > 0.82 && Math.sin(x * 0.07 + 1) + Math.cos(z * 0.06) > r() * 2 - 1.2) this.palms.push({ x, z, s, turn, up: true, f: true }); } return; }      // firs (f), in woods
+    if (this.map === 'frost') { for (let n = 0; n < 7000 && this.palms.length < 340; n++) { const x = (r() - 0.5) * SIZE, z = (r() - 0.5) * SIZE, y = this.at(x, z), s = 0.7 + r() * 0.75, turn = r() * 6.28; if (y > 1.3 && y < 17 && this.normal(x, z).y > 0.82 && Math.sin(x * 0.07 + 1) + Math.cos(z * 0.06) > r() * 2 - 1.2) this.palms.push({ x, z, s, turn, up: true, f: true }); } return; }      // firs (f), in woods
     for (let n = 0; n < 900 && this.palms.length < 75; n++) { const x = (r() - 0.5) * SIZE, z = (r() - 0.5) * SIZE, y = this.at(x, z), s = 0.8 + r() * 0.6, turn = r() * 6.28; if (y > 1 && y < 9 && this.normal(x, z).y > 0.85) this.palms.push({ x, z, s, turn, up: true }); }
   }
-  /** How high the liquid stands here: the sea or the lava. null on dry ground. */
   /** Whether there is ice here, and not a hole in it. */
   slick(x, z) { const { N, HALF } = this; if (!this.ice) return false; const i = Math.round((x + HALF) / CELL), j = Math.round((z + HALF) / CELL), k = j * N + i; return i >= 0 && j >= 0 && i < N && j < N && this.ice[k] === 1 && Math.abs(this.h[k] - ICE) < 0.3; }
+  /** How high the liquid stands here: the sea or the lava. null on dry ground. */
   liquid(x, z) { const { HALF } = this, y = this.at(x, z), l = this.lava; if (l && y < l.y && (x - l.x) ** 2 + (z - l.z) ** 2 < l.r * l.r) return l.y; if (this.burning && y > 0 && this.spotOf(x, z, 0)) return y; return y < 0 || Math.abs(x) > HALF || Math.abs(z) > HALF ? 0 : null; }
   /** Whether lava lies on the ground here, or within so many steps of the ground's grid. */
   spotOf(x, z, near) { const { N, HALF } = this, i = Math.round((x + HALF) / CELL), j = Math.round((z + HALF) / CELL); for (let q = -near; q <= near; q++) for (let o = -near; o <= near; o++) { const a = i + o, b = j + q; if (a >= 0 && b >= 0 && a < N && b < N && this.molten[b * N + a]) return true; } return false; }
@@ -154,7 +154,7 @@ export class World {
   sides() { return [...new Set(this.alive().map(p => p.team))]; }
   /** Dry, fairly level ground with nobody near. */
   spot(r = Math.random, apart = 30) {
-    const { SIZE } = this, most = SIZE > 130 ? REACH * REACH : 1e9; apart *= SIZE / 128;
+    const { SIZE } = this, most = SIZE > 130 ? REACH * REACH : 1e9; apart *= Math.min(1.5, SIZE / 128);      // everyone has to fit within reach of each other
     for (let n = 0; n < 4000; n++) { const x = (r() - 0.5) * SIZE * 0.95, z = (r() - 0.5) * SIZE * 0.95, y = this.at(x, z), gap = apart * (1 - n / 4000);
       if (y > 1.2 && (!this.lava || x * x + z * z > 196) && !(this.burning && this.spotOf(x, z, 4)) && this.normal(x, z).y > 0.8 && this.up().every(p => { if (p.x == null) return true; const d = (p.x - x) ** 2 + (p.z - z) ** 2; return d > gap * gap && d < most; })) return { x: round(x), z: round(z) }; }
     return { x: 0, z: 0 };
@@ -213,12 +213,17 @@ export function newMatch(seed, map, seats, { lives = 2, gold = 1000, teams = fal
   const w = new World(seed, map, sky), r = rng(seed ^ 77);
   w.players = seats.map((s, i) => ({ ...s, color: i, team: teams ? i % 2 : i, lives, hp: 100, gold, x: null, y: 0, z: null, yaw: 0, pitch: 0.7, hits: 0, shots: 0, good: 0, hurt: 0, found: 0, shield: false }));
   for (const p of w.players) { Object.assign(p, w.spot(r, 50)); w.edit({ k: 'level', x: p.x, z: p.z, r: 4, d: round(w.at(p.x, p.z)) }); p.y = w.at(p.x, p.z); p.yaw = round(Math.atan2(-p.x, -p.z)); }
-  for (let i = 0; i < (w.N > 221 ? 14 : w.N > 161 ? 10 : 6); i++) w.chests.push(w.chest(r));
+  for (let i = 0; i < (w.N > 331 ? 18 : w.N > 161 ? 14 : 6); i++) w.chests.push(w.chest(r));
   w.blow(r); return w;
 }
 /** What a device that joins needs to build the same match, and the way back. */
-export const pack = w => JSON.parse(JSON.stringify({ seed: w.seed, map: w.map, sky: w.sky, edits: w.edits, players: w.players, chests: w.chests, wind: w.wind }));
-export function unpack(d) { const w = new World(d.seed, d.map, d.sky); for (const e of d.edits) w.edit(e); w.players = d.players; w.chests = d.chests; w.wind = d.wind; return w; }
+export const pack = w => JSON.parse(JSON.stringify({ n: w.N, seed: w.seed, map: w.map, sky: w.sky, edits: w.edits, players: w.players, chests: w.chests, wind: w.wind }));
+export function unpack(d) {
+  const w = new World(d.seed, d.map, d.sky);
+  if ((w.N > 161 || d.n) && d.n !== w.N) {      // a match from before this map got its present size: the same people and gold, on new spots, the same ones on every device
+    const r = rng(d.seed ^ 77); w.players = d.players.map(p => ({ ...p, x: null, z: null })); for (const p of w.players) { Object.assign(p, w.spot(r, 50)); w.edit({ k: 'level', x: p.x, z: p.z, r: 4, d: round(w.at(p.x, p.z)) }); p.y = w.at(p.x, p.z); } for (let i = 0; i < d.chests.length; i++) w.chests.push(w.chest(r)); w.wind = d.wind; return w;
+  }
+  for (const e of d.edits) w.edit(e); w.players = d.players; w.chests = d.chests; w.wind = d.wind; return w; }
 export const standing = w => JSON.parse(JSON.stringify({ players: w.players, chests: w.chests, wind: w.wind }));
 
 /**

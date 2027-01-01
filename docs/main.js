@@ -1,15 +1,15 @@
 // The screens, the controls, and what each device does with what the host tells it.
-import { machine } from './slots.js?v=2701010528';
-import { WEAPONS, INSTANT, weapon, MAPS, MEDIUM, LARGE, SKIES, COLORS, GUIDES, path, newMatch, unpack, MAX_PITCH, lowest, points } from './sim.js?v=2701010528';
-import { note, pic, vitals, send as sendLog, on as logOn, setOn as setLog, BUILD } from './diag.js?v=2701010528';
-import { keepAwake, awakeState } from './awake.js?v=2701010528';
-import { freshen, newer, fetched, moveTo, settled, carry, carried } from './update.js?v=2701010528';
-import { View } from './view.js?v=2701010528';
-import { Host } from './host.js?v=2701010528';
-import { isPrivate, roomName, opens, HostRoom, joinRoom, takeLink, openRooms, sweepLeft, signIn, signedIn, who, invite, hasKey, canOnline, device, VERSION } from './net.js?v=2701010528';
-import { skinStart } from './skin.js?v=2701010528';
-import { fill, inApp, ios, needsHome, addHome, keepInvite, keptInvite } from './home.js?v=2701010528';
-import { play as sound, wake, muted, setMuted, music, setMusic, theme, inMatch, tuneState } from './sound.js?v=2701010528';
+import { machine } from './slots.js?v=2701010551';
+import { WEAPONS, INSTANT, weapon, MAPS, MEDIUM, LARGE, SKIES, COLORS, GUIDES, path, newMatch, unpack, MAX_PITCH, lowest, points } from './sim.js?v=2701010551';
+import { note, pic, vitals, send as sendLog, on as logOn, setOn as setLog, BUILD } from './diag.js?v=2701010551';
+import { keepAwake, awakeState } from './awake.js?v=2701010551';
+import { freshen, newer, fetched, moveTo, settled, carry, carried } from './update.js?v=2701010551';
+import { View } from './view.js?v=2701010551';
+import { Host } from './host.js?v=2701010551';
+import { isPrivate, roomName, opens, HostRoom, joinRoom, takeLink, openRooms, sweepLeft, signIn, signedIn, who, invite, hasKey, canOnline, device, VERSION } from './net.js?v=2701010551';
+import { skinStart } from './skin.js?v=2701010551';
+import { fill, inApp, ios, needsHome, addHome, keepInvite, keptInvite } from './home.js?v=2701010551';
+import { play as sound, wake, muted, setMuted, music, setMusic, theme, inMatch, tuneState } from './sound.js?v=2701010551';
 
 const $ = id => document.getElementById(id), el = (tag, text, cls) => { const e = document.createElement(tag); if (text != null) e.textContent = text; if (cls) e.className = cls; return e; };
 const SCREENS = ['home', 'menu', 'sign', 'online', 'list', 'lobby', 'hud', 'over', 'ask'], show = id => { for (const s of SCREENS) $(s).hidden = s !== id; $('arms').hidden = $('locked').hidden = true; };
@@ -37,9 +37,9 @@ for (const b of document.querySelectorAll('[data-back]')) b.onclick = () => { if
 /** A match without a room, a key or the internet. Only the tests start it: for the players a room with a computer player does the same. */
 const solo = () => { leave(); room = { host: true, solo: true, map: had('cannonMap') || 'cove', lives: 2, skill: 1, sky: 'any', seats: [{ id: 'p0', name: who() }, { id: 'p1', name: 'Barnacle', bot: true }], me: 'p0' }; lobby(); };
 $('mPlay').onclick = () => { if (!canOnline) return menu('The game works on its own site, not in this preview.'); if (signedIn()) online(); else signUp(); };
-/** Also for changing the name or the key later: an empty key box keeps nothing, so the key is typed again. */
+/** Comes up by itself when it is needed: the first time, and when the key does not work any more (badKey). */
 function signUp(name, key = '') { roomLook++; $('nameIn').value = name || (who() === 'You' ? '' : who()); $('keyIn').value = key; $('signNote').textContent = ''; show('sign'); }
-$('oSign').onclick = () => signUp();
+const badKey = e => { if (e.status !== 401) return false; signUp(); $('signNote').textContent = 'The key does not work any more. Enter the new one.'; return true; };
 $('signGo').onclick = async () => { $('signGo').disabled = true; $('signNote').textContent = 'Checking'; try { await signIn($('nameIn').value, $('keyIn').value); $('keyIn').value = ''; keepInvite(null); online(); } catch (e) { $('signNote').textContent = 'Could not sign in: ' + e.message + '.'; } $('signGo').disabled = false; };
 let roomLook = 0;
 /** What is going on, under both lists. */
@@ -58,7 +58,7 @@ async function lookForRooms(first) {
       const all = await openRooms(); if (turn !== roomLook) return;
       $('rooms').replaceChildren(...all.map(r => { const s = el('div', null, 'seat'), b = el('button', 'Join'); s.dataset.code = r.code; { const n = el('span', roomName(r.dir)); n.append(el('small', r.host)); s.append(n); } if (r.lock) { s.append($('lockPic').content.cloneNode(true)); b.setAttribute('aria-label', 'Join with a code'); s.onclick = () => askCode(r); } else b.onclick = () => join(r.code); s.append(b); return s; }));
       if (first || !all.length) tellAll(all.length ? '' : 'No rooms are open right now. New ones show up here by themselves.'); first = !all.length;
-    } catch (e) { tellAll('Could not look for rooms: ' + e.message + '.'); first = true; } await new Promise(ok => setTimeout(ok, 5000));
+    } catch (e) { if (turn !== roomLook || badKey(e)) return; tellAll('Could not look for rooms: ' + e.message + '.'); first = true; } await new Promise(ok => setTimeout(ok, 5000));
   }
 }
 const busy = on => { for (const b of document.querySelectorAll('#online button:not([data-back]), #rooms button')) b.disabled = on; };
@@ -74,7 +74,7 @@ $('oHost').onclick = async () => {
   leave(); busy(true); tellAll('Opening a room');
   const r = { host: true, map: had('cannonMap') || 'cove', lives: 2, skill: 1, sky: 'any', seats: [{ id: 'p0', name: who(), dev: device() }], me: 'p0' };
   r.net = hostNet(r);
-  try { r.code = await r.net.open($('oLock').checked); room = r; lobby(); } catch (e) { note('noroom', e); tellAll('Could not open a room: ' + e.message + '.'); } busy(false);
+  try { r.code = await r.net.open($('oLock').checked); room = r; lobby(); } catch (e) { note('noroom', e); if (!badKey(e)) tellAll('Could not open a room: ' + e.message + '.'); } busy(false);
 };
 const hostNet = r => new HostRoom({ join() {}, message: (m, l) => fromGuest(r, m, l), leave: l => guestGone(r, l), trouble: t => { note('trouble', t); if (room === r) $('lNote').textContent = 'Trouble reaching the library: ' + t + '.'; } });
 function fromGuest(r, m, link) {
@@ -102,7 +102,7 @@ const plain = r => ({ t: 'room', seats: r.seats.map(({ id, name, bot, away }) =>
 function seatsNow() { if (room.net) room.net.send(plain(room)); if (!$('lobby').hidden) lobby(); if (G) people(); }
 async function join(code) {
   leave(); busy(true); const turn = ++joining, r = { seats: [], me: null }, say = t => { if (turn === joining) tellAll(t); };
-  try { r.link = await joinRoom(code, { message: m => fromHost(r, m), close: () => lost(r) }, say); if (turn !== joining) { r.link.close(); return false; } room = r; r.link.send({ t: 'hi', name: who(), dev: device(), v: VERSION, code: code.trim() }); back = ''; say('Waiting for the host'); } catch (e) { note('nojoin', e); say('Could not join: ' + e.message + '.'); }
+  try { r.link = await joinRoom(code, { message: m => fromHost(r, m), close: () => lost(r) }, say); if (turn !== joining) { r.link.close(); return false; } room = r; r.link.send({ t: 'hi', name: who(), dev: device(), v: VERSION, code: code.trim() }); back = ''; say('Waiting for the host'); } catch (e) { note('nojoin', e); if (turn !== joining || !badKey(e)) say('Could not join: ' + e.message + '.'); }
   if (turn === joining) { busy(false); if (room !== r && !$('list').hidden) lookForRooms(false); } return room === r;
 }
 /** After a break in the connection, such as a phone call or another app for a moment: back into the same room without a tap. The button in the menu stays for when that does not work. */
