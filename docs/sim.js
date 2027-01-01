@@ -890,8 +890,8 @@ export const SYMBOLS = [['cobra', 1, 50, 6], ['skull', 2, 25, 3], ['chest', 3, 1
 export const DEVIL = 0.1;
 export function deal(r = Math.random) { const won = r() < DEVIL; let s = [0, 0, 0]; if (!won) do s = [0, 1, 2].map(() => Math.floor(r() * 6)); while (s[0] === s[1] && s[1] === s[2]); return { won, r: s }; }
 export const spin = (r = Math.random) => [0, 1, 2].map(() => STOPS[Math.floor(r() * STOPS.length)]);
-/** The Golden Puffy: never among the stops. Whoever bets half of their gold or more gets three of it once in a hundred spins: the bet back and 10,000 on top. */
-export const PUFFY = 6, PUFFY_ODDS = 0.01, PUFFY_GOLD = 10000;
+/** The Golden Puffy: never among the stops. Whoever bets half of their gold or more gets three of it once in two hundred spins: the bet back and 10,000 on top. */
+export const PUFFY = 6, PUFFY_ODDS = 0.005, PUFFY_GOLD = 10000;
 export const wager = (n, gold, r = Math.random) => n * 2 >= gold && r() < PUFFY_ODDS ? [PUFFY, PUFFY, PUFFY] : spin(r);
 /** What comes back for a bet. */
 export const prize = (n, r) => r[0] === PUFFY ? n + PUFFY_GOLD : n * pays(r);
