@@ -1,16 +1,16 @@
 // The screens, the controls, and what each device does with what the host tells it.
-import { machine, party } from './slots.js?v=2701012010';
-import { cost, WEAPONS, INSTANT, weapon, MAPS, MEDIUM, LARGE, SKIES, COLORS, color, PUFFY, PUFFY_GOLD, path, newMatch, decoy, unpack, MAX_PITCH, lowest, points, sandstorm } from './sim.js?v=2701012010';
-import { note, pic, vitals, send as sendLog, on as logOn, setOn as setLog, BUILD } from './diag.js?v=2701012010';
-import { keepAwake, awakeState } from './awake.js?v=2701012010';
-import { freshen, newer, fetched, moveTo, settled, carry, carried } from './update.js?v=2701012010';
-import { View } from './view.js?v=2701012010';
-import { Host } from './host.js?v=2701012010';
-import { isPrivate, roomName, opens, HostRoom, joinRoom, takeLink, openRooms, sweepLeft, signIn, signedIn, who, invite, hasKey, canOnline, device, VERSION } from './net.js?v=2701012010';
-import { bells, enlist, people as crewOf, send as sendInvite, allow } from './invite.js?v=2701012010';
-import { skinStart } from './skin.js?v=2701012010';
-import { fill, inApp, ios, needsHome, addHome, keepInvite, keptInvite, tall } from './home.js?v=2701012010';
-import { play as sound, wake, muted, setMuted, music, setMusic, theme, inMatch, tuneState } from './sound.js?v=2701012010';
+import { machine, party } from './slots.js?v=2701012031';
+import { cost, WORLD, resettle, WEAPONS, INSTANT, weapon, MAPS, MEDIUM, LARGE, SKIES, COLORS, color, PUFFY, PUFFY_GOLD, path, newMatch, decoy, unpack, MAX_PITCH, lowest, points, sandstorm } from './sim.js?v=2701012031';
+import { note, pic, vitals, send as sendLog, on as logOn, setOn as setLog, BUILD } from './diag.js?v=2701012031';
+import { keepAwake, awakeState } from './awake.js?v=2701012031';
+import { freshen, newer, fetched, moveTo, settled, carry, carried } from './update.js?v=2701012031';
+import { View } from './view.js?v=2701012031';
+import { Host } from './host.js?v=2701012031';
+import { isPrivate, roomName, opens, HostRoom, joinRoom, takeLink, openRooms, sweepLeft, signIn, signedIn, who, invite, hasKey, canOnline, device, VERSION } from './net.js?v=2701012031';
+import { bells, enlist, people as crewOf, send as sendInvite, allow } from './invite.js?v=2701012031';
+import { skinStart } from './skin.js?v=2701012031';
+import { fill, inApp, ios, needsHome, addHome, keepInvite, keptInvite, tall } from './home.js?v=2701012031';
+import { play as sound, wake, muted, setMuted, music, setMusic, theme, inMatch, tuneState } from './sound.js?v=2701012031';
 
 const $ = id => document.getElementById(id), el = (tag, text, cls) => { const e = document.createElement(tag); if (text != null) e.textContent = text; if (cls) e.className = cls; return e; };
 const SCREENS = ['home', 'menu', 'sign', 'online', 'list', 'lobby', 'hud', 'over', 'ask'], show = id => { for (const s of SCREENS) $(s).hidden = s !== id; $('arms').hidden = $('locked').hidden = $('alms').hidden = $('guests').hidden = $('bell').hidden = true; };
@@ -184,7 +184,7 @@ async function carryOn(build, o, hand) { moving = true; await idle(); carry({ ..
 /** A guest changes over once the host has (the host says "now"), so it finds the match waiting and its picture never goes away. */
 function guestMoves(r) { if (moving || room !== r || !r.soon) return; carryOn(r.soon, { join: r.code }, () => ({ link: r.link && r.link.hand() })); }
 /** All of a match that its host needs to go on with it. */
-const all = r => { const { solo, map, lives, skill, sky, blind, teams, free, endless, quick, code } = r; return { room: { solo, map, lives, skill, sky, blind, teams, free, endless, quick, code, seats: r.seats.map(({ id, name, bot, dev, skill, team }) => ({ id, name, bot, dev, skill, team })) }, engine: r.engine.save(), net: r.net && r.net.leaveOpen() }; };
+const all = r => { const { solo, map, lives, skill, sky, blind, teams, free, endless, quick, code } = r; return { room: { solo, map, lives, skill, sky, blind, teams, free, endless, quick, code, seats: r.seats.map(({ id, name, bot, dev, skill, team }) => ({ id, name, bot, dev, skill, team })) }, engine: r.engine.save(), world: WORLD, net: r.net && r.net.leaveOpen() }; };
 // After a long time in the background a phone may not draw the game any more, though it still runs: the picture stands still and the phone
 // calls the page unresponsive. So on the menu a long time away starts the page afresh, and anywhere else it does if no picture comes.
 let drawnAt = performance.now(), hiddenAt = 0, shownAt = 0, tickAt = 0;
@@ -206,8 +206,9 @@ async function takeUp(c) {
   const hand = (window.LIVE && LIVE.hand) || {}; note('update', 'taking the match up again'); mine = c.my;
   if (c.engine) {
     const r = room = { ...c.room, host: true, me: 'p0' }; for (const s of r.seats) if (!s.bot && s.id !== 'p0') s.away = true; if (c.net) { r.net = hostNet(r); r.net.reopen(c.net); }
+    const other = c.world != null && c.world !== WORLD; if (other) c.engine.d = resettle(c.engine.d);      // the new version builds this map in another way
     r.engine = new Host(r.seats.map(({ id, name, bot, skill, team }) => ({ id, name, bot: !!bot, skill, team })), r, m => { if (r.net) r.net.send(m); hear(m); }, c.engine); r.engine.hold = hold; for (const s of r.seats) if (s.away) r.engine.away.add(s.id);
-    hear({ t: 'start', d: r.engine.save().d }); feed('New version, the match goes on'); if (r.net) r.net.adopt(hand.links || []); r.engine.resume();
+    hear({ t: 'start', d: r.engine.save().d }); feed(other ? 'The update changed this map. Everyone has a safe spot' : 'New version, the match goes on'); if (r.net) r.net.adopt(hand.links || []); r.engine.resume();
   } else {
     const r = { seats: [], me: null, code: c.join }; r.link = takeLink(hand.link, { message: m => fromHost(r, m), close: () => lost(r) }); if (r.link) { room = r; r.link.send({ t: 'hi', name: who(), dev: device(), v: VERSION, code: c.join }); await new Promise(ok => setTimeout(ok, 8000)); if (room !== r || G) return; leave(); }
     settled(); getBack(c.join, 'The game was updated, but this device could not get back in. Tap Rejoin your match.');
@@ -278,7 +279,8 @@ function told(e, p) {
   if (!G || !room) return;      // the person left while the shot was still being shown
   if (p && p.id === room.me && (e.k === 'move' || e.k === 'lost')) { view.flag(null); G.last = G.lastDeg = null; }      // from a new place the last shot says nothing
   if (e.k === 'gold') { if (p.id === room.me) feed('+' + e.gold + ' gold' + (e.why === 'treasure' ? ', treasure!' : '')); people(); } else if (e.k === 'hurt') { if (e.n > 4 || G.w.blizzard) feed(p.name + ' -' + e.n); people(); }
-  else if (e.k === 'heal') { feed(p.name + ' drinks up'); people(); } else if (e.k === 'shield') { feed(e.on ? p.name + ' wears a snakeskin' : p.name + '\'s snakeskin took the hit'); people(); }
+  else if (e.k === 'heal') { feed(p.name + (e.bat ? ' drank some blood' : ' drinks up')); people(); } else if (e.k === 'shield') { feed(e.on ? p.name + ' wears a snakeskin' : p.name + '\'s snakeskin took the hit'); people(); }
+  else if (e.k === 'swap') feed(p.name + ' and ' + G.w.players.find(q => q.id === e.q).name + ' trade places'); else if (e.k === 'nuke') banner('The Big One!');
   else if (e.k === 'flow') banner('The volcano breaks open!');
   else if (e.k === 'lost') { feed(e.why === 'sea' ? p.name + ' fell into the sea!' : e.why === 'tide' ? p.name + ' was swept away by the tide!' : e.why === 'lava' ? p.name + ' fell into the lava!' : e.why === 'sand' ? p.name + ' was buried by the sandstorm!' : e.why === 'crush' ? p.name + ' was crushed against the ceiling!' : e.why === 'burn' ? p.name + ' was caught by the lava!' : G.shown && G.shown.o.env === 'raid' ? p.name + ' was bombed!' : p.name + ' was blown up!'); if (!e.lives) banner(p.name + ' is out'); else if (p.id === room.me) feed('You come back on your next turn'); people(); }
 }
@@ -316,7 +318,9 @@ for (const t of ['pointerup', 'pointercancel']) $('bar').addEventListener(t, ev 
 for (const [id, d] of [['less', -0.01], ['more', 0.01]]) { let t = 0; const stop = () => { clearInterval(t); t = 0; }; $(id).addEventListener('pointerdown', ev => { ev.preventDefault(); stop(); setPower(G.power + d); const from = Date.now(); t = setInterval(() => { if (Date.now() - from > 350) setPower(G.power + d); }, 60); }); for (const k of ['pointerup', 'pointercancel', 'pointerleave']) $(id).addEventListener(k, stop); $(id).addEventListener('click', ev => { if (ev.detail === 0) setPower(G.power + d); }); }
 $('sea').addEventListener('wheel', ev => { if (ev.ctrlKey) return ev.preventDefault(), zoomBy(Math.exp(-ev.deltaY * 0.01)); if (G && G.state === 'aim') setPower(G.power - Math.sign(ev.deltaY) * 0.01); }, { passive: false });      // (with Ctrl: also what a pinch on a touchpad sends)
 $('fire').onclick = trigger;
-$('arm').onclick = () => { if (G.state !== 'aim') return; const me = G.w.players.find(p => p.id === room.me); $('armList').replaceChildren(...WEAPONS.map(a => { const b = el('button'); b.append(el('span', a.name), el('em', cost(G.w, a) || 'Free'), el('small', a.tip)); b.setAttribute('aria-pressed', a.id === G.arm); b.disabled = cost(G.w, a) > me.gold; b.onclick = () => { G.arm = a.id; $('arms').hidden = true; controls(); }; return b; })); $('arms').hidden = false; };
+let lab = false;      // the page of experimental attacks
+function armory() { if (!G || G.state !== 'aim') return; const me = G.w.players.find(p => p.id === room.me); $('armLab').textContent = lab ? 'Back to the classics' : 'Experimental attacks'; $('armLab').setAttribute('aria-pressed', lab); $('armList').replaceChildren(...WEAPONS.filter(a => !!a.x === lab).map(a => { const b = el('button'), i = el('img'); i.src = view.shots.icon(a.id); i.alt = ''; b.append(i, el('span', a.name), el('em', cost(G.w, a) || 'Free'), el('small', a.tip)); b.setAttribute('aria-pressed', a.id === G.arm); b.disabled = cost(G.w, a) > me.gold; b.onclick = () => { G.arm = a.id; $('arms').hidden = true; controls(); }; return b; })); $('armList').scrollTop = 0; $('arms').hidden = false; }
+$('arm').onclick = () => { if (G.state !== 'aim') return; lab = !!weapon(G.arm).x; armory(); }; $('armLab').onclick = () => { lab = !lab; armory(); };
 $('arms').onclick = ev => { if (ev.target === $('arms')) $('arms').hidden = true; };
 $('map').onclick = () => { if (G && G.state === 'aim') view.above = !view.above; };      // whoever watches sees what the player sees
 let sights = false; $('sights').onclick = () => { sights = !sights; view.above = false; $('sights').setAttribute('aria-pressed', sights); };      // looking along the barrel, on your own turn

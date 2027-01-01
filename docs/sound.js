@@ -1,5 +1,5 @@
 // Every sound but the song is made here, so there are no other sound files. Nothing plays before the first tap: browsers do not allow it.
-import { note } from './diag.js?v=2701012010';
+import { note } from './diag.js?v=2701012031';
 // Songs (tools/song.js): one for the menu and one for each map, loaded when needed. Each file holds half a second of itself before and after one
 // full round, so the jump back is never heard. Here: the seconds of one round.
 export const ROUNDS = { menu: 69.888, cove: 47.52, twins: 51.2, ring: 53.76, isles: 55.2, ridge: 51.2, volcano: 52.8, desert: 60.8, frost: 57.6, tide: 48, wreck: 57.6, fort: 57.6, twister: 66.304, trench: 104.34782608695653, glitch: 576 / 7 }; const LEAD = 0.5;
@@ -82,6 +82,20 @@ export const play = {
   turn() { tone(523, 523, 0.16, 0.3, 'triangle'); tone(784, 784, 0.3, 0.3, 'triangle', 0.13); },
   win() { [523, 659, 784, 1047, 784, 1047].forEach((f, i) => tone(f, f, 0.28, 0.3, 'triangle', i * 0.13)); },
   sizzle() { noise(1.1, 0.6, 5000, 700, 'bandpass'); noise(0.5, 0.6, 500, 90); },
+  // The experimental attacks
+  quack() { const f = 0.9 + Math.random() * 0.25; tone(620 * f, 400 * f, 0.13, 0.3, 'sawtooth'); tone(930 * f, 560 * f, 0.11, 0.16, 'square'); tone(560 * f, 360 * f, 0.14, 0.26, 'sawtooth', 0.16); },
+  hole(d) { tone(70, 24, d + 0.2, 0.9); tone(220, 34, d, 0.25, 'sawtooth'); noise(d, 0.4, 180, 2600, 'bandpass'); },
+  charge() { tone(180, 1500, 1.15, 0.12, 'sawtooth'); tone(90, 750, 1.15, 0.16, 'square'); [0, 0.3, 0.6, 0.85].forEach(w => tone(1400, 1400, 0.07, 0.14, 'square', w)); },
+  beam() { tone(880, 190, 1.7, 0.16, 'sawtooth'); tone(886, 196, 1.7, 0.14, 'sawtooth'); tone(55, 42, 1.7, 0.6); noise(1.7, 0.45, 5200, 1500, 'bandpass'); },
+  jet() { noise(1.4, 0.5, 500, 3200, 'bandpass'); tone(120, 420, 1.1, 0.14, 'sawtooth'); },
+  meteor() { noise(1.3, 0.22, 3200, 300, 'bandpass'); tone(900, 180, 1.2, 0.05); },
+  zap() { noise(0.28, 0.8, 9000, 900, 'highpass'); tone(2400, 90, 0.22, 0.3, 'sawtooth'); tone(1700, 60, 0.3, 0.2, 'square'); },
+  chord() { [110, 131, 156, 185, 220, 233, 311, 392, 466, 622].forEach((f, i) => tone(f, f * 0.995, 2.2 - i * 0.1, 0.17, i % 2 ? 'triangle' : 'sawtooth', i * 0.008)); noise(0.5, 0.6, 3000, 200); },
+  shock() { noise(0.7, 1, 400, 4000, 'bandpass'); tone(210, 30, 0.7, 1); },
+  squeak() { [0, 0.12, 0.22, 0.42, 0.52].forEach(w => tone(3100 + Math.random() * 900, 2300, 0.07, 0.1, 'sine', w)); noise(0.5, 0.18, 900, 500, 'bandpass'); },
+  finale() { noise(0.5, 0.8, 2600, 120); tone(120, 40, 0.4, 0.7); for (let i = 0; i < 14; i++) tone(1500 + Math.random() * 1800, 700, 0.06, 0.09, 'square', 0.15 + Math.random() * 0.7); },
+  swap() { tone(300, 1400, 0.3, 0.25, 'triangle'); tone(1400, 300, 0.3, 0.25, 'triangle', 0.22); },
+  nuke() { noise(4.2, 1, 900, 30); noise(0.5, 1, 7000, 200); tone(64, 18, 3.8, 1); tone(40, 22, 4, 0.8, 'triangle', 0.2); },
   /** Lava in the water. */
   hiss() { noise(1.1, 0.34, 6500, 2400, 'bandpass'); noise(0.9, 0.22, 380, 120); },
   gulp() { [0, 0.16, 0.32].forEach((w, i) => tone(190 + i * 40, 320 + i * 60, 0.11, 0.35, 'sine', w)); tone(660, 990, 0.3, 0.2, 'triangle', 0.5); },

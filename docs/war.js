@@ -1,8 +1,8 @@
 // The two armies of No Man's Land: soldiers, guns, tanks and planes. They fight each other and nobody else. What stands still and the tanks are w.props (sim.js), the same on
 // every screen, and stop balls; the soldiers and planes are only a picture, made by each screen for itself. They find their way over the ground as it is now.
 import * as T from './lib/three.js?h=865732442';
-import { CELL, PROPS, TANK_S, rng } from './sim.js?v=2701012010';
-import { play as sound } from './sound.js?v=2701012010';
+import { CELL, PROPS, TANK_S, rng } from './sim.js?v=2701012031';
+import { play as sound } from './sound.js?v=2701012031';
 const { constructor: Matrix4 } = new T.Object3D().matrix, { constructor: Quaternion } = new T.Object3D().quaternion, { constructor: Euler } = new T.Object3D().rotation;      // (not among the parts that lib/three.js gives out)
 const W = CELL * 2, MANY = 54, HIP = 0.82, KHAKI = [0.47, 0.4, 0.25], GREY = [0.35, 0.39, 0.38], SKIN = [0.83, 0.62, 0.48], WOOD = [0.38, 0.25, 0.14], STEEL = [0.24, 0.26, 0.28], LEATHER = [0.26, 0.17, 0.1], MUD = [0.36, 0.28, 0.19], CLAY = [0.5, 0.5, 0.47], LINEN = [0.56, 0.53, 0.42];
 const v3 = (x, y, z) => new T.Vector3(x, y, z), clamp = (v, a, b) => Math.max(a, Math.min(b, v)), turnTo = (a, b, f) => a + Math.atan2(Math.sin(b - a), Math.cos(b - a)) * f;
