@@ -36,7 +36,7 @@ const round = v => Math.round(v * 100) / 100;
 
 export class World {
   constructor(seed, map, sky = 'day') {
-    this.sky = sky; this.lava = map === 'volcano' ? { x: 0, z: 0, r: 8.5, y: 14 } : null; this.seed = seed >>> 0; this.map = map; this.h = new Float32Array(N * N); this.dirt = new Float32Array(N * N);
+    this.sky = sky; this.lava = map === 'volcano' ? { x: 0, z: 0, r: 8.5, y: 14 } : null; this.seed = seed >>> 0; this.map = map; this.h = new Float32Array(N * N); this.dirt = new Float32Array(N * N); this.ash = new Float32Array(N * N);
     this.edits = []; this.players = []; this.chests = []; this.wind = { x: 0, z: 0 };
     this.#raise(); this.#plant();
   }
@@ -72,6 +72,10 @@ export class World {
   normal(x, z) { const e = 0.6, nx = this.at(x - e, z) - this.at(x + e, z), nz = this.at(x, z - e) - this.at(x, z + e), l = Math.sqrt(nx * nx + nz * nz + 4 * e * e); return { x: nx / l, y: 2 * e / l, z: nz / l }; }
   /** Changes the ground. shape: hole, mound, column (steep sides) or level (flat, at height d). */
   edit(e) {
+    if (e.k === 'rock') {      // lava that has run out and gone hard: higher ground on the spots it covered, and less of it in the crater
+      this.edits.push(e); for (const k of e.c) { this.h[k] += e.d; this.ash[k] = 1; } if (this.lava) this.lava.y = e.y;
+      const hot = new Set(e.c); for (const p of this.palms) if (p.up && hot.has(Math.round((p.z + HALF) / CELL) * N + Math.round((p.x + HALF) / CELL))) p.up = false; return;
+    }
     this.edits.push(e); const lo = v => Math.max(0, Math.floor((v - e.r + HALF) / CELL)), hi = v => Math.min(N - 1, Math.ceil((v + e.r + HALF) / CELL));
     for (let j = lo(e.z); j <= hi(e.z); j++) for (let i = lo(e.x); i <= hi(e.x); i++) {
       const x = i * CELL - HALF - e.x, z = j * CELL - HALF - e.z, f = Math.sqrt(x * x + z * z) / e.r; if (f >= 1) continue; const k = j * N + i;
@@ -80,6 +84,22 @@ export class World {
       if (e.k !== 'level') this.dirt[k] = Math.max(this.dirt[k], smooth(1, 0.6, f));
     }
     if (e.k !== 'level' || e.d) for (const p of this.palms) if (p.up && (p.x - e.x) ** 2 + (p.z - e.z) ** 2 < e.r * e.r) p.up = false;
+  }
+  /** Where the lava runs if the wall of the crater is broken: the spots of the ground in the order it reaches them, and when (in hundredths of
+   *  a second, 3 seconds in all). Steep ways go first, it never runs up, and it stops in the sea or when enough has run out. null: the wall holds.
+   *  Only the host works this out, once after a shot; everyone else gets the list. */
+  spill(most = 600) {
+    const l = this.lava, h = this.h; if (!l || l.y < 10) return null; const best = new Map(), done = new Set(), pool = new Set(), edge = [], c = [], s = [];
+    for (let j = 1; j < N - 1; j++) for (let i = 1; i < N - 1; i++) { const k = j * N + i; if (h[k] < l.y && (i * CELL - HALF - l.x) ** 2 + (j * CELL - HALF - l.z) ** 2 < l.r * l.r) { pool.add(k); edge.push([0, k, l.y]); } }
+    while (edge.length && c.length < most) {
+      let a = 0; for (let n = 1; n < edge.length; n++) if (edge[n][0] < edge[a][0]) a = n; const [t, k, top] = edge[a]; edge[a] = edge[edge.length - 1]; edge.pop(); if (done.has(k)) continue; done.add(k);
+      const inside = pool.has(k), i = k % N, j = (k - i) / N; if (!inside) { c.push(k); s.push(t); if (h[k] < -0.5) continue; } if (i < 2 || j < 2 || i > N - 3 || j > N - 3) continue;
+      for (let q = -1; q <= 1; q++) for (let o = -1; o <= 1; o++) {
+        const n = k + q * N + o; if ((!q && !o) || done.has(n) || pool.has(n) || h[n] > top - (inside ? 0.3 : 0.1)) continue;
+        const far = CELL * (q && o ? 1.414 : 1), at = t + far / (1.5 + 9 * (top - h[n]) / far); if (best.has(n) && best.get(n) <= at) continue; best.set(n, at); edge.push([at, n, Math.min(top, h[n] + 0.5)]);
+      }
+    }
+    if (c.length < 12) return null; const all = s[s.length - 1] || 1; return { c, s: s.map(t => Math.round(t / all * 300)) };
   }
   /** Everyone with lives left, also those who wait for their next turn to come back. */
   alive() { return this.players.filter(p => p.lives > 0); }
@@ -143,7 +163,7 @@ export function fire(w, id, yaw, pitch, power, weaponId, r = Math.random, dry = 
     if (p.lives <= 0 || p.lost) return; p.lost = true; p.hp = 0; p.shield = false; p.lives--; say('lost', { p: p.id, lives: p.lives, why });
     if (p.team !== me.team) { me.hits++; pay(me, 300, 'sunk'); }
   };
-  const harm = (p, n) => { if (p.lives <= 0 || p.lost) return; n = Math.round(Math.min(n, p.hp)); if (n < 1) return; if (p.shield) { p.shield = false; return say('shield', { p: p.id, on: false }); } p.hp -= n; say('hurt', { p: p.id, n, hp: p.hp }); if (p.team !== me.team) { me.hurt += n; if (!scored) { scored = true; me.good++; } pay(me, n * 2, 'hit'); } if (p.hp <= 0) lose(p, 'hit'); };
+  const harm = (p, n, why = 'hit') => { if (p.lives <= 0 || p.lost) return; n = Math.round(Math.min(n, p.hp)); if (n < 1) return; if (p.shield) { p.shield = false; return say('shield', { p: p.id, on: false }); } p.hp -= n; say('hurt', { p: p.id, n, hp: p.hp }); if (p.team !== me.team) { me.hurt += n; if (!scored) { scored = true; me.good++; } pay(me, n * 2, 'hit'); } if (p.hp <= 0) lose(p, why); };
   // A Warp Shot takes you where it lands, also into the sea or the lava: there you are for a moment, and then you are lost.
   const drown = (b, top) => { me.x = round(b.x); me.z = round(b.z); me.y = round(top - 0.5); say('puff', { x: me.x, y: me.y, z: me.z }); say('move', { p: me.id, x: me.x, y: me.y, z: me.z }); later.push({ at: t + 0.9, run() { say('splash', { x: me.x, y: top, z: me.z }); lose(me, top > 0 ? 'lava' : 'sea'); } }); };
   // The cannons stand on the ground: when it goes, they fall, and in the sea they are lost.
@@ -205,6 +225,13 @@ export function fire(w, id, yaw, pitch, power, weaponId, r = Math.random, dry = 
     t += STEP;
   }
   if (dry) return down;
+  const run = INSTANT.has(arm.kind) ? null : w.spill();
+  if (run) {      // the crater is open: lava runs down, burns who stands in its way, and goes hard
+    const from = t = Math.max(t, last) + 0.5; say('flow', run);
+    const met = w.up().filter(p => !p.lost).map(p => ({ p, n: run.c.findIndex(k => ((k % N) * CELL - HALF - p.x) ** 2 + (Math.floor(k / N) * CELL - HALF - p.z) ** 2 < 2.9) })).filter(m => m.n >= 0).sort((a, b) => a.n - b.n);
+    for (const { p, n } of met) { t = from + run.s[n] / 100; harm(p, 70, 'burn'); }
+    t = from + 3.1; const e = { k: 'rock', c: run.c, d: 0.8, y: round(w.lava.y - Math.min(2, run.c.length / 250)) }; w.edit(e); say('edit', { e }); settle(); last = t + 1.2;
+  }
   let fell = 0; for (const p of w.players) if (p.lost) { delete p.lost; if (p.lives > 0) p.down = true; fell = 1; }      // off the map until their own turn
   for (const b of tracks) ev.push({ t: b.t0, k: 'ball', kind: b.kind, pts: b.pts });
   ev.sort((a, b) => a.t - b.t);      // (a stable sort: things at the same moment stay in the order they happened)
