@@ -1,15 +1,15 @@
 // The screens, the controls, and what each device does with what the host tells it.
-import { machine } from './slots.js?v=2701010551';
-import { WEAPONS, INSTANT, weapon, MAPS, MEDIUM, LARGE, SKIES, COLORS, GUIDES, path, newMatch, unpack, MAX_PITCH, lowest, points } from './sim.js?v=2701010551';
-import { note, pic, vitals, send as sendLog, on as logOn, setOn as setLog, BUILD } from './diag.js?v=2701010551';
-import { keepAwake, awakeState } from './awake.js?v=2701010551';
-import { freshen, newer, fetched, moveTo, settled, carry, carried } from './update.js?v=2701010551';
-import { View } from './view.js?v=2701010551';
-import { Host } from './host.js?v=2701010551';
-import { isPrivate, roomName, opens, HostRoom, joinRoom, takeLink, openRooms, sweepLeft, signIn, signedIn, who, invite, hasKey, canOnline, device, VERSION } from './net.js?v=2701010551';
-import { skinStart } from './skin.js?v=2701010551';
-import { fill, inApp, ios, needsHome, addHome, keepInvite, keptInvite } from './home.js?v=2701010551';
-import { play as sound, wake, muted, setMuted, music, setMusic, theme, inMatch, tuneState } from './sound.js?v=2701010551';
+import { machine } from './slots.js?v=2701010606';
+import { WEAPONS, INSTANT, weapon, MAPS, MEDIUM, LARGE, SKIES, COLORS, GUIDES, path, newMatch, unpack, MAX_PITCH, lowest, points } from './sim.js?v=2701010606';
+import { note, pic, vitals, send as sendLog, on as logOn, setOn as setLog, BUILD } from './diag.js?v=2701010606';
+import { keepAwake, awakeState } from './awake.js?v=2701010606';
+import { freshen, newer, fetched, moveTo, settled, carry, carried } from './update.js?v=2701010606';
+import { View } from './view.js?v=2701010606';
+import { Host } from './host.js?v=2701010606';
+import { isPrivate, roomName, opens, HostRoom, joinRoom, takeLink, openRooms, sweepLeft, signIn, signedIn, who, invite, hasKey, canOnline, device, VERSION } from './net.js?v=2701010606';
+import { skinStart } from './skin.js?v=2701010606';
+import { fill, inApp, ios, needsHome, addHome, keepInvite, keptInvite } from './home.js?v=2701010606';
+import { play as sound, wake, muted, setMuted, music, setMusic, theme, inMatch, tuneState } from './sound.js?v=2701010606';
 
 const $ = id => document.getElementById(id), el = (tag, text, cls) => { const e = document.createElement(tag); if (text != null) e.textContent = text; if (cls) e.className = cls; return e; };
 const SCREENS = ['home', 'menu', 'sign', 'online', 'list', 'lobby', 'hud', 'over', 'ask'], show = id => { for (const s of SCREENS) $(s).hidden = s !== id; $('arms').hidden = $('locked').hidden = true; };
@@ -24,7 +24,7 @@ let back = '';         // the room this device dropped out of, if its match may 
 const musicText = () => { for (const b of document.querySelectorAll('[data-music]')) b.textContent = music ? 'Music on' : 'Music off'; }; musicText(); for (const b of document.querySelectorAll('[data-music]')) b.onclick = () => { setMusic(!music); musicText(); };
 $('mBack').onclick = () => { const code = back; online(); join(code); };
 let joining = 0, menus = 0;
-function menu(note = '') { menus++; joining++; $('mNote').textContent = note; $('mNote').hidden = !note; $('mBack').hidden = !back; inMatch(false); view.mode = 'spin'; view.focus = null; view.above = false; show('menu'); theme('menu'); freshen(() => !$('menu').hidden && $('report').hidden && !room); }
+function menu(note = '') { menus++; joining++; $('mNote').textContent = note; $('mNote').hidden = !note; $('mBack').hidden = !back; inMatch(false); view.mode = 'spin'; view.focus = null; view.above = false; if (view.w && view.w.N > 161) { shownMap = 'coveday'; view.open(newMatch(7, 'cove', [])); }      /* a big map is a lot for the phone to hold behind a menu */ show('menu'); theme('menu'); freshen(() => !$('menu').hidden && $('report').hidden && !room); }
 document.addEventListener('visibilitychange', () => { if (!document.hidden && !$('menu').hidden) freshen(() => !$('menu').hidden && $('report').hidden && !room); });
 // ---- a report: the person's own words, a picture, and the log
 let shotNow = '';
@@ -154,10 +154,22 @@ const idle = async () => { for (const from = Date.now(); G && (view.run || queue
 async function carryOn(build, o, hand) { moving = true; await idle(); carry({ ...o, my: G && own() }); moveTo(build, hand()); }
 /** A guest changes over once the host has (the host says "now"), so it finds the match waiting and its picture never goes away. */
 function guestMoves(r) { if (moving || room !== r || !r.soon) return; carryOn(r.soon, { join: r.code }, () => ({ link: r.link && r.link.hand() })); }
+/** All of a match that its host needs to go on with it. */
+const all = r => { const { solo, map, lives, skill, sky, teams, guide, code } = r; return { room: { solo, map, lives, skill, sky, teams, guide, code, seats: r.seats.map(({ id, name, bot, dev }) => ({ id, name, bot, dev })) }, engine: r.engine.save(), net: r.net && r.net.leaveOpen() }; };
+// After a long time in the background a phone may not draw the game any more, though it still runs: the picture stands still and the phone
+// calls the page unresponsive. So on the menu a long time away starts the page afresh, and anywhere else it does if no picture comes.
+let drawnAt = performance.now(), hiddenAt = 0, shownAt = 0, tickAt = 0;
+const AWAY = 180000, DEAD = 5000;
+function afresh(why) {
+  if (moving) return; try { if (Date.now() - (+sessionStorage.cannonAfresh || 0) < 60000) return; sessionStorage.cannonAfresh = Date.now(); } catch (e) { return; }
+  note('afresh', why); const r = room; try { if (r && r.host && r.engine && !r.engine.over) { carry({ ...all(r), my: G && own() }); moving = true; } else if (r && !r.host && r.code) carry({ join: r.code }); } catch (e) { note('error', e); } location.reload();
+}
+document.addEventListener('visibilitychange', () => { const now = Date.now(); if (document.hidden) { hiddenAt = now; shownAt = 0; return; } if (hiddenAt && now - hiddenAt > AWAY && !room && !$('menu').hidden) return afresh('back after ' + Math.round((now - hiddenAt) / 1000) + ' s'); shownAt = tickAt = performance.now(); drawnAt = shownAt; });
+setInterval(() => { const now = performance.now(), busy = now - tickAt > 2500; tickAt = now; if (!shownAt || document.hidden) return; if (busy) { drawnAt = Math.max(drawnAt, now - 1000); return; } if (now - drawnAt > DEAD) afresh('no picture for ' + Math.round(now - drawnAt) + ' ms'); else if (now - shownAt > 60000) shownAt = 0; }, 1000);
 /** Asked by the match before every turn, on the host's device. true: the match is saved and the new version is about to take over. */
 function hold() {
   if (!fresh || moving) return false; const r = room, build = fresh; if (r.net && Date.now() - freshAt < 90000 && r.seats.some(s => s.link && !s.away && s.link.ready !== build)) return false; fresh = '';      // not before everyone has it, but not for ever
-  try { const { solo, map, lives, skill, sky, teams, guide, code } = r, o = { room: { solo, map, lives, skill, sky, teams, guide, code, seats: r.seats.map(({ id, name, bot, dev }) => ({ id, name, bot, dev })) }, engine: r.engine.save(), net: r.net && r.net.leaveOpen() }; if (r.net) r.net.send({ t: 'update', build }); const links = r.net ? r.net.hands() : []; carryOn(build, o, () => ({ links })); return true; }
+  try { const o = all(r); if (r.net) r.net.send({ t: 'update', build }); const links = r.net ? r.net.hands() : []; carryOn(build, o, () => ({ links })); return true; }
   catch (e) { moving = false; note('error', e); return false; }
 }
 /** After the loading: back to where it was. */
@@ -195,7 +207,7 @@ function next() {
       if (G.state === 'aim') { const c = view.cannons.get(room.me); G.yaw = c.yaw; G.pitch = c.pitch; turnBy(0, 0); if (weapon(G.arm).cost > p.gold) G.arm = 'ball'; sound.turn(); if (navigator.vibrate) try { navigator.vibrate(60); } catch (e) {} if (!slots.open) banner('Your turn'); } else banner(p.name + '\'s turn'); people(); controls();
     } else if (m.t === 'shot') {
       G.state = 'show'; G.by = m.o.by; G.shown = m; G.turn = null; const by = G.w.players.find(p => p.id === m.o.by), c = view.cannons.get(by.id); view.aim(by.id, m.yaw, m.pitch); c.yaw = m.yaw; c.pitch = m.pitch; by.gold -= weapon(m.o.w).cost; controls(); if (m.o.w !== 'ball') feed(by.name + (by.name === 'You' ? ' use ' : ' uses ') + weapon(m.o.w).name);
-      view.above = false; if (by.id === room.me) { const b = m.o.ev.find(e => e.k === 'ball'); if (b) { const q = b.pts, n = q.length; view.flag({ x: q[n - 3], z: q[n - 1] }); G.lastDeg = degOf(m.yaw, m.pitch); } } view.show(m.o, told); view.photo(180, d => pic('shot ' + m.o.w, d), 1); view.run.done = () => { if (!G) return; G.shown = null; settle(m.now); note('sum', sum()); next(); };
+      view.above = false; if (by.id === room.me) { const b = m.o.ev.find(e => e.k === 'ball'); if (b) { const q = b.pts, n = q.length; view.flag({ x: q[n - 3], y: q[n - 2], z: q[n - 1] }); G.lastDeg = degOf(m.yaw, m.pitch); } } view.show(m.o, told); view.photo(180, d => pic('shot ' + m.o.w, d), 1); view.run.done = () => { if (!G) return; G.shown = null; settle(m.now); note('sum', sum()); next(); };
     } else if (m.t === 'pause') {
       if (G.turn !== m.p) continue; G.paused = m.on; if (m.on) { if (m.p !== room.me) banner(p.name + ' stepped away. The match waits'); } else { G.ends = Date.now() + m.left; if (m.p === room.me && G.state === 'wait') { G.state = 'aim'; controls(); } banner(m.p === room.me ? 'Your turn' : p.name + ' is back'); }
     } else if (m.t === 'over') finish(m.team);
@@ -286,7 +298,7 @@ function guide() {
   G.saw = null; view.dots(!on || !me || INSTANT.has(a.kind) ? [] : path(G.w, me, G.yaw, G.pitch, G.power, G.arm, on === 2 ? 14 : 0.8));
 }
 function frame(now) {
-  requestAnimationFrame(frame); const dt = (now - screenAt) / 1000; screenAt = now;
+  requestAnimationFrame(frame); drawnAt = performance.now(); const dt = (now - screenAt) / 1000; screenAt = now;
   if (G && !$('hud').hidden) {
     { const on = !view.above && (G.state === 'aim' ? sights : G.state === 'wait' && !!G.turn && !!G.theirs); /* whoever watches looks along with them */ if (on !== view.sights) { view.sights = on; $('sight').hidden = !on; } }
     if (G.state === 'aim' && keys.size) { const s = (keys.has('Shift') ? 0.12 : 0.75) * Math.min(dt, 0.05); turnBy((keys.has('ArrowRight') - keys.has('ArrowLeft')) * s, (keys.has('ArrowUp') - keys.has('ArrowDown')) * s); } const more = keys.has('KeyE') - keys.has('KeyQ'); if (G.state === 'aim' && more && now - stepped > (keys.has('Shift') ? 160 : 40)) { stepped = now; setPower(G.power + more * 0.01); }

@@ -76,3 +76,41 @@ test('the snowy map is large: one big mountain, ice that carries and can be brok
   console.log('the lowest top', tall.toFixed(1), 'without a target', none, 'of', turns); assert.ok(tall > 28); assert.ok(none < turns * 0.1);
   const w = S.newMatch(5, 'frost', seats(2)); w.edit({ k: 'hole', x: 88, z: -48, r: 4, d: 3 }); assert.ok(!w.slick(88, -48)); assert.equal(w.liquid(88, -48), 0, 'water under the ice'); });
 test('a match from before a map grew goes on, the same on every device', () => { const w = S.newMatch(9, 'desert', seats(3)); w.players[1].gold = 77; const d = S.pack(w); assert.deepEqual(S.pack(S.unpack(d)), d); delete d.n; const a = S.unpack(d), b = S.unpack(d); assert.deepEqual(S.pack(a), S.pack(b)); assert.equal(a.players[1].gold, 77); for (const p of a.players) assert.ok(p.y > 1); const c = S.pack(S.newMatch(9, 'cove', seats(2))); const e = structuredClone(c); delete e.n; assert.deepEqual(S.pack(S.unpack(e)), c, 'a small one is left alone'); });
+
+const { newMatch, fire, pack, unpack, aimFor, think, rng, WEAPONS } = S, rd = v => Math.round(v * 100) / 100;
+// ---- the cave in the big mountain of the snowy map
+const caveMatch = seed => newMatch(seed, 'frost', seats(2)), inHall = (w, p, a = 0, d = 0) => { p.x = w.den.x + Math.sin(a) * d; p.z = w.den.z + Math.cos(a) * d; p.y = w.at(p.x, p.z); };
+test('the cave has a roof, room for a cannon, and three ways out to the open', () => {
+  for (const seed of [1, 22, 333, 4444]) { const w = caveMatch(seed), d = w.den; assert.equal(d.ways.length, 3);
+    for (const a of d.ways) { let out = false; for (let q = 0; q < 78; q++) { const x = d.x + Math.sin(a) * q, z = d.z + Math.cos(a) * q, s = w.slab(x, z); if (s) assert.ok(s.u - w.at(x, z) > 5, 'low at ' + q); else if (q > 20) out = true; assert.ok(Math.abs(w.at(x, z) - d.y) < 5, 'a step at ' + q); } assert.ok(out); } }
+});
+test('about one in ten comes to stand in the cave, at the start and when coming back', () => {
+  let start = 0, n = 0, back = 0; const w = caveMatch(5), p = w.players[0], r = rng(8);
+  for (let seed = 1; seed <= 150; seed++) for (const q of caveMatch(seed * 31).players) { n++; if (w.inside(q.x, q.z, q.y) && q.y < 12) start++; }
+  for (let i = 0; i < 1500; i++) { p.x = null; w.spawn(p, r); if (w.inside(p.x, p.z, p.y)) { back++; assert.ok(Math.abs(p.y - w.at(p.x, p.z)) < 1e-6); } }
+  assert.ok(start / n > 0.05 && start / n < 0.16, 'start ' + start / n); assert.ok(back / 1500 > 0.075 && back / 1500 < 0.125, 'back ' + back / 1500);
+});
+test('rock stops a shot, and the ways out let it through, both ways', () => {
+  const w = caveMatch(9), [me, foe] = w.players, d = w.den, a = d.ways[0]; inHall(w, me); foe.x = d.x + Math.sin(a) * 64; foe.z = d.z + Math.cos(a) * 64; foe.y = w.at(foe.x, foe.z); w.wind = { x: 0, z: 0 };
+  let out = 0, back = 0; for (let q = 0; q < 1; q += 0.1) for (const pitch of [0, 0.08, 0.16]) { const u = aimFor(w, me, a, pitch), o = fire(w, me.id, u.yaw, u.pitch, q, 'ball', Math.random, true); if (o && Math.hypot(o.x - d.x, o.z - d.z) > 50) out++; const v = aimFor(w, foe, a + Math.PI, pitch), i = fire(w, foe.id, v.yaw, v.pitch, q, 'ball', Math.random, true); if (i && w.inside(i.x, i.z, i.y)) back++; }
+  assert.ok(out > 0 && back > 0, out + ' out, ' + back + ' in');
+  const up = aimFor(w, me, a, 1.4), o = fire(w, me.id, up.yaw, up.pitch, 1, 'ball', Math.random, true); assert.ok(o.y < w.slab(o.x, o.z).u + 0.6 && o.y > d.y + 8, 'stops at the ceiling: ' + o.y);
+  const top = fire(w, foe.id, aimFor(w, foe, a + Math.PI, 1).yaw, 1, 0.75, 'ball', Math.random, true); if (w.slab(top.x, top.z)) assert.ok(top.y > w.slab(top.x, top.z).u);
+});
+test('every weapon works in the cave, and every device ends up with the same mountain', () => {
+  const same = (w, d, why) => { const c = unpack(JSON.parse(JSON.stringify(d))); for (const k of ['h', 'over', 'under', 'roof']) for (let i = 0; i < w[k].length; i++) if (w[k][i] !== c[k][i]) assert.fail(why + ': ' + k); };
+  for (const a of WEAPONS) for (const pitch of [0.05, 0.7, 1.4]) { const w = caveMatch(12), me = w.players[0]; inHall(w, me, 1, 5); me.gold = 5000; w.wind = { x: 0, z: 0 }; const o = fire(w, me.id, 0.5, pitch, 0.8, a.id, rng(3)); assert.ok(o.end < 30 && !JSON.stringify(o).includes('null,null'), a.id); for (const p of w.up()) { assert.ok(Number.isFinite(p.y) && Math.abs(p.y - w.at(p.x, p.z, p.y)) < 0.05, a.id + ' stands on the ground'); const s = w.slab(p.x, p.z); if (s && w.inside(p.x, p.z, p.y)) assert.ok(s.u - p.y > 2.5, a.id + ' has room: ' + (s.u - p.y)); } same(w, pack(w), a.id); }
+});
+test('a tower under the roof stays under it, and a drill from above blows up in the cave', () => {
+  const w = caveMatch(12), [me, foe] = w.players; inHall(w, me, 0, 0); me.gold = 9999; for (let i = 0; i < 4; i++) fire(w, me.id, 0, 0.7, 0.5, 'tower'); assert.ok(w.slab(me.x, me.z).u - me.y > 2.9 && me.y > w.den.y + 5);
+  const v = caveMatch(12), [a, b] = v.players; inHall(v, b); a.gold = 999; let best = null; a.x = v.den.x + 60; a.z = v.den.z + 50; a.y = v.at(a.x, a.z); v.wind = { x: 0, z: 0 };
+  for (const e of [1.2, 1.3]) for (let q = 0.5; q <= 1; q += 0.02) { const u = aimFor(v, a, Math.atan2(b.x - a.x, b.z - a.z), e), o = fire(v, a.id, u.yaw, u.pitch, q, 'drill', Math.random, true); if (o && v.slab(o.x, o.z) && !v.inside(o.x, o.z, o.y)) best = { u, q }; }
+  if (best) { const o = fire(v, a.id, best.u.yaw, best.u.pitch, best.q, 'drill'), boom = o.ev.find(e => e.k === 'boom'); assert.ok(boom.y < v.den.y + 4, 'boom at ' + boom.y); }
+});
+test('a hole in the top of the mountain and one in the ceiling open the cave in the end', () => {
+  const w = caveMatch(3), d = w.den, a = d.ways[0]; let q = 0; for (let i = 0; i < 80; i++) { const s = w.slab(d.x + Math.sin(a) * i, d.z + Math.cos(a) * i); if (s) q = i; } q -= 6; const x = rd(d.x + Math.sin(a) * q), z = rd(d.z + Math.cos(a) * q); let n = 0;
+  while (w.slab(x, z) && n < 40) { w.edit({ k: 'hole', x, z, y: w.ground(x, z, 99).y, r: 8, d: 7 }); n++; } assert.ok(n > 0 && n < 20, n + ' holes'); assert.ok(w.at(x, z) < d.y + 3);
+});
+test('a computer player in the cave finds something to do', () => { for (const s of [4, 5, 6]) { const w = caveMatch(s), me = w.players[0]; inHall(w, me, 2, 6); const t = Date.now(), a = think(w, me.id, 2, 2); assert.ok(a && Date.now() - t < 4000, (Date.now() - t) + ' ms'); } });
+test('a match from before the cave goes on with the cave, the same on every device', () => { const d = pack(caveMatch(2)); delete d.cave; const a = unpack(JSON.parse(JSON.stringify(d))), b = unpack(JSON.parse(JSON.stringify(d))); assert.deepEqual(a.players, b.players); assert.deepEqual(a.chests, b.chests); for (const p of a.players) assert.equal(p.y, a.at(p.x, p.z)); });
+test('ice breaks: a cannonball opens the sea below it', () => { const w = caveMatch(6), [me] = w.players, k = w.ice.findIndex((v, i) => v && w.slick((i % w.N) * 0.8 - w.HALF, Math.floor(i / w.N) * 0.8 - w.HALF)); assert.ok(k > 0); const x = (k % w.N) * 0.8 - w.HALF, z = Math.floor(k / w.N) * 0.8 - w.HALF; w.edit({ k: 'hole', x, z, y: w.at(x, z), r: 3.4, d: 1.6 }); assert.ok(w.at(x, z) < 0); assert.ok(!w.slick(x, z)); });
