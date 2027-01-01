@@ -336,7 +336,7 @@ export class World {
   hidden(r = Math.random, post = null) { let best, least = Infinity; for (let n = 0; n < 60 && least; n++) { const s = this.spot(r, post ? 20 : 42, post), bad = this.risk(s); if (bad < least) { least = bad; best = s; } } return best; }
   /** Puts everyone on the map for the start of a match. A few tries, and the best is kept, so the first one does not stand where everybody sees them. */
   place(r) {
-    const all = this.players; let best, least = Infinity; for (let n = 0; n < 6 && least > 0.01; n++) { for (const p of all) p.x = null; for (const p of all) { Object.assign(p, (this.den && r() < CAVE && this.lair(r, 14)) || this.hidden(r, this.posts && this.posts[p.color % 2])); p.y = this.at(p.x, p.z); }
+    const all = this.players; let best, least = Infinity; for (let n = 0; n < (all.length < 3 ? 6 : 16) && least > 0.01; n++) { for (const p of all) p.x = null; for (const p of all) { Object.assign(p, (this.den && r() < CAVE && this.lair(r, 14)) || this.hidden(r, all.length < 3 && this.posts && this.posts[p.color % 2])); p.y = this.at(p.x, p.z); }
       const bad = all.reduce((s, p) => s + this.risk(p, p), 0); if (bad < least) { least = bad; best = all.map(p => [p.x, p.z]); } }
     all.forEach((p, i) => { [p.x, p.z] = best[i]; p.y = this.at(p.x, p.z); const e = this.bed(p); if (e) this.edit(e); p.y = this.at(p.x, p.z); });
   }
