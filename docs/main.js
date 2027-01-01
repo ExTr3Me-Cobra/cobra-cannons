@@ -1,13 +1,13 @@
 // The screens, the controls, and what each device does with what the host tells it.
-import { WEAPONS, INSTANT, weapon, MAPS, SKIES, COLORS, GUIDES, path, newMatch, unpack, MAX_PITCH, MIN_PITCH } from './sim.js?v=2701010331';
-import { note, pic, vitals, send as sendLog, on as logOn, setOn as setLog, BUILD } from './diag.js?v=2701010331';
-import { keepAwake, awakeState } from './awake.js?v=2701010331';
-import { freshen, newer, fetched, moveTo, settled, carry, carried } from './update.js?v=2701010331';
-import { View } from './view.js?v=2701010331';
-import { Host } from './host.js?v=2701010331';
-import { isPrivate, roomName, opens, HostRoom, joinRoom, takeLink, openRooms, sweepLeft, signIn, signedIn, who, invite, hasKey, canOnline, device, VERSION } from './net.js?v=2701010331';
-import { inApp, ios, needsHome, addHome, keepInvite, keptInvite } from './home.js?v=2701010331';
-import { play as sound, wake, muted, setMuted, music, setMusic, theme, inMatch, tuneState } from './sound.js?v=2701010331';
+import { WEAPONS, INSTANT, weapon, MAPS, SKIES, COLORS, GUIDES, path, newMatch, unpack, MAX_PITCH, MIN_PITCH } from './sim.js?v=2701010333';
+import { note, pic, vitals, send as sendLog, on as logOn, setOn as setLog, BUILD } from './diag.js?v=2701010333';
+import { keepAwake, awakeState } from './awake.js?v=2701010333';
+import { freshen, newer, fetched, moveTo, settled, carry, carried } from './update.js?v=2701010333';
+import { View } from './view.js?v=2701010333';
+import { Host } from './host.js?v=2701010333';
+import { isPrivate, roomName, opens, HostRoom, joinRoom, takeLink, openRooms, sweepLeft, signIn, signedIn, who, invite, hasKey, canOnline, device, VERSION } from './net.js?v=2701010333';
+import { inApp, ios, needsHome, addHome, keepInvite, keptInvite } from './home.js?v=2701010333';
+import { play as sound, wake, muted, setMuted, music, setMusic, theme, inMatch, tuneState } from './sound.js?v=2701010333';
 
 const $ = id => document.getElementById(id), el = (tag, text, cls) => { const e = document.createElement(tag); if (text != null) e.textContent = text; if (cls) e.className = cls; return e; };
 const SCREENS = ['home', 'menu', 'sign', 'online', 'list', 'lobby', 'hud', 'over', 'ask'], show = id => { for (const s of SCREENS) $(s).hidden = s !== id; $('arms').hidden = $('locked').hidden = true; };
@@ -257,6 +257,7 @@ function frame(now) {
   view.frame(dt); if (G && !$('hud').hidden) { $('arrow').style.visibility = Math.hypot(G.w.wind.x, G.w.wind.z) < 0.05 ? 'hidden' : ''; $('arrow').setAttribute('transform', `rotate(${(view.windTurn() * 57.3).toFixed(1)})`); } if (view.frozen !== cine) { cine = view.frozen; $('hud').classList.toggle('cine', cine); note('kill', cine ? 'time stops' : 'time goes on'); }
 }
 addEventListener('pagehide', () => { if (!moving && room && room.net) room.net.close(); });
+document.fonts && document.fonts.load('30px "Lilita One"').then(() => { if (G) G.w.players.forEach(p => view.tag(p)); }).catch(() => {});
 
 shownMap = 'coveday'; view.open(newMatch(7, 'cove', [])); requestAnimationFrame(frame);
 if (/^(localhost|127\.)/.test(location.hostname)) window.game = { view, solo, prepare, get G() { return G; }, get room() { return room; }, tuneState };      // for the tests
