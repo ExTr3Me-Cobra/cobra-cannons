@@ -1,5 +1,5 @@
 // Every sound but the song is made here, so there are no other sound files. Nothing plays before the first tap: browsers do not allow it.
-import { note } from './diag.js?v=2701010425';
+import { note } from './diag.js?v=2701010442';
 // Songs (tools/song.js): one for the menu and one for each map, loaded when needed. Each file holds half a second of itself before and after one
 // full round, so the jump back is never heard. Here: the seconds of one round.
 export const ROUNDS = { menu: 69.888, cove: 47.52, twins: 51.2, ring: 53.76, isles: 55.2, ridge: 51.2, volcano: 52.8 }; const LEAD = 0.5;
@@ -64,5 +64,7 @@ export const play = {
   /** Time stands still: the music sinks away, a long breath, a heart beating, and a rise into the hit. */
   slowmo(long) { hush = performance.now() + long * 1000; fade(); setTimeout(fade, long * 1000 + 60); noise(0.9, 0.5, 2600, 90); tone(210, 42, 0.9, 0.5); for (let t = 0.7; t < long - 0.4; t += 0.72) { tone(62, 40, 0.16, 0.9, 'sine', t); tone(56, 36, 0.18, 0.6, 'sine', t + 0.2); } setTimeout(() => noise(0.7, 0.35, 120, 3200), Math.max(0, long - 0.7) * 1000); },
   rumble() { noise(1.3, 0.9, 260, 60); tone(48, 70, 1.1, 0.5); },
+  dud() { tone(190, 120, 0.22, 0.25, 'triangle'); tone(140, 80, 0.3, 0.25, 'triangle', 0.16); },
+  tease() { for (let i = 0; i < 8; i++) tone(420 + i * 55, 440 + i * 55, 0.07, 0.14, 'square', i * 0.13); },
   tick() { tone(1200, 900, 0.03, 0.08, 'square'); },
 };

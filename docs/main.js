@@ -1,14 +1,14 @@
 // The screens, the controls, and what each device does with what the host tells it.
-import { machine } from './slots.js?v=2701010425';
-import { WEAPONS, INSTANT, weapon, MAPS, SKIES, COLORS, GUIDES, path, newMatch, unpack, MAX_PITCH, lowest, points } from './sim.js?v=2701010425';
-import { note, pic, vitals, send as sendLog, on as logOn, setOn as setLog, BUILD } from './diag.js?v=2701010425';
-import { keepAwake, awakeState } from './awake.js?v=2701010425';
-import { freshen, newer, fetched, moveTo, settled, carry, carried } from './update.js?v=2701010425';
-import { View } from './view.js?v=2701010425';
-import { Host } from './host.js?v=2701010425';
-import { isPrivate, roomName, opens, HostRoom, joinRoom, takeLink, openRooms, sweepLeft, signIn, signedIn, who, invite, hasKey, canOnline, device, VERSION } from './net.js?v=2701010425';
-import { fill, inApp, ios, needsHome, addHome, keepInvite, keptInvite } from './home.js?v=2701010425';
-import { play as sound, wake, muted, setMuted, music, setMusic, theme, inMatch, tuneState } from './sound.js?v=2701010425';
+import { machine } from './slots.js?v=2701010442';
+import { WEAPONS, INSTANT, weapon, MAPS, SKIES, COLORS, GUIDES, path, newMatch, unpack, MAX_PITCH, lowest, points } from './sim.js?v=2701010442';
+import { note, pic, vitals, send as sendLog, on as logOn, setOn as setLog, BUILD } from './diag.js?v=2701010442';
+import { keepAwake, awakeState } from './awake.js?v=2701010442';
+import { freshen, newer, fetched, moveTo, settled, carry, carried } from './update.js?v=2701010442';
+import { View } from './view.js?v=2701010442';
+import { Host } from './host.js?v=2701010442';
+import { isPrivate, roomName, opens, HostRoom, joinRoom, takeLink, openRooms, sweepLeft, signIn, signedIn, who, invite, hasKey, canOnline, device, VERSION } from './net.js?v=2701010442';
+import { fill, inApp, ios, needsHome, addHome, keepInvite, keptInvite } from './home.js?v=2701010442';
+import { play as sound, wake, muted, setMuted, music, setMusic, theme, inMatch, tuneState } from './sound.js?v=2701010442';
 
 const $ = id => document.getElementById(id), el = (tag, text, cls) => { const e = document.createElement(tag); if (text != null) e.textContent = text; if (cls) e.className = cls; return e; };
 const SCREENS = ['home', 'menu', 'sign', 'online', 'list', 'lobby', 'hud', 'over', 'ask'], show = id => { for (const s of SCREENS) $(s).hidden = s !== id; $('arms').hidden = $('locked').hidden = true; };
@@ -170,7 +170,7 @@ function luck(m) {
   const p = G.w.players.find(p => p.id === m.p), by = m.r ? m.win - m.bet : 0; p.gold += by; for (const q of [G.shown, ...queue]) { if (!q || !by) continue; if (q.t === 'turn' && q.p === m.p) q.gold += by; if (q.t === 'shot') q.now.players.find(x => x.id === m.p).gold += by; }
   if (m.p === room.me) { G.unseen = m.win || 0; slots.result(m); } else if (m.r && m.win >= m.bet * 8) feed(p.name + ' wins ' + m.win + ' gold at the slots!'); people();
 }
-const slots = machine({ gold: () => { const p = G && G.w.players.find(p => p.id === room.me); return p ? Math.max(0, p.gold - (G.unseen || 0)) : 0; }, bet: n => tell({ t: 'bet', n }), shown: (m, seen) => { if (!G) return; G.unseen = 0; people(); if (m && !seen) feed('Slots: ' + (m.win ? '+' + m.win : '-' + m.bet) + ' gold'); } });
+const slots = machine({ gold: () => { const p = G && G.w.players.find(p => p.id === room.me); return p ? Math.max(0, p.gold - (G.unseen || 0)) : 0; }, bet: n => tell({ t: 'bet', n }), shown: (m, seen) => { if (!G) return; G.unseen = 0; people(); const me = G.w.players.find(p => p.id === room.me); if (me && weapon(G.arm).cost > me.gold) { G.arm = 'ball'; controls(); } if (m && !seen) feed('Slots: ' + (m.win ? '+' + m.win : '-' + m.bet) + ' gold'); } });
 $('gamble').onclick = () => { slots.toggle(); note('slots', slots.open ? 'open' : 'closed'); };
 function next() {
   while (queue.length && G) {
@@ -179,7 +179,7 @@ function next() {
     if (m.t === 'aim') { if (!(m.p === room.me && G.turn === room.me)) { view.aim(m.p, m.yaw, m.pitch); G.theirs = m.s ? { q: m.q, w: m.w } : null; } }
     else if (m.t === 'turn') {
       G.turn = m.p; G.ends = Date.now() + m.left; G.w.wind = m.wind; p.gold = m.gold; if (m.spawn) { Object.assign(p, { hp: 100 }); delete p.down; view.arrive(p, m.spawn); } G.state = m.p === room.me ? 'aim' : 'wait'; view.mode = 'aim'; view.focus = m.p; view.above = false; view.seen = null; G.theirs = null; sentAs = '';
-      if (G.state === 'aim') { const c = view.cannons.get(room.me); G.yaw = c.yaw; G.pitch = c.pitch; turnBy(0, 0); if (weapon(G.arm).cost > p.gold) G.arm = 'ball'; sound.turn(); if (navigator.vibrate) try { navigator.vibrate(60); } catch (e) {} banner('Your turn'); } else banner(p.name + '\'s turn'); people(); controls();
+      if (G.state === 'aim') { const c = view.cannons.get(room.me); G.yaw = c.yaw; G.pitch = c.pitch; turnBy(0, 0); if (weapon(G.arm).cost > p.gold) G.arm = 'ball'; sound.turn(); if (navigator.vibrate) try { navigator.vibrate(60); } catch (e) {} if (!slots.open) banner('Your turn'); } else banner(p.name + '\'s turn'); people(); controls();
     } else if (m.t === 'shot') {
       G.state = 'show'; G.by = m.o.by; G.shown = m; G.turn = null; const by = G.w.players.find(p => p.id === m.o.by), c = view.cannons.get(by.id); view.aim(by.id, m.yaw, m.pitch); c.yaw = m.yaw; c.pitch = m.pitch; by.gold -= weapon(m.o.w).cost; controls(); if (m.o.w !== 'ball') feed(by.name + (by.name === 'You' ? ' use ' : ' uses ') + weapon(m.o.w).name);
       view.above = false; if (by.id === room.me) { const b = m.o.ev.find(e => e.k === 'ball'); if (b) { const q = b.pts, n = q.length; view.flag({ x: q[n - 3], z: q[n - 1] }); G.lastDeg = degOf(m.yaw, m.pitch); } } view.show(m.o, told); view.photo(180, d => pic('shot ' + m.o.w, d), 1); view.run.done = () => { if (!G) return; G.shown = null; settle(m.now); note('sum', sum()); next(); };
@@ -207,7 +207,7 @@ function people() {
 }
 function controls() { const a = weapon(G.arm), mine = G.state === 'aim'; $('ctl').style.visibility = mine ? '' : 'hidden'; $('deg').hidden = $('sights').hidden = !mine; $('arm').children[0].textContent = a.name; $('arm').children[1].textContent = a.cost ? a.cost + ' gold' : 'Free'; $('pow').style.visibility = INSTANT.has(a.kind) ? 'hidden' : ''; $('fire').textContent = INSTANT.has(a.kind) ? 'Use' : 'Fire'; $('mark').hidden = G.last == null; $('mark').style.left = (G.last ?? 0) * 100 + '%'; showPower(); if (!mine) $('arms').hidden = true; }
 function trigger() {
-  if (!G || !$('arms').hidden || !$('ask').hidden) return; const a = weapon(G.arm);
+  if (!G || slots.open || !$('arms').hidden || !$('ask').hidden) return; const a = weapon(G.arm);
   if (G.state === 'aim') { view.above = false; if (INSTANT.has(a.kind)) return send(0); G.last = G.power; send(G.power); }
 }
 function send(power) { G.state = 'sent'; controls(); tell({ t: 'fire', yaw: G.yaw, pitch: G.pitch, power, w: G.arm }); }
@@ -281,7 +281,7 @@ function frame(now) {
     const left = G.turn ? Math.max(0, Math.ceil((G.ends - Date.now()) / 1000)) : -1; if (left !== clockWas) { clockWas = left; $('clock').textContent = left + ' s'; $('clock').style.visibility = left < 0 ? 'hidden' : ''; $('clock').style.color = left < 11 ? '#ff9a8a' : ''; if (G.state === 'aim' && left < 6 && left > 0) sound.tick(); if (left === 0 && G.state === 'aim') { G.state = 'wait'; controls(); banner('Too slow!'); } }
     const { x, z } = G.w.wind; $('wind').lastElementChild.textContent = Math.round(Math.hypot(x, z) * 10); view.drawMap($('map').firstChild, G.turn);
   }
-  slots.frame(!!G && !!room && !$('hud').hidden && (G.state === 'wait' && !!G.turn && G.turn !== room.me || G.state === 'show' && G.by !== room.me));
+  const live = !!G && !!room && !$('hud').hidden; slots.frame(live && (G.state === 'wait' && !!G.turn && G.turn !== room.me || G.state === 'show' && G.by !== room.me), live); { const on = live && slots.open && G.state === 'aim'; if ($('yours').hidden === on) $('yours').hidden = !on; }
   view.magnify = G && G.state === 'aim' && !view.sights ? pinched : 1;
   view.frame(dt); if (G && !$('hud').hidden) { $('arrow').style.visibility = Math.hypot(G.w.wind.x, G.w.wind.z) < 0.05 ? 'hidden' : ''; $('arrow').setAttribute('transform', `rotate(${(view.windTurn() * 57.3).toFixed(1)})`); } if (view.frozen !== cine) { cine = view.frozen; $('hud').classList.toggle('cine', cine); note('kill', cine ? 'time stops' : 'time goes on'); }
 }

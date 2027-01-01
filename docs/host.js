@@ -1,6 +1,6 @@
 // Runs a match: whose turn it is, what a shot does, who has won. It runs on one device, the host's (also when playing alone against
 // the computer), and tells every device, its own included, through [tell].
-import { kill, KILL_S, newMatch, unpack, pack, standing, fire, think, weapon, SKIES, TURN_MS, MAX_PITCH, MIN_PITCH, lowest, spin, pays } from './sim.js?v=2701010425';
+import { kill, KILL_S, newMatch, unpack, pack, standing, fire, think, weapon, SKIES, TURN_MS, MAX_PITCH, MIN_PITCH, lowest, spin, pays } from './sim.js?v=2701010442';
 const num = (v, a, b) => typeof v === 'number' && Number.isFinite(v) ? Math.max(a, Math.min(b, v)) : null;
 export class Host {
   constructor(seats, { map, lives, skill = 1, teams = false, sky = 'any' }, tell, from = null) { this.tell = tell; this.skill = skill; this.w = from ? unpack(from.d) : newMatch(Math.random() * 4294967296 >>> 0, map, seats, { lives, teams: teams && seats.length === 4, sky: sky === 'any' ? SKIES[Math.random() * SKIES.length | 0][0] : sky }); this.away = new Set(); this.tries = {}; this.n = from ? from.n : 0; if (from) { this.last = from.last; this.tries = from.tries; } this.turn = null; this.timers = new Set(); }
@@ -32,9 +32,9 @@ export class Host {
     if (yaw == null || low == null || power == null || arm.cost > p.gold) return; const pitch = Math.max(low, lowest(this.w, p, yaw));
     this.turn = null; this.calm(); const o = fire(this.w, id, yaw, pitch, power, arm.id); this.tell({ t: 'shot', yaw, pitch, o, now: standing(this.w) }); this.after(o.end * 1000 + 700 + (kill(o) ? KILL_S * 1000 : 0), () => this.next());
   }
-  /** Someone who is watching puts gold into the slot machine. Everyone is told, so every screen has the same gold. */
+  /** Someone puts gold into the slot machine, while watching or with the machine still open on the own turn. Everyone is told, so every screen has the same gold. */
   bet(id, m) {
-    const p = this.w.players.find(p => p.id === id), now = Date.now(), n = m.n; if (!p) return; if (this.over || this.turn === id || !Number.isInteger(n) || n < 1 || n > p.gold || now - (this.spun?.[id] || 0) < 900) return this.tell({ t: 'slot', p: id });
+    const p = this.w.players.find(p => p.id === id), now = Date.now(), n = m.n; if (!p) return; if (this.over || !Number.isInteger(n) || n < 1 || n > p.gold || now - (this.spun?.[id] || 0) < 900) return this.tell({ t: 'slot', p: id });
     (this.spun ||= {})[id] = now; const r = spin(), win = n * pays(r); p.gold += win - n; this.tell({ t: 'slot', p: id, r, bet: n, win });
   }
   gone(id) { this.away.add(id); if (this.turn === id) { this.calm(); this.after(2500, () => this.next()); } }

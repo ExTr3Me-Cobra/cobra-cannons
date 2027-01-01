@@ -303,5 +303,7 @@ export function think(w, id, skill = 1, tries = 0, r = Math.random) {
 /** The symbols: name, how many of the 20 stops on a reel it has, what three pay and what two pay, times the bet. */
 export const SYMBOLS = [['cobra', 1, 50, 6], ['skull', 2, 25, 3], ['chest', 3, 12, 2], ['rum', 4, 8, 2], ['anchor', 5, 5, 1], ['swords', 5, 4, 1]], STOPS = SYMBOLS.flatMap(([, n], i) => Array(n).fill(i));
 export const spin = (r = Math.random) => [0, 1, 2].map(() => STOPS[Math.floor(r() * STOPS.length)]);
+/** How big a show a result gets: 0 nothing, 1 the bet back, 2 a small win, 3 a big one, 4 a huge one, 5 the jackpot. */
+export const tier = times => times >= 50 ? 5 : times >= 12 ? 4 : times >= 4 ? 3 : times > 1 ? 2 : times ? 1 : 0;
 /** How many times the bet comes back: all three alike, two alike anywhere, or nothing. */
 export function pays([a, b, c]) { if (a === b && b === c) return SYMBOLS[a][2]; const two = a === b || a === c ? a : b === c ? b : null; return two == null ? 0 : SYMBOLS[two][3]; }

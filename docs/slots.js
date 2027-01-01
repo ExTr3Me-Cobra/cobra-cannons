@@ -1,7 +1,7 @@
 // The slot machine for whoever is watching. The host's device draws the symbols and does the sums (spin and pays in sim.js); every screen only shows them.
 // It is played with the gold of the match and nothing else.
-import { SYMBOLS } from './sim.js?v=2701010425';
-import { play as sound } from './sound.js?v=2701010425';
+import { SYMBOLS, tier } from './sim.js?v=2701010442';
+import { play as sound } from './sound.js?v=2701010442';
 const PICS = [      // in the order of SYMBOLS
   '<path d="M14 50c-8-4-6-13 3-13h17c7 0 7-8 0-9-8-1-13-5-13-12C21 7 28 3 35 3c9 0 15 6 15 13 0 5-3 8-7 9 9 2 13 7 13 13 0 9-8 13-17 13Z" fill="#37c65a"/><path d="M26 15h6M40 15h6" stroke-width="4"/><path d="M36 23v8m0 0-4 5m4-5 4 5" stroke="#ff3d2e" stroke-width="2.500" fill="none"/>',
   '<path d="m7 41 46 14M53 41 7 55" stroke="#1b2136" stroke-width="9" stroke-linecap="round"/><path d="m7 41 46 14M53 41 7 55" stroke="#f4ecd8" stroke-width="6" stroke-linecap="round"/><path d="M15 25c0-22 30-22 30 0 0 8-2 11-5 13v8H20v-8c-3-2-5-5-5-13Z" fill="#fffaf0"/><path d="M4 21C14 19 13 4 30 4s16 15 26 17c-8 6-44 6-52 0Z" fill="#2b3350"/><circle cx="23.500" cy="30" r="4" fill="#1b2136"/><path d="M33 28h9v5c-2 3-7 3-9 0Z" fill="#1b2136"/><path d="M26 41v5m4-5v5m4-5v5" fill="none"/><circle cx="30" cy="13" r="3.500" fill="#ffc52e"/>',
@@ -12,6 +12,31 @@ const PICS = [      // in the order of SYMBOLS
 PICS[5] = PICS[5].replace(' id="c"', '') + PICS[5].replace(' id="c"', ' transform="matrix(-1 0 0 1 60 0)"');      // two cutlasses, crossed
 const pic = i => `<svg viewBox="0 0 60 60" aria-hidden="true"><g stroke="#1b2136" stroke-width="1.500" stroke-linejoin="round">${PICS[i]}</g></svg>`;
 const $ = id => document.getElementById(id);
+/** The game's own gold coins, flying over everything: [n] of them from a spot, or falling from the top as rain. Some of them go to the gold counter. */
+const coins = (() => {
+  let list = [], on = false, was = 0; const c = () => $('coins');
+  const size = () => { const k = c(), d = Math.min(2, devicePixelRatio || 1), w = k.clientWidth, h = k.clientHeight; if (k.width !== Math.round(w * d) || k.height !== Math.round(h * d)) { k.width = Math.round(w * d); k.height = Math.round(h * d); } const g = k.getContext('2d'); g.setTransform(d, 0, 0, d, 0, 0); g.clearRect(0, 0, w, h); return [g, w, h]; };
+  const draw = (g, p) => { const w = Math.abs(Math.cos(p.spin)), r = p.r; g.save(); g.translate(p.x, p.y); g.rotate(p.lean); g.scale(Math.max(0.12, w), 1); g.fillStyle = '#b9811a'; g.beginPath(); g.arc(0, 0, r, 0, 7); g.fill(); g.fillStyle = '#ffd23e'; g.beginPath(); g.arc(0, 0, r * 0.62, 0, 7); g.fill(); g.strokeStyle = '#1b2136'; g.lineWidth = Math.max(1, r * 0.14); g.beginPath(); g.arc(0, 0, r, 0, 7); g.stroke(); if (w > 0.85) { g.fillStyle = 'rgba(255,255,255,.75)'; g.beginPath(); g.arc(-r * 0.25, -r * 0.28, r * 0.16, 0, 7); g.fill(); } g.restore(); };
+  const go = now => {
+    const dt = Math.min(0.04, (now - was) / 1000), [g, , h] = size(), to = $('gold').getBoundingClientRect(), tx = to.left + 19, ty = to.top + to.height / 2; was = now;
+    for (const p of list) {
+      if ((p.wait -= dt) > 0) continue; p.age += dt; p.spin += p.turn * dt;
+      if (p.home && p.age > p.home) { const f = Math.min(1, (p.age - p.home) / 0.55), e = f * f; p.hx ??= p.x; p.hy ??= p.y; p.x = p.hx + (tx - p.hx) * e; p.y = p.hy + (ty - p.hy) * e - Math.sin(f * 3.14) * 30; if (f >= 1) { p.gone = true; const b = $('gold'); b.classList.remove('more'); void b.offsetWidth; b.classList.add('more'); } }
+      else { p.vy += 1100 * dt; p.x += p.vx * dt; p.y += p.vy * dt; if (p.y > h + 40) p.gone = true; }
+      draw(g, p);
+    }
+    list = list.filter(p => !p.gone); if (list.length) requestAnimationFrame(go); else { on = false; c().hidden = true; }
+  };
+  return {
+    get n() { return list.length; }, stop() { list = []; },
+    burst(n, { x, y, power = 520, long = 0.25, big = 11, home = 0.5, rain = false }) {
+      c().hidden = false; for (let i = 0; i < n && list.length < 260; i++) { const a = (Math.random() - 0.5) * 1.5, v = power * (0.55 + Math.random() * 0.6); list.push({ x: rain ? Math.random() * innerWidth : x + (Math.random() - 0.5) * 60, y: rain ? -20 : y, vx: rain ? (Math.random() - 0.5) * 60 : Math.sin(a) * v * 0.8, vy: rain ? 60 + Math.random() * 160 : -Math.cos(a) * v, r: big * (0.75 + Math.random() * 0.5), spin: Math.random() * 6, turn: 6 + Math.random() * 9, lean: (Math.random() - 0.5) * 0.9, age: 0, wait: Math.random() * long, home: !rain && Math.random() < home ? 0.55 + Math.random() * 0.35 : 0 }); }
+      if (!on) { on = true; was = performance.now(); requestAnimationFrame(go); }
+    },
+  };
+})();
+/** The show for each size of win. */
+const SHOWS = [null, null, ['Winner!', 16], ['Big win!', 42], ['Huge win!', 80], ['Jackpot!', 130]];
 /** [gold]: how much the player has now. [bet]: asks the host for a spin. [shown]: the reels have stopped, so the gold may be shown. */
 export function machine({ gold, bet, shown }) {
   let open = false, part = 0.25, busy = false, began = 0, due = [], lastGold = -1; const reels = [...$('reels').children], any = () => Math.floor(Math.random() * 6);
@@ -21,6 +46,17 @@ export function machine({ gold, bet, shown }) {
   const stop = (i, s) => { const r = reels[i]; r.classList.remove('turning'); r.firstChild.innerHTML = [any(), s, any(), any(), any(), any(), any(), any()].map(pic).join(''); void r.offsetWidth; r.classList.add('landed'); r.dataset.is = SYMBOLS[s][0]; if (began && open) later(560, () => sound.tick()); };      // rolls on past a few more, slower and slower, and stops on [s]
   reels.forEach((r, i) => { r.append(document.createElement('div')); stop(i, [0, 2, 1][i]); });
   const say = (t, win = false) => { $('luck').textContent = t; $('slots').classList.toggle('won', win); };
+  let after = []; const clear = () => { after.forEach(clearTimeout); after = []; $('slots').dataset.show = ''; $('prize').hidden = true; for (const r of reels) r.classList.remove('hit', 'tease'); };
+  const celebrate = m => {
+    const t = tier(m.win / m.bet), then = (ms, f) => after.push(setTimeout(f, ms)), b = $('reels').getBoundingClientRect(), at = { x: b.left + b.width / 2, y: b.top + b.height * 0.4 }; $('slots').dataset.show = t;
+    if (!t) return sound.dud(); const best = m.r.find((s, i) => m.r.indexOf(s) !== i || m.r.lastIndexOf(s) !== i); m.r.forEach((s, i) => { if (s === best) reels[i].classList.add('hit'); });
+    if (t === 1) { coins.burst(4, { ...at, power: 380, home: 1 }); sound.coin(); return then(1400, clear); }
+    const [words, n] = SHOWS[t]; $('prize').hidden = false; $('prize').firstChild.textContent = words; $('prize').lastChild.textContent = '+' + m.win; coins.burst(n, { ...at, power: 480 + t * 70, long: t * 0.25, big: 9 + t });
+    if (t === 2) sound.coin(); else sound.win(); for (let i = 1; i < t; i++) then(i * 260, () => sound.coin()); if (navigator.vibrate) try { navigator.vibrate(Array(t).fill([60, 40]).flat()); } catch (e) {}
+    if (t >= 4) for (let i = 0; i < (t === 5 ? 7 : 3); i++) then(300 + i * 480, () => { coins.burst(26, { rain: true, long: 0.5, big: 13 }); sound.coin(); });
+    if (t === 5) for (const ms of [1300, 2600]) then(ms, () => { sound.win(); sound.broadside(); coins.burst(50, { ...at, power: 820, long: 0.4, big: 13 }); });
+    then([0, 0, 1700, 2500, 3400, 5200][t], clear);
+  };
   const set = v => { part = Math.max(0, Math.min(1, v)); label(); };
   $('stake').oninput = () => set($('stake').value / 1000); $('stakeAll').onclick = () => set(1); $('stakeHalf').onclick = () => set(0.5);
   for (const [id, by] of [['stakeLess', -10], ['stakeMore', 10]]) $(id).onclick = () => { const g = gold(); if (g > 0) set((Math.min(g, Math.max(10, Math.ceil((stake() + by) / 10) * 10))) / g); };
@@ -32,18 +68,19 @@ export function machine({ gold, bet, shown }) {
   const let_go = ev => { if (!pull || ev.pointerId !== pull.id) return; if (!pull.done && !busy) { say(gold() < 1 ? 'No gold left.' : 'Pull it all the way down!'); crank.classList.add('hint'); } pull = null; swing(); }; for (const t of ['pointerup', 'pointercancel', 'lostpointercapture']) crank.addEventListener(t, let_go);
   crank.onclick = ev => { if (ev.detail === 0 && !busy) { go(); put(1); swing(); } };      // from the keyboard
   const over = () => { busy = false; calm(); label(); };
-  const go = () => { const n = stake(); if (busy || n < 1) return; busy = true; began = performance.now(); say('Good luck!'); label(); sound.clang(); if (navigator.vibrate) try { navigator.vibrate(25); } catch (e) {} for (const r of reels) { r.classList.remove('landed'); r.firstChild.innerHTML = [0, 1, 2, 3, 4, 5, 0, 1, 2].map(i => pic((i * 5 + 2) % 6)).join(''); r.classList.add('turning'); } bet(n);
+  const go = () => { const n = stake(); if (busy || n < 1) return; busy = true; clear(); began = performance.now(); say('Good luck!'); label(); sound.clang(); if (navigator.vibrate) try { navigator.vibrate(25); } catch (e) {} for (const r of reels) { r.classList.remove('landed'); r.firstChild.innerHTML = [0, 1, 2, 3, 4, 5, 0, 1, 2].map(i => pic((i * 5 + 2) % 6)).join(''); r.classList.add('turning'); } bet(n);
     later(6000, () => { reels.forEach((r, i) => stop(i, [0, 2, 1][i])); say('No answer. Nothing was bet.'); shown(); over(); }); };
   return {
-    /** Each picture: [can] is whether the player is watching right now. When the own turn comes the machine goes away by itself. */
-    frame(can) { if ($('gamble').hidden === can) $('gamble').hidden = !can; if (!can && open) this.toggle(false); if (open && !busy && gold() !== lastGold) label(); },
-    toggle(on = !open) { open = on; document.body.classList.toggle('bets', on); $('slots').inert = !on; $('gamble').setAttribute('aria-expanded', on); $('gamble').lastChild.textContent = on ? 'Close' : 'Gamble'; if (on) { if (!busy) { say('Pull the crank!'); crank.classList.add('hint'); } label(); } },
-    get open() { return open; }, get busy() { return busy; },
+    /** Each picture: [can] is whether the player is watching right now, [live] whether a match is on the screen. An open machine stays until the player closes it, also on the own turn. */
+    frame(can, live) { if (!live && open) this.toggle(false); const see = can || open; if ($('gamble').hidden === see) $('gamble').hidden = !see; if (open && !busy && gold() !== lastGold) label(); },
+    toggle(on = !open) { open = on; if (!on) clear(); document.body.classList.toggle('bets', on); $('slots').inert = !on; $('gamble').setAttribute('aria-expanded', on); $('gamble').lastChild.textContent = on ? 'Close' : 'Gamble'; if (on) { if (!busy) { say('Pull the crank!'); crank.classList.add('hint'); } label(); } },
+    celebrate, get coins() { return coins.n; }, get open() { return open; }, get busy() { return busy; },
     /** What the host drew. */
     result(m) { calm(); if (!m.r) { reels.forEach((r, i) => stop(i, [0, 2, 1][i])); say('That bet did not count.'); shown(); return over(); }
-      const wait = Math.max(0, 700 - (performance.now() - began)); m.r.forEach((s, i) => later(wait + i * (380), () => stop(i, s)));
-      later(wait + 1700, () => { const up = m.win - m.bet; say(up > 0 ? 'You win ' + m.win + ' gold!' : m.win ? 'You get your ' + m.win + ' back.' : 'Nothing this time.', up > 0); if (open) { if (up > 0) { m.win >= m.bet * 8 ? sound.win() : sound.coin(); } } shown(m, open); over(); }); },
+      const wait = Math.max(0, 700 - (performance.now() - began)); const near = m.r[0] === m.r[1] ? 1100 : 0; m.r.forEach((s, i) => later(wait + i * 380 + (i === 2 ? near : 0), () => { if (i === 2) reels[2].classList.remove('tease'); stop(i, s); }));
+      if (near) later(wait + 1150, () => { reels[2].classList.add('tease'); if (open) sound.tease(); });      // two alike already: the last one takes its time
+      later(wait + 1700 + near, () => { const up = m.win - m.bet; say(up > 0 ? 'You win ' + m.win + ' gold!' : m.win ? 'You get your ' + m.win + ' back.' : 'Nothing this time.', up > 0); if (open) celebrate(m); shown(m, open); over(); }); },
     /** A new match, or none any more. */
-    reset() { calm(); if (busy) { reels.forEach((r, i) => stop(i, [0, 2, 1][i])); busy = false; } this.toggle(false); },
+    reset() { calm(); clear(); coins.stop(); if (busy) { reels.forEach((r, i) => stop(i, [0, 2, 1][i])); busy = false; } this.toggle(false); },
   };
 }
