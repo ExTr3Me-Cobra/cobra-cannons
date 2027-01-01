@@ -38,8 +38,8 @@ function boards(s, w, n) {
     }
     for (let j = 0; j < 10; j++) { const f = j / 5 - 1, g = f + 1 / 5; if (broke(um, 'd' + j)) continue; put([at(u0, b0 * f, top + 0.03, h), at(u1, b1 * f, top + 0.03, h), at(u1, b1 * g, top + 0.03, h), at(u0, b0 * g, top + 0.03, h)], DECK, [[u0 * long / 6.4, b0 * f / 3.2], [u1 * long / 6.4, b1 * f / 3.2], [u1 * long / 6.4, b1 * g / 3.2], [u0 * long / 6.4, b0 * g / 3.2]], base(um, (b0 + b1) * (f + g) / 4 * 0.9)); }
   }
-  // the ribs, seen where boards are gone: they hold a little longer, and stand alone in the break
-  for (let u = -0.93; u < 0.95; u += 0.085) { const near = gap != null && Math.abs(u - gap) < 0.1, h = split(u), b = wide(u) - 0.18, tall = near ? -3 + r() * 2.5 : tier(u) - 0.1, d = 0.17 / long; if (b < 0.6) continue; for (const e of [-1, 1]) { const ys = [tall, mix(tall, -6.5, 0.3), mix(tall, -6.5, 0.6), mix(tall, -6.5, 0.82), -6.5], k = base(u, e * Math.max(0, b - 1)); for (let j = 0; j < 4; j++) { const a = ys[j], c = ys[j + 1], p = (y, du, o) => at(u + du, e * (b * slim(y) - o), y, h); box(p(a, -d, 0.3), p(a, d, 0.3), p(c, d, 0.3), p(c, -d, 0.3), DARK, k); box(p(a, d, 0), p(a, d, 0.3), p(c, d, 0.3), p(c, d, 0), DARK, k); box(p(a, -d, 0), p(a, -d, 0.3), p(c, -d, 0.3), p(c, -d, 0), DARK, k); if (!near) for (let z = out.length - 3; z < out.length; z++) out[z].y -= 1.6; } } }
+  // the ribs, seen where boards are gone
+  for (let u = -0.93; u < 0.95; u += 0.085) { const near = gap != null && Math.abs(u - gap) < 0.1; if (near) continue; const h = split(u), b = wide(u) - 0.18, tall = tier(u) - 0.1, d = 0.17 / long; if (b < 0.6) continue; for (const e of [-1, 1]) { const ys = [tall, mix(tall, -6.5, 0.3), mix(tall, -6.5, 0.6), mix(tall, -6.5, 0.82), -6.5], k = base(u, e * Math.max(0, b - 1)); for (let j = 0; j < 4; j++) { const a = ys[j], c = ys[j + 1], p = (y, du, o) => at(u + du, e * (b * slim(y) - o), y, h); box(p(a, -d, 0.3), p(a, d, 0.3), p(c, d, 0.3), p(c, -d, 0.3), DARK, k); box(p(a, d, 0), p(a, d, 0.3), p(c, d, 0.3), p(c, d, 0), DARK, k); box(p(a, -d, 0), p(a, -d, 0.3), p(c, -d, 0.3), p(c, -d, 0), DARK, k); } } }
   const sh = u => split(u), flat = (u, v0, v1, y0, y1, c, k) => box(at(u, v0, y1, sh(u)), at(u, v1, y1, sh(u)), at(u, v1, y0, sh(u)), at(u, v0, y0, sh(u)), c, k);
   // the stern: boards, two rows of windows with gold around them, and the cabin under the poop with a door
   const bs = wide(-1); for (const [a, d] of [[3.2, 2.1], [2.1, 0.9], [0.9, -0.8], [-0.8, -2.8], [-2.8, -5], [-5, -7.5]]) for (let j = 0; j < 4; j++) { const f = j / 2 - 1, g = f + 0.5; put([at(-1, bs * f * slim(a), a, 0), at(-1, bs * g * slim(a), a, 0), at(-1, bs * g * slim(d), d, 0), at(-1, bs * f * slim(d), d, 0)], a > 2.5 ? band : WOOD, [[f * 0.6, a / 3.2], [g * 0.6, a / 3.2], [g * 0.6, d / 3.2], [f * 0.6, d / 3.2]], base(-0.97, bs * (f + g) / 2 * 0.8)); }
@@ -108,7 +108,7 @@ export class Built {
     const { N, stuff, deck, hold } = this.w, whole = n => Math.abs(h[n] - deck[n]) < 0.12, core = this.core ||= stuff.map((v, n) => { if (!v) return 0; const t = this.w.sand && !Number.isNaN(this.w.sand[n]) ? 2 : 1; for (let b = -t; b <= t; b++) for (let a = -t; a <= t; a++) if (!stuff[n + a + b * N]) return 0; return 1; });
     const { sand } = this.w;
     return n => { if (!stuff[n]) return h[n]; if (sand && !Number.isNaN(sand[n])) return whole(n) ? sand[n] : h[n];      /* a ship is hollow, with sand in it */
-       if (!whole(n)) return core[n] || h[n] < hold[n] || h[n] > deck[n] ? h[n] : hold[n] + (h[n] - hold[n]) * 0.2;      /* at the face only a little, or it would bulge out */ if (core[n]) for (let b = -3; b <= 3; b++) for (let a = -3; a <= 3; a++) { const m = n + a + b * N; if (stuff[m] && h[m] < deck[m] - 0.12) return deck[n] - 0.3; } return Math.min(hold[n] - 0.05, deck[n] - 0.7); };
+       if (!whole(n)) return h[n]; if (core[n]) { let y = Infinity; for (const d of [0, 1, -1, N, -N, N + 1, N - 1, 1 - N, -1 - N]) y = Math.min(y, deck[n + d]); return y - 0.3; }      /* it is solid: behind stones that are gone there is rubble, up to just under the top */ return Math.min(hold[n] - 0.05, deck[n] - 0.7); };
   }
   /** After a change to the ground: whatever it touches, without what is gone. Without [e]: all of them. */
   set(e) { for (const q of this.all) if (!e || !e.r || Math.hypot(e.x - q.s.x, e.z - q.s.z) < q.s.long + e.r + 2) this.#make(q); }
@@ -125,8 +125,24 @@ export class Built {
     const loose = left.filter((o, i) => !seen[i]); if (!q.free) { q.free = new Set(loose); return; }
     return loose.length ? left.filter((o, i) => seen[i] || q.free.has(o)) : left;
   }
+  /** All the spots of the ground that hold a piece: it goes as soon as one of them does (what is left beside it: #stubs). */
+  #spots(o) {
+    if (o.on) return o.on; const { N, HALF, stuff } = this.w, on = new Set([o.k]), [A, B, E, F] = o.p; for (const u of [0.12, 0.5, 0.88]) for (const v of [0.12, 0.5, 0.88]) { const [x, z] = [0, 2].map(a => (A[a] * (1 - u) + B[a] * u) * (1 - v) + (F[a] * (1 - u) + E[a] * u) * v), k = Math.round((z + HALF) / 0.8) * N + Math.round((x + HALF) / 0.8); if (stuff[k]) on.add(k); } return o.on = [...on];
+  }
+  /** Beside a hole: what still stands there spot by spot, as balls find it, where the board or the stone over it is gone. It lies just under those that are left. */
+  #stubs(q, P, C, U) {
+    const { N, HALF, h, deck, stuff, sand, hull, hold } = this.w, ship = q.s.wide != null, kind = ship ? 2 : 1; if (!ship && q !== this.all.find(o => o.s === q.s)) return;      /* (a fort is two meshes: the stones have these) */
+    const R = q.s.long + 2, i0 = Math.max(4, Math.floor((q.s.x - R + HALF) / 0.8)), i1 = Math.min(N - 5, Math.ceil((q.s.x + R + HALF) / 0.8)), j0 = Math.max(4, Math.floor((q.s.z - R + HALF) / 0.8)), j1 = Math.min(N - 5, Math.ceil((q.s.z + R + HALF) / 0.8)), gone = n => stuff[n] === kind && h[n] < deck[n] - 0.12, near = new Set();
+    for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) { const k = j * N + i; if (gone(k)) for (let b = -3; b <= 3; b++) for (let a = -3; a <= 3; a++) { const n = k + a + b * N; if (stuff[n] === kind && !gone(n)) near.add(n); } }
+    const quad = (a, b, c, d, col, u) => { for (const p of [a, d, c, a, c, b]) { P.push(...p); C.push(...col); U.push((u ? p[0] + p[2] : p[0]) / 3.3, (u ? p[1] : p[2]) / 3.2); } };
+    for (const k of near) {
+      if (!ship && [1, -1, N, -N, N + 1, N - 1, 1 - N, -1 - N].every(d => stuff[k + d])) continue; const x = (k % N) * 0.8 - HALF, z = Math.floor(k / N) * 0.8 - HALF, e = 0.4, v = 0.85 + ((k * 7919) % 31) / 200, top = ship ? [0.42 * v, 0.27 * v, 0.14 * v] : [0.5 * v, 0.47 * v, 0.4 * v], side = top.map(c => c * 0.55), y = h[k] - 0.04, low = ship ? hull[k] & 2 ? sand[k] : y - 0.5 : hold[k];
+      quad([x - e, y, z - e], [x + e, y, z - e], [x + e, y, z + e], [x - e, y, z + e], top); if (ship && !(hull[k] & 2)) quad([x - e, low, z - e], [x + e, low, z - e], [x + e, low, z + e], [x - e, low, z + e], side);
+      for (const [d, a, b] of [[1, [e, -e], [e, e]], [-1, [-e, -e], [-e, e]], [N, [-e, e], [e, e]], [-N, [-e, -e], [e, -e]]]) { const n = k + d; if (!stuff[n] || (!gone(n) && !(ship && hull[k] & 2 && !(hull[n] & 2)))) continue; quad([x + a[0], y, z + a[1]], [x + b[0], y, z + b[1]], [x + b[0], low, z + b[1]], [x + a[0], low, z + a[1]], side, true); }
+    }
+  }
   #make(q) {
-    const { m, b } = q, { h, deck, stuff } = this.w, P = [], C = [], U = [], left = b.filter(({ k, y }) => !(stuff[k] && h[k] < deck[k] - 0.12 && y > h[k] + 0.1)); if (!q.free && left.length < b.length) this.#held(q, b, deck);      /* as it was built nothing hangs in the air: what this finds then it cannot judge */ for (const o of left.length < b.length ? this.#held(q, left, h) : left) { for (const i of [0, 3, 2, 0, 2, 1]) { P.push(...o.p[i]); U.push(...o.t[i]); for (const c of o.c) C.push(c * c); } }
+    const { m, b } = q, { h, deck, stuff } = this.w, P = [], C = [], U = [], left = b.filter(o => this.#spots(o).every(k => !(stuff[k] && h[k] < deck[k] - 0.12 && o.y > h[k] + 0.1))); if (!q.free && left.length < b.length) this.#held(q, b, deck);      /* as it was built nothing hangs in the air: what this finds then it cannot judge */ for (const o of left.length < b.length ? this.#held(q, left, h) : left) { for (const i of [0, 3, 2, 0, 2, 1]) { P.push(...o.p[i]); U.push(...o.t[i]); for (const c of o.c) C.push(c * c); } } this.#stubs(q, P, C, U);
     m.geometry.dispose(); const g = m.geometry = new T.BufferGeometry(); for (const [name, a, n] of [['position', P, 3], ['color', C, 3], ['uv', U, 2]]) g.setAttribute(name, new T.BufferAttribute(new Float32Array(a), n)); g.computeVertexNormals();
   }
 }

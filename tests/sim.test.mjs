@@ -196,3 +196,9 @@ test('ships are hollow: a shot on the deck goes through the boards to the sand i
 test('nothing grows through a deck or a wall, and the forts have a yard without a keep', () => {
   for (const map of ['wreck', 'fort']) for (let s = 1; s < 6; s++) { const w = newMatch(s, map, seats(2)), on = p => w.stuff[Math.round((p.z + w.HALF) / S.CELL) * w.N + Math.round((p.x + w.HALF) / S.CELL)]; assert.ok(w.palms.every(p => p.m || !on(p)), map); for (let k = 0; k < w.h.length; k++) if (w.stuff[k]) assert.ok(w.deck[k] > w.hold[k]); assert.deepEqual(unpack(pack(w)).h, w.h); if (map === 'fort') for (const x of [-48, 48]) for (let a = -12; a <= 12; a += 2) for (let b = -12; b <= 12; b += 2) assert.ok(!on({ x: x + a, z: b }), 'the yard is open'); }
 });
+test('a ship is hollow for balls too: in through a broken side, under the deck to the far side; the deck and the sides stop them from both directions', () => {
+  let n = 0; for (const seed of [1, 2, 3, 7]) { const w = newMatch(seed, 'wreck', seats(2)); for (const f of w.fleet.filter(f => f.gap == null)) {
+    const s = Math.sin(f.a), c = Math.cos(f.a), at = (u, v) => [f.x + s * u + c * v, f.z + c * u - s * v], [x, z] = at(1, 0), k = S_(w, x, z); if (!(w.stuff[k] === 2 && !w.hull[k] && w.deck[k] - w.sand[k] > 2.2)) continue; n++;
+    const mid = w.deck[k] - 1.2; assert.ok(!w.solid(x, mid, z), 'room under the deck'); assert.ok(w.solid(x, w.deck[k] - 0.2, z, 0, w.deck[k] + 0.3), 'from above it holds'); assert.ok(w.solid(x, w.deck[k] - 0.3, z, 0, mid), 'and from below'); assert.ok(w.solid(x, mid, z, 0, w.deck[k] + 0.2), 'nothing slips through at speed'); assert.ok(w.solid(x, w.sand[k] - 0.8, z));
+    for (const e of [-1, 1]) { let wall = 0; for (let v = 0; v < f.wide + 1; v += 0.01) { const [a, b] = at(1, v * e); if (w.solid(a, mid, b)) wall += 0.01; } assert.ok(wall > S.SPEED_MAX * S.STEP, 'a side to hit from inside ' + wall); } } } assert.ok(n > 12, n + '');
+});
