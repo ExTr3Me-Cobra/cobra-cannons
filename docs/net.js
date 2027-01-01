@@ -2,7 +2,7 @@
 // storage: its name (who) is only read, as a suggestion, and its key (libKey) is never touched. The key is never on the page itself.
 // Phones find each other through small files in the game's own private library, on a branch of its own, and then talk directly.
 const REPO = 'ExTr3Me-Cobra/cobra-cannons-library', BRANCH = 'rooms', ROOM_AGE = 45 * 60000;
-export const VERSION = 1;
+export const VERSION = 2;
 const ICE = { iceServers: [{ urls: 'stun:stun.l.google.com:19302' }, { urls: 'stun:stun.cloudflare.com:3478' }] };
 const wait = ms => new Promise(ok => setTimeout(ok, ms)), box = (() => { try { localStorage.x_ = '1'; localStorage.removeItem('x_'); return localStorage; } catch (e) { return {}; } })();
 /** Online play needs the game's own site: elsewhere (a preview) nothing asks for the key. */

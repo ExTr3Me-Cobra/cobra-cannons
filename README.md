@@ -2,7 +2,7 @@
 
 **Play:** https://extr3me-cobra.github.io/cobra-cannons/ (playing with friends needs a key)
 
-A 3D turn-based cannon duel for 1 to 4 players on islands that blow apart. It runs in the browser, on phones and PCs, and they
+A 3D turn-based cannon duel for 1 to 4 players (everyone for themselves, or two against two) on islands that blow apart. It runs in the browser, on phones and PCs, and they
 can play each other. The name is a working title. Inspired by an old pirate artillery game; the code, art and sound here are our own.
 
 ## What is where
@@ -11,7 +11,10 @@ can play each other. The name is a working title. Inspired by an old pirate arti
   * `sim.js`: the rules (ground, shots, weapons, damage, gold, computer players). No graphics, no network.
   * `host.js`: runs a match (turns, time limit, winner). Only on the host's device.
   * `net.js`: signing in, rooms, and links between devices.
-  * `view.js`: the 3D picture. `sound.js`: the sounds. `main.js` and `index.html`: screens and controls.
+  * `view.js`: the 3D picture. `sound.js`: the sounds.
+  * `music.mp3`: the song, our own, written as notes in `tools/song.js` and played into the file by `node tools/music.mjs`.
+  * `home.js`: on a phone's browser, the page that says how to put the game on the Home Screen. Computers never see it.
+  * `main.js` and `index.html`: screens and controls.
   * `lib/three.js`: the parts of three.js (MIT licence, `lib/LICENSE`) the game uses, made by `tools/three.sh`.
 * `tests/`: `node --test tests/sim.test.mjs` for the rules; with Playwright, `node tests/solo.mjs <folder for pictures>` and
   `node tests/online.mjs duel`, `four` or `back` (coming back to a match) with a stand-in for the library.
@@ -24,4 +27,4 @@ files in the private repository `cobra-cannons-library`, on its `rooms` branch, 
 one repository with "Contents: Read and write". It is this game's own: Cobra Keys has another, and neither touches the other's. An invite link is
 the game's address followed by `#key=THE_KEY`. There is no relay server: two devices on strict networks may not connect.
 
-Raise `VERSION` in `net.js` when a change makes old and new copies unable to play together.
+Before every push run `sh tools/stamp.sh`, so phones never mix old and new files. Raise `VERSION` in `net.js` when a change makes old and new copies unable to play together.

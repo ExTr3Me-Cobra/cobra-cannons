@@ -1,9 +1,9 @@
 // Runs a match: whose turn it is, what a shot does, who has won. It runs on one device, the host's (also when playing alone against
 // the computer), and tells every device, its own included, through [tell].
-import { newMatch, pack, standing, fire, think, weapon, TURN_MS, MAX_PITCH, MIN_PITCH } from './sim.js';
+import { newMatch, pack, standing, fire, think, weapon, SKIES, TURN_MS, MAX_PITCH, MIN_PITCH } from './sim.js?v=2701010050';
 const num = (v, a, b) => typeof v === 'number' && Number.isFinite(v) ? Math.max(a, Math.min(b, v)) : null;
 export class Host {
-  constructor(seats, { map, lives, skill = 1 }, tell) { this.tell = tell; this.skill = skill; this.w = newMatch(Math.random() * 4294967296 >>> 0, map, seats, { lives }); this.away = new Set(); this.tries = {}; this.n = 0; this.turn = null; this.timers = new Set(); }
+  constructor(seats, { map, lives, skill = 1, teams = false, sky = 'any' }, tell) { this.tell = tell; this.skill = skill; this.w = newMatch(Math.random() * 4294967296 >>> 0, map, seats, { lives, teams: teams && seats.length === 4, sky: sky === 'any' ? SKIES[Math.random() * SKIES.length | 0][0] : sky }); this.away = new Set(); this.tries = {}; this.n = 0; this.turn = null; this.timers = new Set(); }
   after(ms, f) { const t = setTimeout(() => { this.timers.delete(t); if (!this.shut) f(); }, ms); this.timers.add(t); }
   calm() { for (const t of this.timers) clearTimeout(t); this.timers.clear(); }
   start() { this.tell({ t: 'start', d: pack(this.w) }); this.last = Math.floor(Math.random() * this.w.players.length); this.after(2600, () => this.next()); }
@@ -11,7 +11,8 @@ export class Host {
   again() { return [{ t: 'start', d: pack(this.w) }, ...(this.turn ? [{ ...this.said, left: Math.max(0, this.ends - Date.now()) }] : [])]; }
   next() {
     this.calm(); const all = this.w.players, up = this.w.alive();
-    if (up.length < 2 || !up.some(p => !p.bot && !this.away.has(p.id))) { this.over = true; this.turn = null; return this.tell({ t: 'over', p: up.length === 1 ? up[0].id : null }); }
+    const sides = this.w.sides();
+    if (sides.length < 2 || !all.some(p => !p.bot && !this.away.has(p.id))) { this.over = true; this.turn = null; return this.tell({ t: 'over', team: sides.length === 1 ? sides[0] : null }); }
     do this.last = (this.last + 1) % all.length; while (all[this.last].lives <= 0);
     const p = all[this.last]; this.turn = p.id; if (this.n++ >= all.length) p.gold += 50; if (this.n % all.length === 1) this.w.blow();
     this.ends = Date.now() + TURN_MS; this.said = { t: 'turn', p: p.id, n: this.n, gold: p.gold, wind: this.w.wind, left: TURN_MS }; this.tell(this.said);
