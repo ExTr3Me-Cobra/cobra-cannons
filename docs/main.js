@@ -1,16 +1,16 @@
 // The screens, the controls, and what each device does with what the host tells it.
-import { machine } from './slots.js?v=2701011749';
-import { cost, WEAPONS, INSTANT, weapon, MAPS, MEDIUM, LARGE, SKIES, COLORS, path, newMatch, decoy, unpack, MAX_PITCH, lowest, points } from './sim.js?v=2701011749';
-import { note, pic, vitals, send as sendLog, on as logOn, setOn as setLog, BUILD } from './diag.js?v=2701011749';
-import { keepAwake, awakeState } from './awake.js?v=2701011749';
-import { freshen, newer, fetched, moveTo, settled, carry, carried } from './update.js?v=2701011749';
-import { View } from './view.js?v=2701011749';
-import { Host } from './host.js?v=2701011749';
-import { isPrivate, roomName, opens, HostRoom, joinRoom, takeLink, openRooms, sweepLeft, signIn, signedIn, who, invite, hasKey, canOnline, device, VERSION } from './net.js?v=2701011749';
-import { bells, enlist, people as crewOf, send as sendInvite, allow } from './invite.js?v=2701011749';
-import { skinStart } from './skin.js?v=2701011749';
-import { fill, inApp, ios, needsHome, addHome, keepInvite, keptInvite, tall } from './home.js?v=2701011749';
-import { play as sound, wake, muted, setMuted, music, setMusic, theme, inMatch, tuneState } from './sound.js?v=2701011749';
+import { machine } from './slots.js?v=2701011757';
+import { cost, WEAPONS, INSTANT, weapon, MAPS, MEDIUM, LARGE, SKIES, COLORS, path, newMatch, decoy, unpack, MAX_PITCH, lowest, points } from './sim.js?v=2701011757';
+import { note, pic, vitals, send as sendLog, on as logOn, setOn as setLog, BUILD } from './diag.js?v=2701011757';
+import { keepAwake, awakeState } from './awake.js?v=2701011757';
+import { freshen, newer, fetched, moveTo, settled, carry, carried } from './update.js?v=2701011757';
+import { View } from './view.js?v=2701011757';
+import { Host } from './host.js?v=2701011757';
+import { isPrivate, roomName, opens, HostRoom, joinRoom, takeLink, openRooms, sweepLeft, signIn, signedIn, who, invite, hasKey, canOnline, device, VERSION } from './net.js?v=2701011757';
+import { bells, enlist, people as crewOf, send as sendInvite, allow } from './invite.js?v=2701011757';
+import { skinStart } from './skin.js?v=2701011757';
+import { fill, inApp, ios, needsHome, addHome, keepInvite, keptInvite, tall } from './home.js?v=2701011757';
+import { play as sound, wake, muted, setMuted, music, setMusic, theme, inMatch, tuneState } from './sound.js?v=2701011757';
 
 const $ = id => document.getElementById(id), el = (tag, text, cls) => { const e = document.createElement(tag); if (text != null) e.textContent = text; if (cls) e.className = cls; return e; };
 const SCREENS = ['home', 'menu', 'sign', 'online', 'list', 'lobby', 'hud', 'over', 'ask'], show = id => { for (const s of SCREENS) $(s).hidden = s !== id; $('arms').hidden = $('locked').hidden = $('alms').hidden = $('guests').hidden = $('bell').hidden = true; };
@@ -355,9 +355,9 @@ function guide() {
   const a = weapon(G.arm), mine = G.state === 'aim', me = mine && G.w.players.find(p => p.id === room.me);
   if (!mine && view.sights && G.theirs && typeof G.theirs.q === 'number') {      // looking along with someone: their dots too
     const t = G.theirs, c = view.cannons.get(G.turn), by = G.w.players.find(p => p.id === G.turn); G.saw = G.saw == null ? t.q : G.saw + (t.q - G.saw) * 0.25;
-    return view.dots(!by || INSTANT.has(weapon(t.w).kind) ? [] : path(G.w, by, c.yaw, c.tilt ?? c.pitch, G.saw, t.w, 0.8));
+    return view.dots(!by || INSTANT.has(weapon(t.w).kind) ? [] : path(G.w, by, c.yaw, c.tilt ?? c.pitch, G.saw, t.w, 14));
   }
-  G.saw = null; view.dots(!me || INSTANT.has(a.kind) ? [] : path(G.w, me, G.yaw, G.pitch, G.power, G.arm, 0.8));
+  G.saw = null; view.dots(!me || INSTANT.has(a.kind) ? [] : path(G.w, me, G.yaw, G.pitch, G.power, G.arm, 14));
 }
 function frame(now) {
   requestAnimationFrame(frame); drawnAt = performance.now(); const dt = (now - screenAt) / 1000; screenAt = now;
