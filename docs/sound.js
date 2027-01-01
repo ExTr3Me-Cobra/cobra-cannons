@@ -1,5 +1,5 @@
 // Every sound but the song is made here, so there are no other sound files. Nothing plays before the first tap: browsers do not allow it.
-import { note } from './diag.js?v=2701010148';
+import { note } from './diag.js?v=2701010159';
 // The song (tools/song.js) is one file. It holds half a second of itself before and after one full round, so the jump back is never heard.
 const ROUND = 64 * 6 * 0.182, LEAD = 0.5;
 let heard = -1, heardAt = 0, song = null, ctx = null, tune = null, tuneOut = null, calm = false, making = false, out = null, hiss = null;
@@ -15,7 +15,8 @@ export function wake() {
   } catch (e) { note('sound', e); }
 }
 export let music = true; try { music = localStorage.cannonMusic !== '0'; } catch (e) {}
-const level = () => music ? calm ? 0.2 : 0.4 : 0;
+let hush = 0;
+const level = () => music ? performance.now() < hush ? 0.05 : calm ? 0.2 : 0.4 : 0;
 async function startTune() {
   if (!ctx || tune || making || !music) return; making = true;
   try { if (!song) { const got = await (await fetch('music.mp3')).arrayBuffer(); song = await new Promise((ok, no) => ctx.decodeAudioData(got, ok, no)); } const buf = song; tuneOut = ctx.createGain(); tuneOut.gain.value = 0; tuneOut.connect(ctx.destination); tune = ctx.createBufferSource(); tune.buffer = buf; tune.loop = true; tune.loopStart = LEAD; tune.loopEnd = LEAD + ROUND; tune.connect(tuneOut); tune.start(0, LEAD); fade(); note('sound', 'music started'); } catch (e) { note('sound', 'no music: ' + e.message); } making = false;
@@ -42,6 +43,8 @@ export const play = {
   clang() { [1210, 1730, 2590].forEach(f => tone(f, f * 0.99, 0.5, 0.16, 'triangle')); noise(0.1, 0.4, 6000, 2000); },
   broadside() { for (let i = 0; i < 7; i++) setTimeout(() => { noise(0.4, 0.35, 900, 80); tone(85, 32, 0.35, 0.35); }, i * 130); },
   thunder() { setTimeout(() => noise(1.9, 0.5, 420, 40), 500 + Math.random() * 900); },
+  /** Time stands still: the music sinks away, a long breath, a heart beating, and a rise into the hit. */
+  slowmo(long) { hush = performance.now() + long * 1000; fade(); setTimeout(fade, long * 1000 + 60); noise(0.9, 0.5, 2600, 90); tone(210, 42, 0.9, 0.5); for (let t = 0.7; t < long - 0.4; t += 0.72) { tone(62, 40, 0.16, 0.9, 'sine', t); tone(56, 36, 0.18, 0.6, 'sine', t + 0.2); } setTimeout(() => noise(0.7, 0.35, 120, 3200), Math.max(0, long - 0.7) * 1000); },
   rumble() { noise(1.3, 0.9, 260, 60); tone(48, 70, 1.1, 0.5); },
   tick() { tone(1200, 900, 0.03, 0.08, 'square'); },
 };

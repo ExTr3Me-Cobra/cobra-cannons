@@ -1,7 +1,7 @@
 // Draws the island, the sea, the cannons and the explosions, and shows the list of events the host sends (see sim.js).
 import * as T from './lib/three.js';
-import { N, SIZE, CELL, HALF, COLORS, heading, rng, INSTANT, weapon } from './sim.js?v=2701010148';
-import { play as sound } from './sound.js?v=2701010148';
+import { N, SIZE, CELL, HALF, COLORS, heading, rng, INSTANT, weapon, kill, KILL_S } from './sim.js?v=2701010159';
+import { play as sound } from './sound.js?v=2701010159';
 
 // The three kinds of weather: the sky from top to horizon, the three layers of a cloud, the haze, the light, and the sea (shallow, deep).
 const LOOKS = {
@@ -170,7 +170,7 @@ export class View {
   aim(id, yaw, pitch) { const c = this.cannons.get(id); if (c) { c.toYaw = yaw; c.toPitch = pitch; } }
 
   // ------------------------------------------------ showing a shot
-  show(shot, told) { this.run = { ...shot, t: 0, at: 0, told }; this.balls = []; this.mode = 'shot'; this.focus = null; const from = this.cannons.get(shot.by); if (from) this.way = [Math.sin(from.yaw), Math.cos(from.yaw)]; this.watch = INSTANT.has(weapon(shot.w).kind) ? shot.by : null; }      // with nothing flying, the camera stays with the cannon
+  show(shot, told) { this.run = { ...shot, t: 0, at: 0, told, kill: kill(shot) }; this.balls = []; this.mode = 'shot'; this.focus = null; const from = this.cannons.get(shot.by); if (from) this.way = [Math.sin(from.yaw), Math.cos(from.yaw)]; this.watch = INSTANT.has(weapon(shot.w).kind) ? shot.by : null; }      // with nothing flying, the camera stays with the cannon
   #event(e) {
     const w = this.w, p = e.p && w.players.find(p => p.id === e.p), c = e.p && this.cannons.get(e.p);
     if (e.k === 'ball') { const m = new T.Mesh(new T.SphereGeometry(e.kind === 'roller' ? 0.5 : 0.36, 14, 10), e.kind === 'rocket' || e.kind === 'broad' ? new T.MeshLambertMaterial({ color: 0xd8262c }) : e.kind === 'drill' ? new T.MeshPhongMaterial({ color: 0xa9b4c2, shininess: 90 }) : e.kind === 'warp' ? new T.MeshBasicMaterial({ color: 0xb070ff }) : new T.MeshPhongMaterial({ color: 0x23262e, shininess: 80 })); m.castShadow = true; this.stage.add(m); this.balls.push({ m, e, from: this.run.t, puff: 0 }); }
@@ -207,8 +207,25 @@ export class View {
   }
 
   // ------------------------------------------------ every picture
+  /** True while time stands still before a killing shot lands. */
+  get frozen() { const k = this.run && this.run.kill; return !!k && k.f != null && k.f < 1; }
+  /** How fast time goes: almost not at all while the camera goes once around the ball and the cannon it is about to hit. */
+  #pace(raw) {
+    const r = this.run, k = r && r.kill; if (!k || k.f >= 1) return 1;
+    if (k.f == null) {
+      if (r.t >= k.at || r.t + raw < k.at) return 1; this.#play(Math.max(0, k.at - r.t)); if (this.run !== r) return 1; const c = this.cannons.get(k.p), ball = r.ev.filter(e => e.k === 'ball' && e.pts.length > 5).map(e => e.pts.slice(Math.max(0, Math.min(e.pts.length / 3 - 1, Math.round((k.at - e.t) * 30))) * 3).slice(0, 3)).sort((a, b) => Math.hypot(a[0] - k.x, a[2] - k.z) - Math.hypot(b[0] - k.x, b[2] - k.z))[0] || [k.x, k.y, k.z];
+      k.mid = V((ball[0] + c.x) / 2, Math.max((ball[1] + c.y + 1) / 2, c.y + 0.8), (ball[2] + c.z) / 2); k.wide = Math.max(7.5, Math.hypot(ball[0] - c.x, ball[2] - c.z) * 1.1 + 5); k.f = 0; k.from = Math.atan2(this.eye.x - k.mid.x, this.eye.z - k.mid.z); k.far = Math.hypot(this.eye.x - k.mid.x, this.eye.z - k.mid.z); k.high = this.eye.y; k.look = this.look.clone(); sound.slowmo(KILL_S);
+    }
+    k.f = Math.min(1, k.f + Math.min(raw, 0.25) / KILL_S); return 0.035;
+  }
+  /** Once around, then it stays there and watches what happens. */
+  #killCamera(k, dt) {
+    const f = k.f, turn = f * f * (3 - 2 * f), near = Math.min(1, f * 5), a = k.from + turn * Math.PI * 2, away = mix(k.far, k.wide, near * near * (3 - 2 * near)), m = k.mid; k.a = a; const x = m.x + Math.sin(a) * away, z = m.z + Math.cos(a) * away; let y = m.y + 2.6;
+    for (const q of [0.35, 0.65, 1]) y = Math.max(y, m.y + (this.w.at(mix(m.x, x, q), mix(m.z, z, q)) + 1.4 - m.y) / q);      // over a hill that would stand in the way
+    y = Math.min(y, m.y + 14); k.high = f < 1 ? mix(k.high, y, 1 - Math.exp(-7 * dt)) : mix(k.high, y + 2, 1 - Math.exp(-2 * dt)); this.eye.set(x, Math.max(k.high, this.w.at(x, z) + 1.2), z); k.look.lerp(m, 1 - Math.exp(-9 * dt)); this.look.copy(k.look);
+  }
   frame(dt) {
-    const raw = dt; dt = Math.min(dt, 0.05); this.time += dt; if (this.run) this.#play(Math.min(raw, 0.25));      // keeps to real time on a slow phone too, or its replays fall behind the match
+    const raw = dt, pace = this.#pace(raw); dt = Math.min(dt, 0.05) * pace; this.time += dt; if (this.run) this.#play(Math.min(raw, 0.25) * pace);      // keeps to real time on a slow phone too, or its replays fall behind the match
    
     // A phone that cannot keep up gets a less sharp picture, then no shadows.
     this.slow = raw > 0.03 && raw < 0.5 ? this.slow + 1 : Math.max(0, this.slow - 2); if (this.slow > 60) { this.slow = 0; if (this.sharp > 1) { this.sharp = Math.max(1, this.sharp - 0.4); this.fit(); } else if (this.sun.castShadow) this.sun.castShadow = false; }
@@ -221,7 +238,7 @@ export class View {
     for (const b of this.bits) { b.age += dt; const f = b.age / b.life, s = b.s; if (f >= 1) { s.visible = false; continue; } b.vy -= b.g * dt; if (!b.g) { const k = 1 - 1.8 * dt; b.vx *= k; b.vy *= k; b.vz *= k; } s.position.x += b.vx * dt; s.position.y += b.vy * dt; s.position.z += b.vz * dt; s.scale.setScalar(mix(b.a, b.b, Math.sqrt(f))); s.material.opacity = (b.g ? Math.min(1, 3 - 3 * f) : 1 - f * f) * Math.max(0, Math.min(1, (s.position.distanceTo(this.eye) - s.scale.x * 0.6) / 7));      // thin right at the camera, so smoke never fills the screen
       if (b.c2 !== b.c) s.material.color.set(b.c).lerp((this.tint ||= new T.Color()).set(b.c2), Math.min(1, f * 1.6)); }
     this.bits = this.bits.filter(b => b.s.visible);
-    this.#alive(dt); this.#camera(dt); this.water.material.uniforms.time.value = this.time; this.water.material.uniforms.eye.value.copy(this.cam.position); this.sky.position.copy(this.cam.position); this.gl.render(this.scene, this.cam);
+    this.#alive(dt); this.#camera(Math.min(raw, pace < 1 ? 0.25 : 0.05)); this.water.material.uniforms.time.value = this.time; this.water.material.uniforms.eye.value.copy(this.cam.position); this.sky.position.copy(this.cam.position); this.gl.render(this.scene, this.cam);
     if (this.snap && this.time >= this.snap.at) { const { wide, tell } = this.snap, from = this.gl.domElement, c = document.createElement('canvas'); this.snap = null; try { c.width = wide; c.height = Math.round(wide * from.height / from.width); c.getContext('2d').drawImage(from, 0, 0, c.width, c.height); tell(c.toDataURL('image/jpeg', 0.55)); } catch (e) {} }
   }
   /** A tower comes up out of the ground instead of just being there. Only the picture: the rules have it at full height at once. */
@@ -240,6 +257,7 @@ export class View {
     else if (c && this.mode !== 'spin') { const d = heading(c.yaw, 0), up = Math.max(0, c.pitch); eye = V(c.x - d.x * 8.2, c.y + 5, c.z - d.z * 8.2); look = V(c.x + d.x * 18, c.y + 1 + up * 5, c.z + d.z * 18); pace = 7; }
     else { const a = this.time * 0.07; eye = V(Math.sin(a) * 84, 30, Math.cos(a) * 84); look = V(0, 2, 0); pace = 2; }
     if (this.w) eye.y = Math.max(eye.y, this.w.at(eye.x, eye.z) + 1.8, 1.6);
+    const kc = this.run && this.run.kill; if (kc && kc.f != null) { this.#killCamera(kc, dt); eye = this.eye.clone(); look = this.look.clone(); }
     const k = 1 - Math.exp(-pace * dt); this.eye.lerp(eye, k); this.look.lerp(look, k); if (this.w) this.eye.y = Math.max(this.eye.y, this.w.at(this.eye.x, this.eye.z) + 1.2);
     this.shake = Math.max(0, this.shake - dt * 1.6); const s = this.shake * 0.5; this.cam.position.copy(this.eye).add(V((Math.random() - 0.5) * s, (Math.random() - 0.5) * s, (Math.random() - 0.5) * s)); this.cam.lookAt(this.look);
   }

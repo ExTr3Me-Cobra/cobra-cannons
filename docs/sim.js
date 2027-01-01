@@ -102,6 +102,13 @@ export function path(w, p, yaw, pitch, power, weaponId, secs) {
   for (let n = 1; n <= secs * 60; n++) { vy -= g * STEP; x += d.x * v * STEP; y += vy * STEP; z += d.z * v * STEP; const wet = w.liquid(x, z); if (y < (wet != null ? wet : w.at(x, z) + 0.2)) { out.push([x, y, z]); break; } if (n % 4 === 0) out.push([x, y, z]); }
   return out;
 }
+/** The moment a shot takes a life: just before the explosion that does it. null if it takes none, or not by an explosion. Every screen stops
+ *  time there for KILL_S seconds, and the host waits that much longer with the next turn. */
+export const KILL_S = 2.8;
+export function kill(o) {
+  const end = o.ev.find(e => e.k === 'lost' && o.ev.some(b => b.k === 'boom' && Math.abs(b.t - e.t) < 0.02)); if (!end) return null; const booms = o.ev.filter(e => e.k === 'boom' && Math.abs(e.t - end.t) < 0.02), b = booms[booms.length - 1];
+  return b.t < 0.3 ? null : { p: end.p, at: b.t - 0.15, x: b.x, y: b.y, z: b.z };
+}
 export function muzzle(p, yaw, pitch) { const d = heading(yaw, pitch); return { x: p.x + d.x * 2.2, y: p.y + 1.3 + d.y * 2.2, z: p.z + d.z * 2.2 }; }
 
 /** Sets up a fresh match: seats is [{ id, name, bot }]. */

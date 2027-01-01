@@ -22,7 +22,7 @@ export function pic(why, data) { if (on() && data && lines.filter(l => l[1] === 
 export const vitals = f => { vital = f; };
 
 // ---------------------------------------------------------------- picked up by itself
-addEventListener('error', ev => note('error', ev.error || (ev.target && ev.target.src ? 'could not load ' + ev.target.src : ev.message)), true);
+addEventListener('error', ev => { const el = ev.target, from = el && el !== window && (el.src || el.href || el.currentSrc || el.tagName); if (!from) note('error', ev.error || ev.message || 'an error without a description'); else if (el.tagName === 'SCRIPT') note('error', 'could not load ' + from); else note('web', ['GET ' + String(from).split(/[?#]/)[0], 'failed to load', 0]); }, true);
 addEventListener('unhandledrejection', ev => note('error', ev.reason || 'a promise failed'));
 for (const k of ['error', 'warn']) { const real = console[k]; console[k] = (...a) => { note('console', [k, ...a]); real.apply(console, a); }; }
 document.addEventListener('click', ev => { const b = ev.target.closest && ev.target.closest('button,a,[role=button],input,canvas'); if (b) note('tap', (b.id || '') + ' "' + (b.tagName === 'INPUT' ? '' : (b.innerText || '').slice(0, 40).replace(/\s+/g, ' ')) + '"'); }, true);
