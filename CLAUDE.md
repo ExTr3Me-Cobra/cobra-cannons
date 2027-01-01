@@ -39,4 +39,10 @@ Keep it that way when adding something:
 * Each room has a pirate name that follows from its folder (`roomName` in `net.js`).
 * Name and health are over each cannon, and fade to almost nothing while the middle of the screen is on them (`#fade` in `view.js`).
 * Lava: if the wall of the crater is lower than the lava after a shot, `World.spill` gives the spots it runs over (host only), sent as a `flow` event and kept as a `lava` edit: it stays on the ground (`molten`), shots go through it (also in the crater) and hit the ground below, singes the ground around, and the crater has less. The crater is a shaft of lava down to below the sea, so it only sinks to the lowest gap in its wall. Waves on the water are only a picture (`ripple` in `view.js`).
-* Sights (experimental): the button or V looks along the barrel on your own turn (`view.sights`); the middle of the screen is the way the shot leaves.
+* Aim: a cannon tilts with the ground (`seat` in `sim.js`) and yaw and pitch count from its own base; `points` gives the way in the world. The barrel goes down until it touches the ground (`lowest`), and up to MAX_PITCH. Picture, hitbox, dots, sights and shot all use these, never their own sums.
+* Sights: the button under Menu or V, on the own turn. A camera on the mouth of the barrel, tilted as the cannon is, no zoom. Whoever watches sees the same, with the dots (the `aim` message carries power and weapon).
+* Two fingers pinch nearer and further on the own turn, not in the sights.
+* The sea is shallow: there is ground a little below it everywhere (`BED`), also around the map. Water and lava never stop a shot; a cannon that gets into them is lost.
+* Slot machine: a Gamble button for whoever is watching, never on the own turn. It comes up to the middle and the game moves up over it (only moved, never drawn smaller). A crank to pull down, no start button, pirate pictures and the cobra, no table of prizes. Only gold of the match. The host draws (`Host.bet`, `spin` and `pays` in `sim.js`); a `slot` message does not wait in the queue (`luck` in `main.js`).
+* A phone stays upright: no landscape.
+* On an iPhone the page is shorter than the screen (`missing` in `home.js`): whatever reaches the bottom adds `--gap`, and the picture is made that much higher.

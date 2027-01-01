@@ -7,6 +7,7 @@ for f in docs/*.js tests/*.mjs; do node --check "$f" || touch "$T/bad"; done
 run rules node --test tests/sim.test.mjs & run pages node tests/solo.mjs "$PICS" &
 if [ "$1" != quick ]; then
   run log node tests/diag.mjs & run phone node tests/phone.mjs "$PICS" & wait
+  run extras node tests/extras.mjs "$PICS"
   for t in duel update four back; do run "online-$t" node tests/online.mjs $t & done
 fi
 wait; echo "pictures: $PICS"; [ ! -e "$T/bad" ]

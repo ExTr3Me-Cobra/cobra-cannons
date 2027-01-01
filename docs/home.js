@@ -3,6 +3,10 @@
 const $ = id => document.getElementById(id), ua = navigator.userAgent, SITE = location.origin + location.pathname.replace(/index\.html$/, '');
 export const ios = /iPhone|iPad|iPod/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1);
 export const inApp = () => navigator.standalone === true || ['standalone', 'fullscreen', 'minimal-ui'].some(m => matchMedia(`(display-mode: ${m})`).matches);
+/** From the Home Screen an iPhone (iOS 26 and later) says the page is shorter than the screen by the height of its status bar, and leaves a bar empty at
+ *  the bottom (WebKit bug 313800). This is how much is missing: everything is made that much longer (--gap). It also blurs what is right under the status bar, so there the top starts lower (--down). */
+export function missing() { if (!ios || !inApp() || innerWidth > innerHeight) return 0; const d = Math.max(screen.width, screen.height) - innerHeight; return d > 15 && d < 80 ? d : 0; }
+export const fill = () => { const d = missing(), s = document.documentElement.style; s.setProperty('--gap', d + 'px'); s.setProperty('--down', d ? '20px' : '0px'); return d; };
 const get = (box, k) => { try { return box[k] || ''; } catch (e) { return ''; } }, set = (box, k, v) => { try { if (v) box[k] = v; else box.removeItem(k); } catch (e) {} };
 let ask = null;      // the browser's own question, where it has one
 addEventListener('beforeinstallprompt', ev => { if (!/Android/.test(ua)) return; ev.preventDefault(); ask = ev; $('hNow').hidden = false; });

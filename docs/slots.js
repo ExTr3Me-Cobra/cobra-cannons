@@ -1,0 +1,49 @@
+// The slot machine for whoever is watching. The host's device draws the symbols and does the sums (spin and pays in sim.js); every screen only shows them.
+// It is played with the gold of the match and nothing else.
+import { SYMBOLS } from './sim.js?v=2701010425';
+import { play as sound } from './sound.js?v=2701010425';
+const PICS = [      // in the order of SYMBOLS
+  '<path d="M14 50c-8-4-6-13 3-13h17c7 0 7-8 0-9-8-1-13-5-13-12C21 7 28 3 35 3c9 0 15 6 15 13 0 5-3 8-7 9 9 2 13 7 13 13 0 9-8 13-17 13Z" fill="#37c65a"/><path d="M26 15h6M40 15h6" stroke-width="4"/><path d="M36 23v8m0 0-4 5m4-5 4 5" stroke="#ff3d2e" stroke-width="2.500" fill="none"/>',
+  '<path d="m7 41 46 14M53 41 7 55" stroke="#1b2136" stroke-width="9" stroke-linecap="round"/><path d="m7 41 46 14M53 41 7 55" stroke="#f4ecd8" stroke-width="6" stroke-linecap="round"/><path d="M15 25c0-22 30-22 30 0 0 8-2 11-5 13v8H20v-8c-3-2-5-5-5-13Z" fill="#fffaf0"/><path d="M4 21C14 19 13 4 30 4s16 15 26 17c-8 6-44 6-52 0Z" fill="#2b3350"/><circle cx="23.500" cy="30" r="4" fill="#1b2136"/><path d="M33 28h9v5c-2 3-7 3-9 0Z" fill="#1b2136"/><path d="M26 41v5m4-5v5m4-5v5" fill="none"/><circle cx="30" cy="13" r="3.500" fill="#ffc52e"/>',
+  '<path d="M8 27C8 8 52 8 52 27Z" fill="#a8652c"/><path d="M12 27c2-8 9-9 12-4 3-6 10-6 13 0 4-5 10-3 11 4Z" fill="#ffd23e"/><path d="M6 27h48v25H6Z" fill="#8a4f20"/><path d="M6 27h48v6H6ZM13 27h6v25h-6ZM41 27h6v25h-6Z" fill="#ffc52e"/><path d="M25 29h10v11H25Z" fill="#ffe28a"/><circle cx="30" cy="34" r="2" fill="#1b2136"/>',
+  '<path d="M25 3h10v6h-1v9c9 4 11 9 11 16v20H15V34c0-7 2-12 11-16V9h-1Z" fill="#2f8f5b"/><path d="M25 3h10v6H25Z" fill="#c98b4a"/><path d="M15 32h30v16H15Z" fill="#fff1c9"/><path d="M21 44v-8h4c3 0 3 4 0 4h-4m4 0 2 4M30 36v6c0 3 5 3 5 0v-6M38 44v-8l2 4 2-4v8" fill="none" stroke-width="1.800"/>',
+  '<path d="M30 16v38M18 25h24M7 36c2 12 12 18 23 18s21-6 23-18" fill="none" stroke="#1b2136" stroke-width="9" stroke-linecap="round"/><circle cx="30" cy="10" r="6" fill="none" stroke="#1b2136" stroke-width="8"/><path d="M30 16v38M18 25h24M7 36c2 12 12 18 23 18s21-6 23-18" fill="none" stroke="#6f8fc0" stroke-width="5.500" stroke-linecap="round"/><circle cx="30" cy="10" r="6" fill="none" stroke="#6f8fc0" stroke-width="4.500"/>',
+  '<g id="c"><path d="M6 5c20 4 32 16 37 33l-6 4C30 27 19 16 6 5Z" fill="#dfe6f5"/><path d="m32 45 13-11c4 4 3 9-1 11s-9 3-12 0Z" fill="#ffc52e"/><path d="m43 43 9 10" stroke="#1b2136" stroke-width="7" stroke-linecap="round"/><path d="m43 43 9 10" stroke="#a8652c" stroke-width="4" stroke-linecap="round"/></g>'];
+PICS[5] = PICS[5].replace(' id="c"', '') + PICS[5].replace(' id="c"', ' transform="matrix(-1 0 0 1 60 0)"');      // two cutlasses, crossed
+const pic = i => `<svg viewBox="0 0 60 60" aria-hidden="true"><g stroke="#1b2136" stroke-width="1.500" stroke-linejoin="round">${PICS[i]}</g></svg>`;
+const $ = id => document.getElementById(id);
+/** [gold]: how much the player has now. [bet]: asks the host for a spin. [shown]: the reels have stopped, so the gold may be shown. */
+export function machine({ gold, bet, shown }) {
+  let open = false, part = 0.25, busy = false, began = 0, due = [], lastGold = -1; const reels = [...$('reels').children], any = () => Math.floor(Math.random() * 6);
+  const stake = () => { const g = gold(); return part >= 1 ? g : Math.max(Math.min(10, g), Math.round(g * part / 10) * 10); };
+  const label = () => { const g = gold(), n = stake(); $('stake').value = Math.round(part * 1000); $('lever').setAttribute('aria-disabled', busy || g < 1); $('bet').textContent = 'BET ' + n; $('stakeAll').setAttribute('aria-pressed', part >= 1); lastGold = g; };
+  const later = (ms, f) => due.push(setTimeout(f, ms)), calm = () => { due.forEach(clearTimeout); due = []; };
+  const stop = (i, s) => { const r = reels[i]; r.classList.remove('turning'); r.firstChild.innerHTML = [any(), s, any(), any(), any(), any(), any(), any()].map(pic).join(''); void r.offsetWidth; r.classList.add('landed'); r.dataset.is = SYMBOLS[s][0]; if (began && open) later(560, () => sound.tick()); };      // rolls on past a few more, slower and slower, and stops on [s]
+  reels.forEach((r, i) => { r.append(document.createElement('div')); stop(i, [0, 2, 1][i]); });
+  const say = (t, win = false) => { $('luck').textContent = t; $('slots').classList.toggle('won', win); };
+  const set = v => { part = Math.max(0, Math.min(1, v)); label(); };
+  $('stake').oninput = () => set($('stake').value / 1000); $('stakeAll').onclick = () => set(1); $('stakeHalf').onclick = () => set(0.5);
+  for (const [id, by] of [['stakeLess', -10], ['stakeMore', 10]]) $(id).onclick = () => { const g = gold(); if (g > 0) set((Math.min(g, Math.max(10, Math.ceil((stake() + by) / 10) * 10))) / g); };
+  // The crank: it goes down with the finger, starts the reels when it is nearly at the bottom, and swings back up when it is let go.
+  const crank = $('lever'); let pull = null, at = 0, back = 0; const put = p => { at = p; crank.style.setProperty('--p', p.toFixed(3)); };
+  const swing = () => { cancelAnimationFrame(back); let v = 0, was = performance.now(); const go = now => { const dt = Math.min(0.03, (now - was) / 1000); was = now; v += (-260 * at - 17 * v) * dt; put(Math.max(0, at + v * dt)); if (at > 0.002 || Math.abs(v) > 0.05) back = requestAnimationFrame(go); else put(0); }; back = requestAnimationFrame(go); };
+  crank.onpointerdown = ev => { if (pull) return; cancelAnimationFrame(back); pull = { id: ev.pointerId, y: ev.clientY, from: at, done: false }; crank.classList.remove('hint'); try { crank.setPointerCapture(ev.pointerId); } catch (e) {} };
+  crank.onpointermove = ev => { if (!pull || ev.pointerId !== pull.id) return; const p = Math.max(0, pull.from + (ev.clientY - pull.y) / (crank.clientHeight - 38)), stiff = !pull.done && (busy || gold() < 1); put(stiff ? Math.min(0.12, p * 0.2) : Math.min(1, p)); if (!stiff && !pull.done && at > 0.75) { pull.done = true; go(); } };
+  const let_go = ev => { if (!pull || ev.pointerId !== pull.id) return; if (!pull.done && !busy) { say(gold() < 1 ? 'No gold left.' : 'Pull it all the way down!'); crank.classList.add('hint'); } pull = null; swing(); }; for (const t of ['pointerup', 'pointercancel', 'lostpointercapture']) crank.addEventListener(t, let_go);
+  crank.onclick = ev => { if (ev.detail === 0 && !busy) { go(); put(1); swing(); } };      // from the keyboard
+  const over = () => { busy = false; calm(); label(); };
+  const go = () => { const n = stake(); if (busy || n < 1) return; busy = true; began = performance.now(); say('Good luck!'); label(); sound.clang(); if (navigator.vibrate) try { navigator.vibrate(25); } catch (e) {} for (const r of reels) { r.classList.remove('landed'); r.firstChild.innerHTML = [0, 1, 2, 3, 4, 5, 0, 1, 2].map(i => pic((i * 5 + 2) % 6)).join(''); r.classList.add('turning'); } bet(n);
+    later(6000, () => { reels.forEach((r, i) => stop(i, [0, 2, 1][i])); say('No answer. Nothing was bet.'); shown(); over(); }); };
+  return {
+    /** Each picture: [can] is whether the player is watching right now. When the own turn comes the machine goes away by itself. */
+    frame(can) { if ($('gamble').hidden === can) $('gamble').hidden = !can; if (!can && open) this.toggle(false); if (open && !busy && gold() !== lastGold) label(); },
+    toggle(on = !open) { open = on; document.body.classList.toggle('bets', on); $('slots').inert = !on; $('gamble').setAttribute('aria-expanded', on); $('gamble').lastChild.textContent = on ? 'Close' : 'Gamble'; if (on) { if (!busy) { say('Pull the crank!'); crank.classList.add('hint'); } label(); } },
+    get open() { return open; }, get busy() { return busy; },
+    /** What the host drew. */
+    result(m) { calm(); if (!m.r) { reels.forEach((r, i) => stop(i, [0, 2, 1][i])); say('That bet did not count.'); shown(); return over(); }
+      const wait = Math.max(0, 700 - (performance.now() - began)); m.r.forEach((s, i) => later(wait + i * (380), () => stop(i, s)));
+      later(wait + 1700, () => { const up = m.win - m.bet; say(up > 0 ? 'You win ' + m.win + ' gold!' : m.win ? 'You get your ' + m.win + ' back.' : 'Nothing this time.', up > 0); if (open) { if (up > 0) { m.win >= m.bet * 8 ? sound.win() : sound.coin(); } } shown(m, open); over(); }); },
+    /** A new match, or none any more. */
+    reset() { calm(); if (busy) { reels.forEach((r, i) => stop(i, [0, 2, 1][i])); busy = false; } this.toggle(false); },
+  };
+}

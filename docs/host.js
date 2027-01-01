@@ -1,6 +1,6 @@
 // Runs a match: whose turn it is, what a shot does, who has won. It runs on one device, the host's (also when playing alone against
 // the computer), and tells every device, its own included, through [tell].
-import { kill, KILL_S, newMatch, unpack, pack, standing, fire, think, weapon, SKIES, TURN_MS, MAX_PITCH, MIN_PITCH } from './sim.js?v=2701010354';
+import { kill, KILL_S, newMatch, unpack, pack, standing, fire, think, weapon, SKIES, TURN_MS, MAX_PITCH, MIN_PITCH, lowest, spin, pays } from './sim.js?v=2701010425';
 const num = (v, a, b) => typeof v === 'number' && Number.isFinite(v) ? Math.max(a, Math.min(b, v)) : null;
 export class Host {
   constructor(seats, { map, lives, skill = 1, teams = false, sky = 'any' }, tell, from = null) { this.tell = tell; this.skill = skill; this.w = from ? unpack(from.d) : newMatch(Math.random() * 4294967296 >>> 0, map, seats, { lives, teams: teams && seats.length === 4, sky: sky === 'any' ? SKIES[Math.random() * SKIES.length | 0][0] : sky }); this.away = new Set(); this.tries = {}; this.n = from ? from.n : 0; if (from) { this.last = from.last; this.tries = from.tries; } this.turn = null; this.timers = new Set(); }
@@ -12,7 +12,7 @@ export class Host {
   /** Goes on as soon as everyone is back, and after [ms] without those who are not. */
   resume(ms = 30000) { const until = Date.now() + ms, look = () => { if (!this.away.size || Date.now() > until) this.after(600, () => this.next()); else this.after(150, look); }; look(); }
   /** For a device that comes in while the match is going. */
-  again() { return [{ t: 'start', d: pack(this.w) }, ...(this.turn ? [{ ...this.said, left: Math.max(0, this.ends - Date.now()) }] : [])]; }
+  again() { return [{ t: 'start', d: pack(this.w) }, ...(this.turn ? [{ ...this.said, gold: this.w.players.find(p => p.id === this.turn).gold, left: Math.max(0, this.ends - Date.now()) }] : [])]; }
   next() {
     this.calm(); if (this.hold && this.hold()) return; const all = this.w.players, up = this.w.alive();
     const sides = this.w.sides();
@@ -26,11 +26,16 @@ export class Host {
     this.tries[p.id] = (this.tries[p.id] || 0) + 1; const a = think(this.w, p.id, this.skill, this.tries[p.id]); if (!a) return this.next();
     this.tell({ t: 'aim', p: p.id, yaw: a.yaw, pitch: a.pitch }); this.after(1500, () => this.shoot(p.id, a));
   }
-  aim(id, m) { if (id !== this.turn) return; const yaw = num(m.yaw, -1e4, 1e4), pitch = num(m.pitch, MIN_PITCH, MAX_PITCH); if (yaw != null && pitch != null) { const p = this.w.players.find(p => p.id === id); p.yaw = yaw; p.pitch = pitch; /* the barrel can be hit where it points now */ this.tell({ t: 'aim', p: id, yaw, pitch, s: m.s === true }); } }
+  aim(id, m) { if (id !== this.turn) return; const yaw = num(m.yaw, -1e4, 1e4); let pitch = num(m.pitch, MIN_PITCH, MAX_PITCH); if (yaw != null && pitch != null) { const p = this.w.players.find(p => p.id === id); p.yaw = yaw; p.pitch = pitch = Math.max(pitch, lowest(this.w, p, yaw)); /* the barrel can be hit where it points now */ this.tell({ t: 'aim', p: id, yaw, pitch, s: m.s === true, q: num(m.q, 0, 1), w: weapon(m.w).id }); } }
   shoot(id, m) {
-    if (id !== this.turn || this.over) return; const yaw = num(m.yaw, -1e4, 1e4), pitch = num(m.pitch, MIN_PITCH, MAX_PITCH), power = num(m.power, 0, 1), arm = weapon(m.w), p = this.w.players.find(p => p.id === id);
-    if (yaw == null || pitch == null || power == null || arm.cost > p.gold) return;
+    if (id !== this.turn || this.over) return; const yaw = num(m.yaw, -1e4, 1e4), low = num(m.pitch, MIN_PITCH, MAX_PITCH), power = num(m.power, 0, 1), arm = weapon(m.w), p = this.w.players.find(p => p.id === id);
+    if (yaw == null || low == null || power == null || arm.cost > p.gold) return; const pitch = Math.max(low, lowest(this.w, p, yaw));
     this.turn = null; this.calm(); const o = fire(this.w, id, yaw, pitch, power, arm.id); this.tell({ t: 'shot', yaw, pitch, o, now: standing(this.w) }); this.after(o.end * 1000 + 700 + (kill(o) ? KILL_S * 1000 : 0), () => this.next());
+  }
+  /** Someone who is watching puts gold into the slot machine. Everyone is told, so every screen has the same gold. */
+  bet(id, m) {
+    const p = this.w.players.find(p => p.id === id), now = Date.now(), n = m.n; if (!p) return; if (this.over || this.turn === id || !Number.isInteger(n) || n < 1 || n > p.gold || now - (this.spun?.[id] || 0) < 900) return this.tell({ t: 'slot', p: id });
+    (this.spun ||= {})[id] = now; const r = spin(), win = n * pays(r); p.gold += win - n; this.tell({ t: 'slot', p: id, r, bet: n, win });
   }
   gone(id) { this.away.add(id); if (this.turn === id) { this.calm(); this.after(2500, () => this.next()); } }
   /** Back in time for the own turn: it goes on, for as long as it still had. */

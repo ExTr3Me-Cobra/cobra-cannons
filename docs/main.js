@@ -1,13 +1,14 @@
 // The screens, the controls, and what each device does with what the host tells it.
-import { WEAPONS, INSTANT, weapon, MAPS, SKIES, COLORS, GUIDES, path, newMatch, unpack, MAX_PITCH, MIN_PITCH } from './sim.js?v=2701010354';
-import { note, pic, vitals, send as sendLog, on as logOn, setOn as setLog, BUILD } from './diag.js?v=2701010354';
-import { keepAwake, awakeState } from './awake.js?v=2701010354';
-import { freshen, newer, fetched, moveTo, settled, carry, carried } from './update.js?v=2701010354';
-import { View } from './view.js?v=2701010354';
-import { Host } from './host.js?v=2701010354';
-import { isPrivate, roomName, opens, HostRoom, joinRoom, takeLink, openRooms, sweepLeft, signIn, signedIn, who, invite, hasKey, canOnline, device, VERSION } from './net.js?v=2701010354';
-import { inApp, ios, needsHome, addHome, keepInvite, keptInvite } from './home.js?v=2701010354';
-import { play as sound, wake, muted, setMuted, music, setMusic, theme, inMatch, tuneState } from './sound.js?v=2701010354';
+import { machine } from './slots.js?v=2701010425';
+import { WEAPONS, INSTANT, weapon, MAPS, SKIES, COLORS, GUIDES, path, newMatch, unpack, MAX_PITCH, lowest, points } from './sim.js?v=2701010425';
+import { note, pic, vitals, send as sendLog, on as logOn, setOn as setLog, BUILD } from './diag.js?v=2701010425';
+import { keepAwake, awakeState } from './awake.js?v=2701010425';
+import { freshen, newer, fetched, moveTo, settled, carry, carried } from './update.js?v=2701010425';
+import { View } from './view.js?v=2701010425';
+import { Host } from './host.js?v=2701010425';
+import { isPrivate, roomName, opens, HostRoom, joinRoom, takeLink, openRooms, sweepLeft, signIn, signedIn, who, invite, hasKey, canOnline, device, VERSION } from './net.js?v=2701010425';
+import { fill, inApp, ios, needsHome, addHome, keepInvite, keptInvite } from './home.js?v=2701010425';
+import { play as sound, wake, muted, setMuted, music, setMusic, theme, inMatch, tuneState } from './sound.js?v=2701010425';
 
 const $ = id => document.getElementById(id), el = (tag, text, cls) => { const e = document.createElement(tag); if (text != null) e.textContent = text; if (cls) e.className = cls; return e; };
 const SCREENS = ['home', 'menu', 'sign', 'online', 'list', 'lobby', 'hud', 'over', 'ask'], show = id => { for (const s of SCREENS) $(s).hidden = s !== id; $('arms').hidden = $('locked').hidden = true; };
@@ -93,7 +94,7 @@ function fromGuest(r, m, link) {
 }
 function guestGone(r, link) { const s = link.seat; if (moving || r !== room || !s || s.link !== link) return; s.link = null; if (r.engine && !r.engine.over) { s.away = true; r.engine.gone(s.id); feed(s.name + ' lost the connection'); } else r.seats.splice(r.seats.indexOf(s), 1); seatsNow(); }
 /** What a player does reaches the engine of the match, on the host's device only. */
-function act(id, m) { const e = room.engine; if (!e) return; if (m.t === 'aim') e.aim(id, m); else if (m.t === 'fire') e.shoot(id, m); }
+function act(id, m) { const e = room.engine; if (!e) return; if (m.t === 'aim') e.aim(id, m); else if (m.t === 'fire') e.shoot(id, m); else if (m.t === 'bet') e.bet(id, m); }
 const plain = r => ({ t: 'room', seats: r.seats.map(({ id, name, bot, away }) => ({ id, name, bot, away })), map: r.map, lives: r.lives, skill: r.skill, sky: r.sky, teams: r.teams, guide: r.guide, code: r.code, title: r.net ? roomName(r.net.dir) : '' });
 function seatsNow() { if (room.net) room.net.send(plain(room)); if (!$('lobby').hidden) lobby(); if (G) people(); }
 async function join(code) {
@@ -163,26 +164,33 @@ async function takeUp(c) {
 let queue = [];
 keepAwake(() => !!room);      // in the lobby, in a match, and while the others play
 /** Things happen on the screen one after the other, so what comes while a shot is still being shown waits for it. */
-function hear(m) { if (m.t !== 'aim') note('game', m.t === 'start' ? { t: 'start', seed: m.d.seed, map: m.d.map, sky: m.d.sky, players: m.d.players, edits: (m.d.edits || []).length } : m); if (m.t === 'start') { queue = []; return begin(m); } if (!G) return; queue.push(m); next(); }
+function hear(m) { if (m.t !== 'aim') note('game', m.t === 'start' ? { t: 'start', seed: m.d.seed, map: m.d.map, sky: m.d.sky, players: m.d.players, edits: (m.d.edits || []).length } : m); if (m.t === 'start') { queue = []; return begin(m); } if (!G) return; if (m.t === 'slot') return luck(m); queue.push(m); next(); }
+/** The slot machine paid or took. It does not wait for the shot that is being shown, so what is still to come gets it added too: those numbers were written down before. */
+function luck(m) {
+  const p = G.w.players.find(p => p.id === m.p), by = m.r ? m.win - m.bet : 0; p.gold += by; for (const q of [G.shown, ...queue]) { if (!q || !by) continue; if (q.t === 'turn' && q.p === m.p) q.gold += by; if (q.t === 'shot') q.now.players.find(x => x.id === m.p).gold += by; }
+  if (m.p === room.me) { G.unseen = m.win || 0; slots.result(m); } else if (m.r && m.win >= m.bet * 8) feed(p.name + ' wins ' + m.win + ' gold at the slots!'); people();
+}
+const slots = machine({ gold: () => { const p = G && G.w.players.find(p => p.id === room.me); return p ? Math.max(0, p.gold - (G.unseen || 0)) : 0; }, bet: n => tell({ t: 'bet', n }), shown: (m, seen) => { if (!G) return; G.unseen = 0; people(); if (m && !seen) feed('Slots: ' + (m.win ? '+' + m.win : '-' + m.bet) + ' gold'); } });
+$('gamble').onclick = () => { slots.toggle(); note('slots', slots.open ? 'open' : 'closed'); };
 function next() {
   while (queue.length && G) {
     if (view.run) { if (queue.filter(m => m.t === 'shot').length > 1) view.run.t = 1e6; return; }      // this screen was away for a while: catch up
     const m = queue.shift(), p = m.p && G.w.players.find(p => p.id === m.p);
-    if (m.t === 'aim') { if (!(m.p === room.me && G.turn === room.me)) { view.aim(m.p, m.yaw, m.pitch); G.theirs = !!m.s; } }
+    if (m.t === 'aim') { if (!(m.p === room.me && G.turn === room.me)) { view.aim(m.p, m.yaw, m.pitch); G.theirs = m.s ? { q: m.q, w: m.w } : null; } }
     else if (m.t === 'turn') {
-      G.turn = m.p; G.ends = Date.now() + m.left; G.w.wind = m.wind; p.gold = m.gold; if (m.spawn) { Object.assign(p, { hp: 100 }); delete p.down; view.arrive(p, m.spawn); } G.state = m.p === room.me ? 'aim' : 'wait'; view.mode = 'aim'; view.focus = m.p; view.above = false; view.seen = null; G.theirs = false; sentAs = '';
-      if (G.state === 'aim') { const c = view.cannons.get(room.me); G.yaw = c.yaw; G.pitch = c.pitch; if (weapon(G.arm).cost > p.gold) G.arm = 'ball'; sound.turn(); if (navigator.vibrate) try { navigator.vibrate(60); } catch (e) {} banner('Your turn'); } else banner(p.name + '\'s turn'); people(); controls();
+      G.turn = m.p; G.ends = Date.now() + m.left; G.w.wind = m.wind; p.gold = m.gold; if (m.spawn) { Object.assign(p, { hp: 100 }); delete p.down; view.arrive(p, m.spawn); } G.state = m.p === room.me ? 'aim' : 'wait'; view.mode = 'aim'; view.focus = m.p; view.above = false; view.seen = null; G.theirs = null; sentAs = '';
+      if (G.state === 'aim') { const c = view.cannons.get(room.me); G.yaw = c.yaw; G.pitch = c.pitch; turnBy(0, 0); if (weapon(G.arm).cost > p.gold) G.arm = 'ball'; sound.turn(); if (navigator.vibrate) try { navigator.vibrate(60); } catch (e) {} banner('Your turn'); } else banner(p.name + '\'s turn'); people(); controls();
     } else if (m.t === 'shot') {
-      G.state = 'show'; G.turn = null; const by = G.w.players.find(p => p.id === m.o.by), c = view.cannons.get(by.id); view.aim(by.id, m.yaw, m.pitch); c.yaw = m.yaw; c.pitch = m.pitch; by.gold -= weapon(m.o.w).cost; controls(); if (m.o.w !== 'ball') feed(by.name + (by.name === 'You' ? ' use ' : ' uses ') + weapon(m.o.w).name);
-      view.above = false; if (by.id === room.me) { const b = m.o.ev.find(e => e.k === 'ball'); if (b) { const q = b.pts, n = q.length; view.flag({ x: q[n - 3], z: q[n - 1] }); G.lastDeg = Math.round(m.pitch * 57.3); } } view.show(m.o, told); view.photo(180, d => pic('shot ' + m.o.w, d), 1); view.run.done = () => { if (!G) return; settle(m.now); note('sum', sum()); next(); };
+      G.state = 'show'; G.by = m.o.by; G.shown = m; G.turn = null; const by = G.w.players.find(p => p.id === m.o.by), c = view.cannons.get(by.id); view.aim(by.id, m.yaw, m.pitch); c.yaw = m.yaw; c.pitch = m.pitch; by.gold -= weapon(m.o.w).cost; controls(); if (m.o.w !== 'ball') feed(by.name + (by.name === 'You' ? ' use ' : ' uses ') + weapon(m.o.w).name);
+      view.above = false; if (by.id === room.me) { const b = m.o.ev.find(e => e.k === 'ball'); if (b) { const q = b.pts, n = q.length; view.flag({ x: q[n - 3], z: q[n - 1] }); G.lastDeg = degOf(m.yaw, m.pitch); } } view.show(m.o, told); view.photo(180, d => pic('shot ' + m.o.w, d), 1); view.run.done = () => { if (!G) return; G.shown = null; settle(m.now); note('sum', sum()); next(); };
     } else if (m.t === 'over') finish(m.team);
   }
 }
 /** After a shot everything is set to what the host has, so no two screens can ever differ for longer than one shot. */
 /** The state of this screen in a few numbers. After the same shot they must be the same on every device. */
-function sum() { let t = 0; for (const y of G.w.h) t += y; return { ground: Math.round(t), edits: (G.w.edits || []).length, players: G.w.players.map(p => [p.id, Math.round(p.x * 10) / 10, Math.round(p.z * 10) / 10, p.hp, p.lives, p.gold]) }; }
+function sum() { let t = 0; for (const y of G.w.h) t += y; return { ground: Math.round(t), edits: (G.w.edits || []).length, players: G.w.players.map(p => [p.id, Math.round(p.x * 10) / 10, Math.round(p.z * 10) / 10, p.hp, p.lives]) }; }
 function settle(now) { if (!G) return; now.players.forEach((q, i) => Object.assign(G.w.players[i], q)); G.w.chests = now.chests; view.setChests(); for (const p of G.w.players) { const c = view.cannons.get(p.id); c.x = p.x; c.z = p.z; view.tag(p); } people(); }
-function begin(m) { G = { w: unpack(m.d), state: 'wait', arm: 'ball', turn: null, power: 0.6, last: null }; view.open(G.w); shownMap = ''; view.mode = 'aim'; view.focus = room.me; view.above = false; show('hud'); $('feed').replaceChildren(); banner(MAPS.find(x => x[0] === G.w.map)[1]); if (mine && mine.seed && mine.seed !== G.w.seed) mine = null; const was = mine; if (mine) { G.power = mine.power ?? 0.6; G.last = mine.last; G.lastDeg = mine.lastDeg; G.arm = mine.arm || 'ball'; view.flag(mine.flag); mine = null; } people(); controls(); theme(G.w.map); inMatch(true); if (was && was.cam) { view.eye.fromArray(was.cam[0]); view.look.fromArray(was.cam[1]); } view.frame(0.001); settled(); }
+function begin(m) { slots.reset(); G = { w: unpack(m.d), state: 'wait', arm: 'ball', turn: null, power: 0.6, last: null }; view.open(G.w); shownMap = ''; view.mode = 'aim'; view.focus = room.me; view.above = false; show('hud'); $('feed').replaceChildren(); banner(MAPS.find(x => x[0] === G.w.map)[1]); if (mine && mine.seed && mine.seed !== G.w.seed) mine = null; const was = mine; if (mine) { G.power = mine.power ?? 0.6; G.last = mine.last; G.lastDeg = mine.lastDeg; G.arm = mine.arm || 'ball'; view.flag(mine.flag); mine = null; } people(); controls(); theme(G.w.map); inMatch(true); if (was && was.cam) { view.eye.fromArray(was.cam[0]); view.look.fromArray(was.cam[1]); } view.frame(0.001); settled(); }
 function told(e, p) {
   if (!G || !room) return;      // the person left while the shot was still being shown
   if (p && p.id === room.me && (e.k === 'move' || e.k === 'lost')) { view.flag(null); G.last = G.lastDeg = null; }      // from a new place the last shot says nothing
@@ -195,7 +203,7 @@ let bannerOff = 0; function banner(t) { $('banner').textContent = t; $('banner')
 function feed(t) { const d = el('div', t); $('feed').append(d); while ($('feed').children.length > 4) $('feed').firstChild.remove(); setTimeout(() => d.remove(), 2200); }
 function people() {
   if (!G) return; $('who').replaceChildren(...G.w.players.map(p => { const s = room.seats.find(s => s.id === p.id), d = el('div', null, 'p plate' + (p.id === G.turn ? ' now' : '') + (p.lives <= 0 ? ' out' : '')), i = el('i'), hp = el('s'); i.style.background = COLORS[p.color]; hp.style.setProperty('--hp', p.hp + '%'); const hearts = el('u', '♥'.repeat(Math.max(0, p.lives))); hearts.setAttribute('aria-label', p.lives + ' lives'); d.append(i, el('b', p.name + (p.shield ? ' ◆' : '') + (s && s.away ? ' (away)' : '')), hearts, hp); return d; }));
-  const me = G.w.players.find(p => p.id === room.me); $('gold').textContent = me ? me.gold : ''; $('arm').disabled = !me || me.lives <= 0;
+  const me = G.w.players.find(p => p.id === room.me); $('gold').textContent = me ? me.gold - (G.unseen || 0) : ''; $('arm').disabled = !me || me.lives <= 0;
 }
 function controls() { const a = weapon(G.arm), mine = G.state === 'aim'; $('ctl').style.visibility = mine ? '' : 'hidden'; $('deg').hidden = $('sights').hidden = !mine; $('arm').children[0].textContent = a.name; $('arm').children[1].textContent = a.cost ? a.cost + ' gold' : 'Free'; $('pow').style.visibility = INSTANT.has(a.kind) ? 'hidden' : ''; $('fire').textContent = INSTANT.has(a.kind) ? 'Use' : 'Fire'; $('mark').hidden = G.last == null; $('mark').style.left = (G.last ?? 0) * 100 + '%'; showPower(); if (!mine) $('arms').hidden = true; }
 function trigger() {
@@ -210,7 +218,7 @@ let slide = null; const slideTo = ev => { const b = $('bar').getBoundingClientRe
 $('bar').addEventListener('pointerdown', ev => { if (slide != null) return; ev.preventDefault(); slide = ev.pointerId; try { $('bar').setPointerCapture(slide); } catch (e) {} slideTo(ev); }); $('bar').addEventListener('pointermove', ev => { if (ev.pointerId === slide) slideTo(ev); });
 for (const t of ['pointerup', 'pointercancel']) $('bar').addEventListener(t, ev => { if (ev.pointerId === slide) slide = null; });
 for (const [id, d] of [['less', -0.01], ['more', 0.01]]) { let t = 0; const stop = () => { clearInterval(t); t = 0; }; $(id).addEventListener('pointerdown', ev => { ev.preventDefault(); stop(); setPower(G.power + d); const from = Date.now(); t = setInterval(() => { if (Date.now() - from > 350) setPower(G.power + d); }, 60); }); for (const k of ['pointerup', 'pointercancel', 'pointerleave']) $(id).addEventListener(k, stop); $(id).addEventListener('click', ev => { if (ev.detail === 0) setPower(G.power + d); }); }
-$('sea').addEventListener('wheel', ev => { if (G && G.state === 'aim') setPower(G.power - Math.sign(ev.deltaY) * 0.01); }, { passive: true });
+$('sea').addEventListener('wheel', ev => { if (ev.ctrlKey) return ev.preventDefault(), zoomBy(Math.exp(-ev.deltaY * 0.01)); if (G && G.state === 'aim') setPower(G.power - Math.sign(ev.deltaY) * 0.01); }, { passive: false });      // (with Ctrl: also what a pinch on a touchpad sends)
 $('fire').onclick = trigger;
 $('arm').onclick = () => { if (G.state !== 'aim') return; const me = G.w.players.find(p => p.id === room.me); $('armList').replaceChildren(...WEAPONS.map(a => { const b = el('button'); b.append(el('span', a.name), el('em', a.cost || 'Free'), el('small', a.tip)); b.setAttribute('aria-pressed', a.id === G.arm); b.disabled = a.cost > me.gold; b.onclick = () => { G.arm = a.id; $('arms').hidden = true; controls(); }; return b; })); $('arms').hidden = false; };
 $('arms').onclick = ev => { if (ev.target === $('arms')) $('arms').hidden = true; };
@@ -222,10 +230,22 @@ $('askNo').onclick = () => { $('ask').hidden = true; }; $('askYes').onclick = ()
 
 // Aiming: a finger or the mouse anywhere on the picture, or the arrow keys.
 let drag = null; const sea = $('sea'), keys = new Set(); let sentAim = 0, sentAs = '';
-function turnBy(dx, dy) { if (!G || G.state !== 'aim') return; G.yaw -= dx; G.pitch = Math.max(MIN_PITCH, Math.min(MAX_PITCH, G.pitch + dy)); view.aim(room.me, G.yaw, G.pitch); }
-sea.addEventListener('pointerdown', ev => { if (drag) return; drag = { id: ev.pointerId, x: ev.clientX, y: ev.clientY }; try { sea.setPointerCapture(ev.pointerId); } catch (e) {} });
-sea.addEventListener('pointermove', ev => { if (!drag || ev.pointerId !== drag.id) return; const dx = ev.clientX - drag.x, dy = ev.clientY - drag.y; drag.x = ev.clientX; drag.y = ev.clientY; const fine = view.sights ? 0.6 : 1; turnBy(dx * 0.0042 * fine, -dy * 0.0036 * fine); });
-for (const t of ['pointerup', 'pointercancel']) sea.addEventListener(t, ev => { if (drag && ev.pointerId === drag.id) drag = null; });
+/** How steeply a shot leaves, seen from the horizon, whatever the ground the cannon stands on. */
+const degOf = (yaw, pitch) => Math.round(Math.asin(Math.max(-1, Math.min(1, points(G.w, G.w.players.find(p => p.id === room.me), yaw, pitch).y))) * 57.3);
+function turnBy(dx, dy) { if (!G || G.state !== 'aim') return; G.yaw -= dx; G.pitch = Math.max(lowest(G.w, G.w.players.find(p => p.id === room.me), G.yaw), Math.min(MAX_PITCH, G.pitch + dy)); view.aim(room.me, G.yaw, G.pitch); }
+// One finger aims. Two fingers pinch: nearer and further, on the own turn; it stays as it was left for the next one.
+const fingers = new Map(); let pinched = 1, apart = 0; const gap = () => { const [a, b] = fingers.values(); return Math.hypot(a.x - b.x, a.y - b.y); };
+function zoomBy(f) { if (!G || G.state !== 'aim' || view.above || view.sights) return; pinched = Math.max(0.4, Math.min(4, pinched * f)); }
+sea.addEventListener('pointerdown', ev => {
+  if (fingers.size > 1) return; fingers.set(ev.pointerId, { x: ev.clientX, y: ev.clientY }); try { sea.setPointerCapture(ev.pointerId); } catch (e) {}
+  if (fingers.size === 2) { if (drag && G && G.state === 'aim' && drag.turn === G.turn && performance.now() - drag.at < 300) { G.yaw = drag.yaw; G.pitch = drag.pitch; turnBy(0, 0); } drag = null; apart = gap(); return; }      // what the first finger moved before the second came down was no aiming
+  drag = { id: ev.pointerId, x: ev.clientX, y: ev.clientY, at: performance.now(), yaw: G && G.yaw, pitch: G && G.pitch, turn: G && G.turn };
+});
+sea.addEventListener('pointermove', ev => {
+  const f = fingers.get(ev.pointerId); if (!f) return; f.x = ev.clientX; f.y = ev.clientY; if (fingers.size === 2) { const now = gap(); if (apart > 20 && now > 20) zoomBy(now / apart); apart = now; return; }
+  if (!drag || ev.pointerId !== drag.id) return; const dx = ev.clientX - drag.x, dy = ev.clientY - drag.y; drag.x = ev.clientX; drag.y = ev.clientY; const fine = (view.sights ? 0.6 : 1) / Math.max(1, view.magnify); turnBy(dx * 0.0042 * fine, -dy * 0.0036 * fine);
+});
+for (const t of ['pointerup', 'pointercancel', 'lostpointercapture']) sea.addEventListener(t, ev => { fingers.delete(ev.pointerId); if (fingers.size) { const [[id, f]] = fingers; drag = { id, ...f, at: 0 }; } else drag = null; });
 addEventListener('keydown', ev => { if (/^(INPUT|TEXTAREA)$/.test(ev.target.tagName) || !G || $('hud').hidden) return; if (/^Arrow/.test(ev.key)) { keys.add(ev.key); ev.preventDefault(); } if (/^Key[QE]$/.test(ev.code)) keys.add(ev.code); keys[ev.shiftKey ? 'add' : 'delete']('Shift'); if (ev.code === 'Space' && !ev.repeat) { ev.preventDefault(); trigger(); } if (ev.key === 'Escape') $('arms').hidden = $('ask').hidden = true; if (ev.key === 'm') $('map').click(); if (ev.key === 'v' && G.state === 'aim') $('sights').click(); if (ev.key === 'w') $('arm').click(); });
 addEventListener('keyup', ev => { keys.delete(ev.key); keys.delete(ev.code); }); addEventListener('blur', () => keys.clear());
 for (const t of ['gesturestart', 'contextmenu', 'dblclick']) document.addEventListener(t, ev => ev.preventDefault());
@@ -244,28 +264,37 @@ let degWas = ''; const guideOn = () => room ? room.guide ?? 1 : 0;
 /** The dots in front of your own cannon. They follow the aim and the power, and leave out the wind: that part is yours to judge. */
 function guide() {
   const on = guideOn(), a = weapon(G.arm), mine = G.state === 'aim', me = mine && G.w.players.find(p => p.id === room.me);
-  view.dots(!on || !me || INSTANT.has(a.kind) ? [] : path(G.w, me, G.yaw, G.pitch, G.power, G.arm, on === 2 ? 14 : 0.8));
+  if (!mine && view.sights && G.theirs && typeof G.theirs.q === 'number') {      // looking along with someone: their dots too
+    const t = G.theirs, c = view.cannons.get(G.turn), by = G.w.players.find(p => p.id === G.turn); G.saw = G.saw == null ? t.q : G.saw + (t.q - G.saw) * 0.25;
+    return view.dots(!on || !by || INSTANT.has(weapon(t.w).kind) ? [] : path(G.w, by, c.yaw, c.tilt ?? c.pitch, G.saw, t.w, on === 2 ? 14 : 0.8));
+  }
+  G.saw = null; view.dots(!on || !me || INSTANT.has(a.kind) ? [] : path(G.w, me, G.yaw, G.pitch, G.power, G.arm, on === 2 ? 14 : 0.8));
 }
 function frame(now) {
   requestAnimationFrame(frame); const dt = (now - screenAt) / 1000; screenAt = now;
   if (G && !$('hud').hidden) {
     { const on = !view.above && (G.state === 'aim' ? sights : G.state === 'wait' && !!G.turn && !!G.theirs); /* whoever watches looks along with them */ if (on !== view.sights) { view.sights = on; $('sight').hidden = !on; } }
     if (G.state === 'aim' && keys.size) { const s = (keys.has('Shift') ? 0.12 : 0.75) * Math.min(dt, 0.05); turnBy((keys.has('ArrowRight') - keys.has('ArrowLeft')) * s, (keys.has('ArrowUp') - keys.has('ArrowDown')) * s); } const more = keys.has('KeyE') - keys.has('KeyQ'); if (G.state === 'aim' && more && now - stepped > (keys.has('Shift') ? 160 : 40)) { stepped = now; setPower(G.power + more * 0.01); }
-    if (G.state === 'aim' && now - sentAim > 130) { const as = G.yaw.toFixed(3) + G.pitch.toFixed(3) + (view.sights ? 's' : ''); if (as !== sentAs) { sentAs = as; sentAim = now; tell({ t: 'aim', yaw: G.yaw, pitch: G.pitch, s: view.sights }); } }
-    if (G.state === 'aim') { const t = Math.round(G.pitch * 57.3) + '° up' + (INSTANT.has(weapon(G.arm).kind) ? '' : ', ' + Math.round(G.power * 100) + '% power') + (G.lastDeg != null ? '\nlast shot ' + G.lastDeg + '°, ' + Math.round(G.last * 100) + '%' : ''); if (t !== degWas) $('deg').textContent = degWas = t; }
+    if (G.state === 'aim' && now - sentAim > 130) { const as = G.yaw.toFixed(3) + G.pitch.toFixed(3) + (view.sights ? 's' + G.power + G.arm : ''); if (as !== sentAs) { sentAs = as; sentAim = now; tell({ t: 'aim', yaw: G.yaw, pitch: G.pitch, s: view.sights, q: G.power, w: G.arm }); } }
+    if (G.state === 'aim') { const t = (d => Math.abs(d) + (d < 0 ? '° down' : '° up'))(degOf(G.yaw, G.pitch)) + (INSTANT.has(weapon(G.arm).kind) ? '' : ', ' + Math.round(G.power * 100) + '% power') + (G.lastDeg != null ? '\nlast shot ' + G.lastDeg + '°, ' + Math.round(G.last * 100) + '%' : ''); if (t !== degWas) $('deg').textContent = degWas = t; }
     guide();
     const left = G.turn ? Math.max(0, Math.ceil((G.ends - Date.now()) / 1000)) : -1; if (left !== clockWas) { clockWas = left; $('clock').textContent = left + ' s'; $('clock').style.visibility = left < 0 ? 'hidden' : ''; $('clock').style.color = left < 11 ? '#ff9a8a' : ''; if (G.state === 'aim' && left < 6 && left > 0) sound.tick(); if (left === 0 && G.state === 'aim') { G.state = 'wait'; controls(); banner('Too slow!'); } }
     const { x, z } = G.w.wind; $('wind').lastElementChild.textContent = Math.round(Math.hypot(x, z) * 10); view.drawMap($('map').firstChild, G.turn);
   }
+  slots.frame(!!G && !!room && !$('hud').hidden && (G.state === 'wait' && !!G.turn && G.turn !== room.me || G.state === 'show' && G.by !== room.me));
+  view.magnify = G && G.state === 'aim' && !view.sights ? pinched : 1;
   view.frame(dt); if (G && !$('hud').hidden) { $('arrow').style.visibility = Math.hypot(G.w.wind.x, G.w.wind.z) < 0.05 ? 'hidden' : ''; $('arrow').setAttribute('transform', `rotate(${(view.windTurn() * 57.3).toFixed(1)})`); } if (view.frozen !== cine) { cine = view.frozen; $('hud').classList.toggle('cine', cine); note('kill', cine ? 'time stops' : 'time goes on'); }
 }
 addEventListener('pagehide', () => { if (!moving && room && room.net) room.net.close(); });
 document.fonts && document.fonts.load('30px "Lilita One"').then(() => { if (G) G.w.players.forEach(p => view.tag(p)); }).catch(() => {});
 
+const whole = () => { const d = fill(); if (d !== (view.more || 0)) { view.more = d; view.fit(); note('phone', 'the page is ' + d + ' shorter than the screen'); } }; whole(); for (const t of ['resize', 'pageshow', 'orientationchange']) addEventListener(t, whole);
 shownMap = 'coveday'; view.open(newMatch(7, 'cove', [])); requestAnimationFrame(frame);
-if (/^(localhost|127\.)/.test(location.hostname)) window.game = { view, solo, prepare, get G() { return G; }, get room() { return room; }, tuneState };      // for the tests
+if (/^(localhost|127\.)/.test(location.hostname)) window.game = { view, slots, solo, prepare, get G() { return G; }, get room() { return room; }, tuneState };      // for the tests
 if (inApp() && !ios) wake();      // on Android a game on the Home Screen may play at once; an iPhone wants a tap first
 const left = carried(); note('ready', BUILD); sweepLeft(left && left.net ? left.net.dir : '').catch(e => note('room', e)); let quiet = 0, quietSaid = false; vitals(() => { const g = G, k = g && g.state; if (g && !$('hud').hidden && (k === 'wait' || k === 'show' || k === 'sent')) { if ((quiet += 5) >= 70 && !quietSaid) { quietSaid = true; note('stuck', 'nothing to do for ' + quiet + ' s in state ' + k); } } else { quiet = 0; quietSaid = false; } return { state: k, turn: g && g.turn, cam: view.mode, run: view.run && Math.round(view.run.t * 10) / 10, queue: queue.length, calls: view.gl.info.render.calls, sharp: view.sharp, shadow: view.sun.castShadow, awake: awakeState(), sound: tuneState(), muted, music, room: room && room.code }; });
+// A phone stays upright. Android can hold the screen; an iPhone cannot be told, so lying down it shows a picture to turn it back (#upright).
+if (matchMedia('(pointer:coarse)').matches && Math.min(screen.width, screen.height) < 600 && screen.orientation && screen.orientation.lock) { const hold = () => { try { screen.orientation.lock('portrait').then(() => removeEventListener('pointerup', hold), () => {}); } catch (e) {} }; hold(); addEventListener('pointerup', hold); if (window.LIVE) LIVE.off(() => removeEventListener('pointerup', hold)); }
 let inv = canOnline && invite(); if (inv && !hasKey(inv.key)) keepInvite(inv);
 if (canOnline && needsHome()) { show('home'); await addHome(inv, (new URLSearchParams(location.search).get('room') || '').replace(/[^a-z0-9]/gi, '').slice(0, 4).toUpperCase()); }
 if (!inv && canOnline && !signedIn()) inv = keptInvite(); if (inv && !hasKey(inv.key)) signUp(inv.name, inv.key); else if (left) takeUp(left).catch(e => { note('error', e); leave(); menu('The game was updated, but the match could not go on.'); }); else if (canOnline && new URLSearchParams(location.search).get('room')) { if (signedIn()) online(); else signUp(); } else menu();

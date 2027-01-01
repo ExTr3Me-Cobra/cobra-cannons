@@ -1,7 +1,7 @@
 // Draws the island, the sea, the cannons and the explosions, and shows the list of events the host sends (see sim.js).
 import * as T from './lib/three.js?h=865732442';
-import { N, SIZE, CELL, HALF, COLORS, heading, rng, INSTANT, weapon, kill, KILL_S } from './sim.js?v=2701010354';
-import { play as sound } from './sound.js?v=2701010354';
+import { N, SIZE, CELL, HALF, COLORS, BED, seat, points, muzzle, lowest, rng, INSTANT, weapon, kill, KILL_S } from './sim.js?v=2701010425';
+import { play as sound } from './sound.js?v=2701010425';
 
 // The three kinds of weather: the sky from top to horizon, the three layers of a cloud, the haze, the light, and the sea (shallow, deep).
 const LOOKS = {
@@ -17,13 +17,13 @@ export class View {
     this.canvas = canvas; this.gl = new T.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
     this.gl.shadowMap.enabled = true; this.gl.shadowMap.type = T.PCFShadowMap; this.sharp = Math.min(devicePixelRatio || 1, 2);
     this.scene = new T.Scene(); this.scene.fog = new T.Fog(0xbfd8ea, 130, 420); this.cam = new T.PerspectiveCamera(60, 1, 0.3, 900);
-    this.time = 0; this.shake = 0; this.sights = false; this.zoom = 1; this.eye = V(0, 40, 80); this.look = V(0, 0, 0); this.mode = 'spin'; this.focus = null; this.bits = []; this.cannons = new Map(); this.balls = []; this.slow = 0;
+    this.time = 0; this.shake = 0; this.sights = false; this.zoom = 1; this.near = 0; this.magnify = 1; /* what the player pinched: above 1 nearer, below 1 further */ this.eye = V(0, 40, 80); this.look = V(0, 0, 0); this.mode = 'spin'; this.focus = null; this.bits = []; this.cannons = new Map(); this.balls = []; this.slow = 0;
     this.scene.add(this.air = new T.HemisphereLight(0xdcecff, 0x6f7f52, 1.7));
     const sun = this.sun = new T.DirectionalLight(0xfff0d0, 2.6); sun.position.set(60, 85, 35); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048);
     Object.assign(sun.shadow.camera, { left: -72, right: 72, top: 72, bottom: -72, near: 10, far: 230 }); sun.shadow.bias = -0.0006; sun.shadow.normalBias = 0.5; this.scene.add(sun);
     this.#sky(); this.#sea(); this.#puffs(); this.#life(); this.weather('day'); this.fit(); addEventListener('resize', () => this.fit());
   }
-  fit() { const w = innerWidth, h = innerHeight; this.gl.setPixelRatio(this.sharp); this.gl.setSize(w, h, false); this.cam.aspect = w / h; this.wide = w < h ? 72 : 55; this.cam.fov = this.wide * this.zoom; this.cam.updateProjectionMatrix(); }
+  fit() { const w = innerWidth, h = innerHeight + (this.more || 0); this.gl.setPixelRatio(this.sharp); this.gl.setSize(w, h, false); this.cam.aspect = w / h; this.wide = w < h ? 72 : 55; this.cam.fov = this.wide * this.zoom; this.cam.updateProjectionMatrix(); }
   #sky() {
     this.skies = {}; this.sky = new T.Mesh(new T.SphereGeometry(700, 40, 24), new T.MeshBasicMaterial({ color: 0xffffff, side: T.BackSide, fog: false, depthWrite: false })); this.sky.renderOrder = -2; this.scene.add(this.sky);
     const far = new T.MeshLambertMaterial({ color: 0x5d8fa8 });
@@ -87,16 +87,18 @@ export class View {
         float n(vec2 a){ vec2 i=floor(a),f=fract(a); f=f*f*(3.-2.*f); return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+1.),f.x),f.y); }
         float g(vec2 i){ return texture2D(deep,(i+.5)/${N}.).r; }
         void main(){
-          vec2 u=(p.xz+${HALF}.)/${CELL.toFixed(4)}; float d=5.;
+          vec2 u=(p.xz+${HALF}.)/${CELL.toFixed(4)}; float d=${(-BED).toFixed(2)};
           if(u.x>0.&&u.y>0.&&u.x<${N - 1}.&&u.y<${N - 1}.){ vec2 i=floor(u),f=fract(u); d=-mix(mix(g(i),g(i+vec2(1,0)),f.x),mix(g(i+vec2(0,1)),g(i+1.),f.x),f.y); }
           float far=length(p-eye), calm=exp(-far*.012), w=n(p.xz*.35+time*vec2(.5,.3))+.5*n(p.xz*.9-time*vec2(.4,.6));
-          vec3 c=mix(near,off,smoothstep(0.,4.6,d+(w-.75)*.8)); c+=(w-.75)*.14*calm;
+          vec3 c=mix(near,off,smoothstep(0.,3.4,d+(w-.75)*.8)); c+=(w-.75)*.14*calm;
           c+=smoothstep(.80,.92,n(p.xz*1.3+time*vec2(.7,-.4))*n(p.xz*.7-time*.35)*1.5)*.5*calm;
           float edge=d+.22*sin(time*1.1+p.x*.25+p.z*.2)+(n(p.xz*1.1+time*.3)-.5)*.5; c=mix(c,vec3(1.),smoothstep(.55,.2,edge)*.85);
           // Rings that run out from where something hit the water: the middle, and the time it happened.
           for(int i=0;i<4;i++){ float a=time-rings[i].z, q=length(p.xz-rings[i].xy); if(a>0.&&a<4.) c+=(1.-a*.25)*(1.-smoothstep(0.,2.2,abs(q-a*7.)))*(.3+.15*sin(q*3.-a*16.)); }
-          c=mix(c,haze,1.-exp(-far*.0035)); gl_FragColor=vec4(c,mix(.62,1.,smoothstep(0.,2.6,d)));
+          c=mix(c,haze,1.-exp(-far*.0035)); gl_FragColor=vec4(c,mix(.6,.9,smoothstep(0.,2.6,d)));
         }` }));
+    // The bottom of the sea goes on around the map.
+    const far = 700, mid = (far + HALF) / 2, long = far - HALF, sand = new T.MeshLambertMaterial({ color: 0xedc778 }); for (const [x, z, w, d] of [[0, mid, far * 2, long], [0, -mid, far * 2, long], [mid, 0, long, SIZE], [-mid, 0, long, SIZE]]) { const m = new T.Mesh(new T.PlaneGeometry(w, d).rotateX(-Math.PI / 2), sand); m.position.set(x, BED, z); this.scene.add(m); }
     this.water.renderOrder = 1; this.scene.add(this.water);
   }
   /** A wave runs out from here. */
@@ -145,11 +147,11 @@ export class View {
   #cannon(p) {
     const g = new T.Group(), base = new T.Group(), arm = new T.Group(), add = (to, geo, mat, x = 0, y = 0, z = 0) => { const m = new T.Mesh(geo, mat); m.position.set(x, y, z); m.castShadow = true; m.receiveShadow = true; to.add(m); return m; };
     const wood = new T.MeshLambertMaterial({ color: 0x7a4a22 }), dark = new T.MeshLambertMaterial({ color: 0x3c2614 }), gold = new T.MeshPhongMaterial({ color: 0xe0a92b, shininess: 90, specular: 0xfff0b0 }), body = new T.MeshPhongMaterial({ color: COLORS[p.color], shininess: 70, specular: 0x99a0aa }), black = new T.MeshLambertMaterial({ color: 0x101010 });
-    for (const s of [-1, 1]) { add(base, new T.BoxGeometry(0.2, 0.75, 2), wood, s * 0.58, 0.72, -0.1); add(base, new T.BoxGeometry(0.22, 0.4, 0.8), wood, s * 0.58, 1.15, 0.1); for (const z of [0.6, -0.8]) { const w = add(base, new T.CylinderGeometry(0.42, 0.42, 0.18, 14), dark, s * 0.82, 0.42, z); w.rotation.z = Math.PI / 2; const c = add(base, new T.CylinderGeometry(0.13, 0.13, 0.24, 8), gold, s * 0.82, 0.42, z); c.rotation.z = Math.PI / 2; } }
-    add(base, new T.BoxGeometry(1, 0.16, 1.7), wood, 0, 0.5, -0.1);
-    const shape = [[0, -1.25], [0.2, -1.2], [0.24, -1.05], [0.5, -0.95], [0.6, -0.7], [0.58, 0], [0.46, 1], [0.42, 1.55], [0.55, 1.65], [0.56, 1.9], [0.36, 1.92], [0.3, 1.5]].map(([x, y]) => new T.Vector2(x, y));
+    for (const s of [-1, 1]) { add(base, new T.BoxGeometry(0.2, 0.75, 2), wood, s * 0.72, 0.72, -0.1); add(base, new T.BoxGeometry(0.22, 0.4, 0.8), wood, s * 0.72, 1.15, 0.05); for (const z of [0.6, -0.8]) { const w = add(base, new T.CylinderGeometry(0.42, 0.42, 0.18, 14), dark, s * 0.92, 0.42, z); w.rotation.z = Math.PI / 2; const c = add(base, new T.CylinderGeometry(0.13, 0.13, 0.24, 8), gold, s * 0.92, 0.42, z); c.rotation.z = Math.PI / 2; } }
+    add(base, new T.BoxGeometry(1.4, 0.16, 0.3), wood, 0, 0.14, -0.35);      // open in the middle, so the barrel can swing all the way up and down between the sides
+    const shape = [[0, -0.85], [0.2, -0.82], [0.24, -0.74], [0.5, -0.68], [0.6, -0.5], [0.58, 0], [0.46, 1], [0.42, 1.55], [0.55, 1.65], [0.56, 1.9], [0.36, 1.92], [0.3, 1.5]].map(([x, y]) => new T.Vector2(x, y));
     add(arm, new T.LatheGeometry(shape, 22).rotateX(Math.PI / 2), body); add(arm, new T.CylinderGeometry(0.31, 0.31, 0.1, 16).rotateX(Math.PI / 2), black, 0, 0, 1.6);
-    for (const [z, r] of [[-0.62, 0.6], [0.15, 0.57], [1.05, 0.46]]) add(arm, new T.TorusGeometry(r, 0.065, 8, 22), gold, 0, 0, z); add(arm, new T.SphereGeometry(0.2, 10, 8), gold, 0, 0, -1.3); const pin = add(arm, new T.CylinderGeometry(0.17, 0.17, 1.5, 10), gold); pin.rotation.z = Math.PI / 2;
+    for (const [z, r] of [[-0.42, 0.59], [0.15, 0.57], [1.05, 0.46]]) add(arm, new T.TorusGeometry(r, 0.065, 8, 22), gold, 0, 0, z); add(arm, new T.SphereGeometry(0.15, 10, 8), gold, 0, 0, -0.9); const pin = add(arm, new T.CylinderGeometry(0.17, 0.17, 1.7, 10), gold); pin.rotation.z = Math.PI / 2;
     arm.position.y = 1.3; base.add(arm); g.add(base);
     const shell = new T.Mesh(new T.SphereGeometry(2.3, 20, 14), new T.MeshPhongMaterial({ color: 0x59f0a0, transparent: true, opacity: 0.28, shininess: 120, depthWrite: false })); shell.position.y = 1; shell.visible = !!p.shield; shell.renderOrder = 2; g.add(shell);
     const tag = new T.Sprite(new T.SpriteMaterial({ map: new T.CanvasTexture(paint(256, 80, () => {})), transparent: true, depthTest: false, fog: false, sizeAttenuation: false })); tag.material.map.colorSpace = T.SRGBColorSpace; tag.position.y = 3.6; tag.scale.set(0.2, 0.0625, 1); tag.renderOrder = 5; g.add(tag);
@@ -182,13 +184,15 @@ export class View {
   aim(id, yaw, pitch) { const c = this.cannons.get(id); if (c) { c.toYaw = yaw; c.toPitch = pitch; } }
 
   // ------------------------------------------------ showing a shot
-  show(shot, told) { this.run = { ...shot, t: 0, at: 0, told, kill: kill(shot) }; this.balls = []; this.mode = 'shot'; this.focus = null; const from = this.cannons.get(shot.by); if (from) this.way = [Math.sin(from.yaw), Math.cos(from.yaw)]; this.watch = INSTANT.has(weapon(shot.w).kind) ? shot.by : null; }      // with nothing flying, the camera stays with the cannon
+  /** Which way over the ground a cannon points: on a slope that is not just its yaw. */
+  #way(c) { const d = points(this.w, c, c.yaw, 0), l = Math.hypot(d.x, d.z) || 1; return [d.x / l, d.z / l]; }
+  show(shot, told) { this.run = { ...shot, t: 0, at: 0, told, kill: kill(shot) }; this.balls = []; this.mode = 'shot'; this.focus = null; const from = this.cannons.get(shot.by); if (from) this.way = this.#way(from); this.watch = INSTANT.has(weapon(shot.w).kind) ? shot.by : null; }      // with nothing flying, the camera stays with the cannon
   #event(e) {
     const w = this.w, p = e.p && w.players.find(p => p.id === e.p), c = e.p && this.cannons.get(e.p);
     if (e.k === 'ball') { const m = new T.Mesh(new T.SphereGeometry(e.kind === 'roller' ? 0.5 : 0.36, 14, 10), e.kind === 'rocket' || e.kind === 'broad' ? new T.MeshLambertMaterial({ color: 0xd8262c }) : e.kind === 'drill' ? new T.MeshPhongMaterial({ color: 0xa9b4c2, shininess: 90 }) : e.kind === 'warp' ? new T.MeshBasicMaterial({ color: 0xb070ff }) : new T.MeshPhongMaterial({ color: 0x23262e, shininess: 80 })); m.castShadow = true; this.stage.add(m); this.balls.push({ m, e, from: this.run.t, puff: 0 }); }
-    else if (e.k === 'shot') { sound.shot(); c.kick = 1; this.shake = Math.max(this.shake, 0.25); const d = heading(c.yaw, c.pitch), a = V(c.x + d.x * 2.4, c.y + 1.3 + d.y * 2.4, c.z + d.z * 2.4); for (let i = 0; i < 14; i++) this.bit(a.x, a.y, a.z, { c: i < 5 ? '#ffd060' : '#f1ede6', a: 0.5, b: 2.2, life: 0.4 + Math.random() * 0.7, vx: d.x * 5 * Math.random() + Math.random() - 0.5, vy: d.y * 5 * Math.random() + 0.6, vz: d.z * 5 * Math.random() + Math.random() - 0.5 }); }
+    else if (e.k === 'shot') { sound.shot(); c.kick = 1; this.shake = Math.max(this.shake, 0.25); const d = points(w, c, c.yaw, c.pitch), m = muzzle(w, c, c.yaw, c.pitch), a = V(m.x + d.x * 0.2, m.y + d.y * 0.2, m.z + d.z * 0.2); for (let i = 0; i < 14; i++) this.bit(a.x, a.y, a.z, { c: i < 5 ? '#ffd060' : '#f1ede6', a: 0.5, b: 2.2, life: 0.4 + Math.random() * 0.7, vx: d.x * 5 * Math.random() + Math.random() - 0.5, vy: d.y * 5 * Math.random() + 0.6, vz: d.z * 5 * Math.random() + Math.random() - 0.5 }); }
     else if (e.k === 'boom') {
-      const top = w.liquid(e.x, e.z); if (top > 0 && top > e.y) e = { ...e, y: top };      // deep in the lava: it is seen where it breaks the surface
+      const top = w.liquid(e.x, e.z); if (top != null && top > e.y) e = { ...e, y: top };      // deep in the lava or the sea: it is seen where it breaks the surface
       sound.boom(e.r); if (navigator.vibrate) try { navigator.vibrate(e.r * 12 | 0); } catch (x) {} this.shake = Math.max(this.shake, 0.12 * e.r); this.seen = V(e.x, e.y, e.z); const n = 10 + e.r * 3, rnd = () => (Math.random() - 0.5) * 2;
       this.bit(e.x, e.y + 0.5, e.z, { c: '#fff6c8', a: e.r, b: e.r * 2.6, life: 0.18 });
       for (let i = 0; i < n; i++) this.bit(e.x + rnd() * e.r * 0.3, e.y + 0.4, e.z + rnd() * e.r * 0.3, { c: ['#ffd84a', '#ff9a1f', '#ff5a1f'][i % 3], c2: '#4a4040', a: e.r * 0.35, b: e.r * 0.9, life: 0.5 + Math.random() * 0.8, vx: rnd() * e.r, vy: 1 + Math.random() * e.r * 1.2, vz: rnd() * e.r });
@@ -249,7 +253,8 @@ export class View {
     if (this.w) for (const p of this.w.players) {
       const c = this.cannons.get(p.id); if (c.toYaw != null) { c.yaw = turnTo(c.yaw, c.toYaw, Math.min(1, dt * 14)); c.pitch = mix(c.pitch, c.toPitch, Math.min(1, dt * 14)); }
       if (c.y > p.y + 0.02) { c.fall = (c.fall || 0) + 22 * dt; c.y = Math.max(p.y, c.y - c.fall * dt); } else { c.fall = 0; c.y = mix(c.y, p.y, Math.min(1, dt * 8)); } c.kick = Math.max(0, c.kick - dt * 3); c.g.visible = !c.gone; if (p.lives > 0 && p.hp > 0) c.gone = false;
-      const n = this.w.normal(c.x, c.z); c.g.position.set(c.x, c.y, c.z); c.g.rotation.set(Math.atan2(n.z, n.y) * 0.7, 0, -Math.atan2(n.x, n.y) * 0.7); c.base.rotation.y = c.yaw; { const d = heading(c.yaw, c.pitch), to = V(d.x, d.y, d.z).applyQuaternion(c.g.quaternion.clone().multiply(c.base.quaternion).invert()); c.arm.quaternion.setFromUnitVectors(V(0, 0, 1), to); c.arm.position.set(0, 1.3, 0).addScaledVector(to, -0.55 * c.kick * c.kick); } /* the wheels lean with the ground, the barrel always points where the shot goes */ c.tag.visible = !(this.mode === 'aim' && this.focus === p.id); if (c.tag.visible) this.#fade(c, dt);
+      const u = seat(this.w, c.x, c.z); c.tilt = Math.max(c.pitch, lowest(this.w, c, c.yaw)); c.g.position.set(c.x, c.y, c.z); c.g.quaternion.setFromUnitVectors(V(0, 1, 0), V(u.x, u.y, u.z)); c.base.rotation.y = c.yaw; c.arm.rotation.x = -c.tilt; c.arm.position.set(0, 1.3 - 0.55 * c.kick * c.kick * Math.sin(c.tilt), -0.55 * c.kick * c.kick * Math.cos(c.tilt));      // the whole cannon tilts with the ground, and the shot with it
+      c.tag.visible = !(this.mode === 'aim' && this.focus === p.id); if (c.tag.visible) this.#fade(c, dt);
     }
     for (const b of this.bits) { b.age += dt; const f = b.age / b.life, s = b.s; if (f >= 1) { s.visible = false; continue; } b.vy -= b.g * dt; if (!b.g) { const k = 1 - 1.8 * dt; b.vx *= k; b.vy *= k; b.vz *= k; } s.position.x += b.vx * dt; s.position.y += b.vy * dt; s.position.z += b.vz * dt; s.scale.setScalar(mix(b.a, b.b, Math.sqrt(f))); s.material.opacity = (b.g ? Math.min(1, 3 - 3 * f) : 1 - f * f) * Math.max(0, Math.min(1, (s.position.distanceTo(this.eye) - s.scale.x * 0.6) / 7));      // thin right at the camera, so smoke never fills the screen
       if (b.c2 !== b.c) s.material.color.set(b.c).lerp((this.tint ||= new T.Color()).set(b.c2), Math.min(1, f * 1.6)); }
@@ -289,23 +294,29 @@ export class View {
     for (let i = 0; i < 2; i++) { const a = Math.random() * 6.28, x = r.at.x + Math.sin(a) * 3.6, z = r.at.z + Math.cos(a) * 3.6; this.bit(x, this.w.at(x, z) + 0.3, z, { c: '#a98a5c', a: 0.6, b: 2, life: 0.8, vx: Math.sin(a) * 2, vy: 1.5, vz: Math.cos(a) * 2 }); }
     if (r.f >= 1) this.rise = null;
   }
+  /** Behind a cannon, as far away as it goes with nothing but air in between: in a hole or against a hill it comes nearer and looks from higher up. */
+  #behind(c, a, b, away) {
+    const free = e => { for (let f = 0.15; f <= 1; f += 0.085) { const x = mix(c.x, e.x, f), z = mix(c.z, e.z, f); if (mix(c.y + 1.6, e.y, f) < this.w.at(x, z) + 0.6 * f) return false; } return true; };
+    let e; for (let f = 1; f > 0.25; f -= 0.125) for (const up of [5, 8]) { e = V(c.x - a * 8.2 * away * f, c.y + up * (away * f + (1 - f) * 0.8), c.z - b * 8.2 * away * f); if (free(e)) return e; } return V(c.x - a * 2.2, c.y + 9, c.z - b * 2.2);
+  }
   #camera(dt) {
-    let eye, look, pace = 4; const c = this.focus && this.cannons.get(this.focus), down = this.sights && c && !this.run && !this.above && this.mode === 'aim', zoom = down ? 0.72 : 1;
-    if (this.zoom !== zoom) { this.zoom = Math.abs(this.zoom - zoom) < 0.004 ? zoom : mix(this.zoom, zoom, 1 - Math.exp(-9 * dt)); this.cam.fov = this.wide * this.zoom; this.cam.updateProjectionMatrix(); }
-    if (down) {      // iron sights: a camera on the mouth of the barrel, at the very spot and in the very direction the ball leaves. It is fixed there once it has arrived
-      const d = heading(c.yaw, c.pitch), at = V(c.x + d.x * 2.2, c.y + 1.3 + d.y * 2.2, c.z + d.z * 2.2); at.y = Math.max(at.y, this.w.at(at.x, at.z) + 0.3);
-      const k = this.zoom === zoom ? 1 : 1 - Math.exp(-20 * dt); this.eye.lerp(at, k); this.look.lerp(V(at.x + d.x * 40, at.y + d.y * 40, at.z + d.z * 40), k); this.cam.position.copy(this.eye); this.cam.lookAt(this.look); return;
+    let eye, look, pace = 4; const c = this.focus && this.cannons.get(this.focus), down = this.sights && c && !this.run && !this.above && this.mode === 'aim', big = this.magnify, zoom = down ? 0.72 : 1 / Math.max(1, big), away = 1 / Math.min(1, big);
+    if (this.zoom !== zoom) { this.zoom = Math.abs(this.zoom - zoom) < 0.002 ? zoom : mix(this.zoom, zoom, 1 - Math.exp(-9 * dt)); this.cam.fov = this.wide * this.zoom; this.cam.updateProjectionMatrix(); }
+    if (!down) this.near = 0;
+    if (down) {      // iron sights: a camera on the mouth of the barrel, at the very spot and in the very direction the ball leaves, as tilted as the cannon is. It is fixed there once it has arrived
+      const d = points(this.w, c, c.yaw, c.tilt), u = points(this.w, c, c.yaw, c.tilt + Math.PI / 2), at = muzzle(this.w, c, c.yaw, c.tilt);
+      this.near = Math.min(1, this.near + dt * 2.5); const k = this.near >= 1 ? 1 : 1 - Math.exp(-20 * dt); this.eye.lerp(at, k); this.look.lerp(V(at.x + d.x * 40, at.y + d.y * 40, at.z + d.z * 40), k); this.cam.up.lerp(V(u.x, u.y, u.z), k).normalize(); this.cam.position.copy(this.eye); this.cam.lookAt(this.look); return;
     }
-    if (this.above && this.w) { const y = c ? c.yaw : 0, x = c ? c.x * 0.35 : 0, z = c ? c.z * 0.35 : 0, far = innerWidth < innerHeight ? 95 : 72; eye = V(x - Math.sin(y) * far * 0.62, far, z - Math.cos(y) * far * 0.62); look = V(x, 0, z); }
+    if (this.above && this.w) { const [a, b] = c ? this.#way(c) : [0, 1], x = c ? c.x * 0.35 : 0, z = c ? c.z * 0.35 : 0, far = innerWidth < innerHeight ? 95 : 72; eye = V(x - a * far * 0.62, far, z - b * far * 0.62); look = V(x, 0, z); }
     else if (this.run && this.watch) { const q = this.cannons.get(this.watch), a = q.yaw + 2.3, y = this.w.at(q.x, q.z); eye = V(q.x + Math.sin(a) * 15, y + 5, q.z + Math.cos(a) * 15); look = V(q.x, q.y - 0.5, q.z); pace = 5; }
     else if (this.run && this.lead) { const { p, d } = this.lead, [a, b] = this.way; eye = V(p.x - a * 9, p.y + 3.5, p.z - b * 9); look = V(p.x + a * 7, p.y + (d.y < 0 ? -4 : -0.5), p.z + b * 7); pace = 5; }      // keeps the heading of the shot, so the wind is seen pushing the ball
     else if (this.run && this.seen) { const [a, b] = this.way || [0, 1]; eye = V(this.seen.x - a * 17, Math.max(this.seen.y, 0) + 10, this.seen.z - b * 17); look = this.seen; pace = 2.5; }
-    else if (c && this.mode !== 'spin') { const d = heading(c.yaw, 0), up = Math.max(0, c.pitch); eye = V(c.x - d.x * 8.2, c.y + 5, c.z - d.z * 8.2); look = V(c.x + d.x * 18, c.y + 1 + up * 5, c.z + d.z * 18); pace = 7; }
+    else if (c && this.mode !== 'spin') { const [a, b] = this.#way(c), rise = Math.asin(clamp(points(this.w, c, c.yaw, c.tilt ?? c.pitch).y, -1, 1)); eye = this.#behind(c, a, b, away); look = V(c.x + a * 18, c.y + 1 + rise * (rise > 0 ? 5 : 9), c.z + b * 18); pace = 7; }
     else { const a = this.time * 0.07; eye = V(Math.sin(a) * 84, 30, Math.cos(a) * 84); look = V(0, 2, 0); pace = 2; }
     if (this.w) eye.y = Math.max(eye.y, this.w.at(eye.x, eye.z) + 1.8, 1.6);
     const kc = this.run && this.run.kill; if (kc && kc.f != null) { this.#killCamera(kc, dt); eye = this.eye.clone(); look = this.look.clone(); }
     const k = 1 - Math.exp(-pace * dt); this.eye.lerp(eye, k); this.look.lerp(look, k); if (this.w) this.eye.y = Math.max(this.eye.y, this.w.at(this.eye.x, this.eye.z) + 1.2);
-    this.shake = Math.max(0, this.shake - dt * 1.6); const s = this.shake * 0.5; this.cam.position.copy(this.eye).add(V((Math.random() - 0.5) * s, (Math.random() - 0.5) * s, (Math.random() - 0.5) * s)); this.cam.lookAt(this.look);
+    this.shake = Math.max(0, this.shake - dt * 1.6); const s = this.shake * 0.5; this.cam.up.lerp(V(0, 1, 0), 1 - Math.exp(-9 * dt)).normalize(); this.cam.position.copy(this.eye).add(V((Math.random() - 0.5) * s, (Math.random() - 0.5) * s, (Math.random() - 0.5) * s)); this.cam.lookAt(this.look);
   }
   /** The little map: north is up. [mine]: whose turn it is, shown with the way the barrel points. */
   drawMap(canvas, mine) {
@@ -314,6 +325,6 @@ export class View {
     g.imageSmoothingEnabled = true; g.drawImage(this.mapPic, 0, 0, S, S); g.lineCap = 'round';
     for (const t of w.chests) { const x = at(t.x), z = at(t.z), q = S * 0.022; g.strokeStyle = '#d8262c'; g.lineWidth = S * 0.016; g.beginPath(); g.moveTo(x - q, z - q); g.lineTo(x + q, z + q); g.moveTo(x + q, z - q); g.lineTo(x - q, z + q); g.stroke(); }
     if (this.flagged && !this.run) { const x = at(this.flagged.x), z = at(this.flagged.z), a = S * 0.03; g.fillStyle = '#ffd23e'; g.strokeStyle = '#1b2136'; g.lineWidth = S * 0.012; g.beginPath(); g.moveTo(x, z); g.lineTo(x, z - a * 3); g.lineTo(x + a * 2.2, z - a * 2); g.lineTo(x, z - a); g.stroke(); g.fill(); }
-    for (const p of w.players) if (p.lives > 0 && p.hp > 0) { const c = this.cannons.get(p.id), x = at(c.x), z = at(c.z); if (p.id === mine) { g.strokeStyle = 'rgba(255,255,255,.85)'; g.lineWidth = S * 0.014; g.beginPath(); g.moveTo(x, z); g.lineTo(x + Math.sin(c.yaw) * S * 0.2, z + Math.cos(c.yaw) * S * 0.2); g.stroke(); } g.fillStyle = COLORS[p.color]; g.strokeStyle = '#fff'; g.lineWidth = S * 0.012; g.beginPath(); g.arc(x, z, S * 0.034, 0, 7); g.fill(); g.stroke(); }
+    for (const p of w.players) if (p.lives > 0 && p.hp > 0) { const c = this.cannons.get(p.id), x = at(c.x), z = at(c.z); if (p.id === mine) { g.strokeStyle = 'rgba(255,255,255,.85)'; g.lineWidth = S * 0.014; g.beginPath(); g.moveTo(x, z); const [a, b] = this.#way(c); g.lineTo(x + a * S * 0.2, z + b * S * 0.2); g.stroke(); } g.fillStyle = COLORS[p.color]; g.strokeStyle = '#fff'; g.lineWidth = S * 0.012; g.beginPath(); g.arc(x, z, S * 0.034, 0, 7); g.fill(); g.stroke(); }
   }
 }
