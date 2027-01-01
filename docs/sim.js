@@ -61,7 +61,7 @@ export const WEAPONS = [
   { id: 'warp', name: 'Warp Shot', cost: 800, kind: 'warp', tip: 'Moves you to where it lands, even into the sea' },
   // Experimental (x): on a page of their own, and nothing to do with pirates
   { id: 'duck', x: 1, name: 'Angry Duck', cost: 450, kind: 'duck', blast: 5, hurt: 80, dig: 1.8, tip: 'Hops after the nearest enemy, then blows up' },
-  { id: 'void', x: 1, name: 'Black Hole', cost: 900, kind: 'void', blast: 6.5, hurt: 60, dig: 4, tip: 'Drags everyone near into it, then collapses' },
+  { id: 'void', x: 1, name: 'Black Hole', cost: 2500, kind: 'void', blast: 15, hurt: 140, dig: 4, tip: 'Swallows the land and everyone near, then collapses' },
   { id: 'laser', x: 1, name: 'Space Laser', cost: 375 /* for each step, four in a second */, rate: 1500, kind: 'laser', hurt: 12, tip: 'Burns from orbit where your dots end. Steer it' },
   { id: 'seek', x: 1, name: 'Homing Missile', cost: 800, kind: 'seek', blast: 4.5, hurt: 65, dig: 1.8, tip: 'Turns toward the nearest enemy in flight' },
   { id: 'meteor', x: 1, name: 'Meteor Shower', cost: 700, kind: 'meteor', blast: 3.8, hurt: 38, dig: 1.8, tip: 'Ten burning rocks around where it lands' },
@@ -374,7 +374,7 @@ export class World {
   #uproot() { for (const p of this.palms) { if (!p.up) continue; const y = this.at(p.x, p.z) - this.sunk; if (p.g == null) p.g = y; else if (y < p.g - 0.6) p.up = false; } }
   #edit(e) {
     if (e.k === 'gust') {      // an Almighty Push: trees are blown away and stand again where they come down, if that is on land
-      this.edits.push(e); for (const p of this.palms) { const f = p.up && gusted(e, p.x, p.z); if (!f) continue; const n = Math.hypot(p.x - e.x, p.z - e.z), go = 8 + 24 * f; p.x += (p.x - e.x) / n * go; p.z += (p.z - e.z) / n * go; p.g = null; if (Math.abs(p.x) > this.HALF - 3 || Math.abs(p.z) > this.HALF - 3 || this.at(p.x, p.z) < 0.9 || this.slab(p.x, p.z) || this.liquid(p.x, p.z) != null) p.up = false; }
+      this.edits.push(e); for (const p of this.palms) { const f = p.up && gusted(e, p.x, p.z); if (!f) continue; if (e.in) { p.up = false; continue; }      /* (into a Black Hole) */ const n = Math.hypot(p.x - e.x, p.z - e.z), go = 8 + 24 * f; p.x += (p.x - e.x) / n * go; p.z += (p.z - e.z) / n * go; p.g = null; if (Math.abs(p.x) > this.HALF - 3 || Math.abs(p.z) > this.HALF - 3 || this.at(p.x, p.z) < 0.9 || this.slab(p.x, p.z) || this.liquid(p.x, p.z) != null) p.up = false; }
       if (this.props) for (const p of this.props) if (p.up && gusted(e, p.x, p.z)) p.up = false; return; }
     const { N, HALF } = this; if (this.props && (e.k !== 'level' || e.d)) for (const p of this.props) if (p.up && Math.hypot(p.x - e.x, p.z - e.z) < (e.k === 'level' ? 5.5 : e.r + PROPS[p.k][1] * 0.45) && (e.k === 'clear' || e.y === undefined || Math.abs(e.y - this.high(p)) < e.r * 0.5 + PROPS[p.k][2] + 1)) { if (p.hp > 1 && e.k === 'hole') p.hp--; else p.up = false; }
     if (e.k === 'clear') { this.edits.push(e); return; } if (e.k === 'tide') { this.edits.push(e); this.tide.step = e.step; this.sunk -= e.d; for (let k = 0; k < this.h.length; k++) { this.h[k] += e.d; this.over[k] += e.d; this.under[k] += e.d; } return; }
@@ -516,7 +516,7 @@ export const heading = (yaw, pitch) => ({ x: Math.sin(yaw) * Math.cos(pitch), y:
 export const BED_LEFT = 1.2;
 /** How far an Almighty Push goes, and how hard it hits a place: from 1 close by to 0.35 at the end, 0 outside. */
 export const PUSH = 48;
-export const gusted = (e, x, z) => { const a = x - e.x, b = z - e.z, d = Math.hypot(a, b); return d < 0.5 || d > e.r || (a * e.dx + b * e.dz) / d < 0.77 ? 0 : 1 - 0.65 * d / e.r; };
+export const gusted = (e, x, z) => { const a = x - e.x, b = z - e.z, d = Math.hypot(a, b); return d < 0.5 || d > e.r || (!e.in && (a * e.dx + b * e.dz) / d < 0.77) ? 0 : 1 - 0.65 * d / e.r; };
 export function reach(w, p, yaw, pitch) {
   const d = points(w, p, yaw, pitch), m = muzzle(w, p, yaw, pitch); let { x, y, z } = m, hit = false; while (!hit && y > -4 && y < 200 && Math.abs(x) < w.HALF && Math.abs(z) < w.HALF) { x += d.x * 0.4; y += d.y * 0.4; z += d.z * 0.4; hit = w.solid(x, y, z, 0, y - d.y * 0.4); } if (!hit && y > -4) { x += d.x * 600; y += d.y * 600; z += d.z * 600; } return { from: m, x, y, z, hit };
 }
@@ -647,7 +647,9 @@ export function fire(w, id, yaw, pitch, power, weaponId, r = Math.random, dry = 
     if (b.kind === 'duck') {
       const p = prey(b.x, b.z), d = p && Math.hypot(p.x - b.x, p.z - b.z); if ((hit && hit !== me) || !p || d < 3 || (b.hops = (b.hops || 0) + 1) > 9) return false;
       const up = b.was - d < 2 ? 15 : 9.5, T = 2 * up / GRAVITY, go = Math.min(d, 11) / T; b.was = d; b.vx = (p.x - b.x) / d * go; b.vz = (p.z - b.z) / d * go; b.vy = up; b.y = Math.max(ground, pool ?? -99) + 0.5; say('quack', { x, y: round(b.y), z }); return true; }
-    if (b.kind === 'void') { end(); say('void', { x, y, z, r: 17, d: 2.2 }); later.push({ at: t + 0.5, run() { for (const p of near(x, y, z, 17)) { const d = Math.hypot(p.x - x, p.z - z); if (d > 2.6) shove(p, 'drag', x + (p.x - x) / d * 2.4, z + (p.z - z) / d * 2.4, 1.6); } } }, { at: t + 2.25, run() { blast(x, y, z, arm); } }); return true; }
+    if (b.kind === 'void') {      // it eats its way down in a bowl that gets wider, with everyone and every tree around it, and then blows up
+      end(); const D = 4.2, R = 30; say('void', { x, y, z, r: R, d: D }); later.push({ at: t + 0.4, run() { change({ k: 'gust', in: 1, x, y, z, r: 26 }); for (const p of near(x, y, z, R)) { const d = Math.hypot(p.x - x, p.z - z); if (d > 2.6) shove(p, 'drag', x + (p.x - x) / d * 2.4, z + (p.z - z) / d * 2.4, round(1 + d / 18)); } } }, { at: t + D, run() { say('shock', { x, y, z, r: 24 }); blast(x, Math.max(-4, w.at(x, z, y)), z, arm); } });
+      for (let i = 0; i < 7; i++) later.push({ at: t + 0.7 + i * 0.45, run() { const Y = w.at(x, z, y); if (Y > -4.5 || i > 3) change({ k: 'hole', x, y: Math.max(Y, -3) + 6, z, r: 5 + i * 1.8, d: 7.6, ...(i < 6 ? { s: 1 } : {}) }); } }); return true; }
     if (b.kind === 'meteor') { end(); say('mark', { x, y, z }); for (let i = 0; i < 10; i++) { const a = r() * 6.283, d = i ? Math.sqrt(r()) * 12 : 0, X = x + Math.sin(a) * d, Z = z + Math.cos(a) * d; rain('rock', t + 0.5 + i * 0.16, X, Math.max(0, w.at(X, Z)), Z, ux * 14, uz * 14); } return true; }
     if (b.kind === 'piano') { end(); say('mark', { x, y, z }); rain('grand', t + 0.6, x, y, z); return true; }
     if (b.kind === 'zap') { end(); say('bolt', { x, y, z }); blast(x, y, z, arm); const had = new Set(); let from = { x, y, z }, n = 0; const jump = () => { const p = n < 4 && prey(from.x, from.z, n ? 24 : 15, had); if (!p) return; had.add(p); say('bolt', { x: p.x, y: round(p.y + 1), z: p.z, fx: from.x, fy: from.y, fz: from.z }); from = { x: p.x, y: round(p.y + 1), z: p.z }; harm(p, [50, 42, 34, 26][n++]); later.push({ at: t + 0.28, run: jump }); }; later.push({ at: t + 0.28, run: jump }); return true; }

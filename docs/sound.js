@@ -1,5 +1,5 @@
 // Every sound but the song is made here, so there are no other sound files. Nothing plays before the first tap: browsers do not allow it.
-import { note } from './diag.js?v=2701012106';
+import { note } from './diag.js?v=2701012109';
 // Songs (tools/song.js): one for the menu and one for each map, loaded when needed. Each file holds half a second of itself before and after one
 // full round, so the jump back is never heard. Here: the seconds of one round.
 export const ROUNDS = { menu: 69.888, cove: 47.52, twins: 51.2, ring: 53.76, isles: 55.2, ridge: 51.2, volcano: 52.8, desert: 60.8, frost: 57.6, tide: 48, wreck: 57.6, fort: 57.6, twister: 66.304, trench: 104.34782608695653, glitch: 576 / 7 }; const LEAD = 0.5;
@@ -104,7 +104,7 @@ export const play = {
   sizzle() { noise(1.1, 0.6, 5000, 700, 'bandpass'); noise(0.5, 0.6, 500, 90); },
   // The experimental attacks
   quack() { const f = 0.9 + Math.random() * 0.25; tone(620 * f, 400 * f, 0.13, 0.3, 'sawtooth'); tone(930 * f, 560 * f, 0.11, 0.16, 'square'); tone(560 * f, 360 * f, 0.14, 0.26, 'sawtooth', 0.16); },
-  hole(d) { tone(70, 24, d + 0.2, 0.9); tone(220, 34, d, 0.25, 'sawtooth'); noise(d, 0.4, 180, 2600, 'bandpass'); },
+  hole(d) { for (let i = 0; i < d - 0.5; i += 0.5) { tone(34 + i * 7, 52 + i * 9, 0.7, 0.5, 'sawtooth', i); tone(300 + i * 60, 60, 0.6, 0.09, 'triangle', i + 0.1); } tone(70, 24, d + 0.2, 0.9); tone(220, 34, d, 0.25, 'sawtooth'); noise(d, 0.4, 180, 2600, 'bandpass'); },
   charge() { tone(180, 1500, 1.15, 0.12, 'sawtooth'); tone(90, 750, 1.15, 0.16, 'square'); [0, 0.3, 0.6, 0.85].forEach(w => tone(1400, 1400, 0.07, 0.14, 'square', w)); },
   beam() { tone(880, 190, 1.7, 0.16, 'sawtooth'); tone(886, 196, 1.7, 0.14, 'sawtooth'); tone(55, 42, 1.7, 0.6); noise(1.7, 0.45, 5200, 1500, 'bandpass'); },
   jet() { noise(1.4, 0.5, 500, 3200, 'bandpass'); tone(120, 420, 1.1, 0.14, 'sawtooth'); },
