@@ -15,7 +15,7 @@ export const MEDIUM = { desert: 331, wreck: 331, fort: 331 };
 export const LARGE = { frost: 421, twister: 421, glitch: 421 };
 /** The Glitch is sewn together from pieces of all other maps in MAPS, also of those that are added later. A piece is cut out around a random spot of its map.
  *  Whatever should rather be cut out around something special says so here: at, where that is; r, how wide it has to be; often, 0 to 1. */
-const PIECES = { volcano: { at: [[0, 0]], r: 76, often: 0.6 }, fort: { at: [[-48, 0], [48, 0], [0, 0]], r: 96, often: 0.75 }, twister: { at: [[0, 0]], r: 70, often: 0.35 }, frost: { at: [[-6, 4]], r: 112, often: 0.5 }, desert: { at: [[0, 0], [-50, -34], [56, 30]], r: 66, often: 0.5 } };
+const PIECES = { volcano: { at: [[0, 0]], r: 76, often: 1 /* whole, or there is a crater without lava */ }, fort: { at: [[-48, 0], [48, 0], [0, 0]], r: 96, often: 0.75 }, twister: { at: [[0, 0]], r: 70, often: 0.35 }, frost: { at: [[-6, 4]], r: 112, often: 0.5 }, desert: { at: [[0, 0], [-50, -34], [56, 30]], r: 66, often: 0.5 } };
 /** High Tide: how much higher the sea stands, one step for every turn it takes. (In the rules the sea stays at 0 and the land goes down.) */
 /** What a sandstorm takes from everyone. */
 export const SAND = 5;
@@ -227,7 +227,19 @@ export class World {
   /** Whether there is ice here, and not a hole in it. */
   slick(x, z) { const { N, HALF } = this; if (!this.ice) return false; const i = Math.round((x + HALF) / CELL), j = Math.round((z + HALF) / CELL), k = j * N + i; return i >= 0 && j >= 0 && i < N && j < N && this.ice[k] === 1 && Math.abs(this.h[k] - ICE) < 0.3; }
   /** How high the liquid stands here: the sea or the lava. null on dry ground. */
-  liquid(x, z) { const { HALF } = this, y = this.at(x, z), l = this.lava; if (l && y < l.y && (x - l.x) ** 2 + (z - l.z) ** 2 < l.r * l.r) return l.y; if (this.burning && y > 0 && this.spotOf(x, z, 0)) return y; return y < 0 || Math.abs(x) > HALF || Math.abs(z) > HALF ? 0 : null; }
+  liquid(x, z) { const { HALF } = this, y = this.at(x, z), l = this.lava; if (l && y < l.y) { if ((x - l.x) ** 2 + (z - l.z) ** 2 < l.r * l.r) return l.y; const b = this.brim().get(Math.round((z + HALF) / CELL) * this.N + Math.round((x + HALF) / CELL)); if (b > y) return b; } if (this.burning && y > 0 && this.spotOf(x, z, 0)) return y; return y < 0 || Math.abs(x) > HALF || Math.abs(z) > HALF ? 0 : null; }
+  /** What has been dug out beside the shaft of the volcano fills up with its lava, as far as the lowest place in the edge around it: how high it stands, for each such spot of the ground. */
+  brim() {
+    if (this.full) return this.full; const out = this.full = new Map(), { N, HALF, h, lava: l } = this; if (!l) return out;
+    const R = 34, ci = Math.round((l.x + HALF) / CELL), cj = Math.round((l.z + HALF) / CELL), i0 = Math.max(0, ci - R), i1 = Math.min(N - 1, ci + R), j0 = Math.max(0, cj - R), j1 = Math.min(N - 1, cj + R), W = i1 - i0 + 1, H = j1 - j0 + 1, lip = new Float32Array(W * H).fill(Infinity), heap = [];
+    const at = n => h[(j0 + Math.floor(n / W)) * N + i0 + n % W], shaft = n => (((n % W) + i0) * CELL - HALF - l.x) ** 2 + ((Math.floor(n / W) + j0) * CELL - HALF - l.z) ** 2 < l.r * l.r, up = (n, y) => { let a = heap.length; heap.push([y, n]); while (a) { const b = (a - 1) >> 1; if (heap[b][0] <= y) break; heap[a] = heap[b]; a = b; } heap[a] = [y, n]; };
+    const pop = () => { const top = heap[0], e = heap.pop(); if (heap.length) { let a = 0; for (;;) { let b = a * 2 + 1; if (b >= heap.length) break; if (b + 1 < heap.length && heap[b + 1][0] < heap[b][0]) b++; if (heap[b][0] >= e[0]) break; heap[a] = heap[b]; a = b; } heap[a] = e; } return top; };
+    for (let n = 0; n < W * H; n++) { const i = n % W, j = Math.floor(n / W); if (!i || !j || i === W - 1 || j === H - 1) up(n, lip[n] = at(n)); }
+    while (heap.length) { const [y, n] = pop(), i = n % W, j = Math.floor(n / W); for (let b = -1; b <= 1; b++) for (let a = -1; a <= 1; a++) { const x = i + a, z = j + b, m = z * W + x; if (x < 0 || z < 0 || x >= W || z >= H || lip[m] !== Infinity) continue; up(m, lip[m] = Math.max(y, at(m))); } }
+    const todo = [], seen = new Uint8Array(W * H); for (let n = 0; n < W * H; n++) if (shaft(n) && at(n) < l.y) { seen[n] = 1; todo.push(n); }
+    while (todo.length) { const n = todo.pop(); if (n % W === 0 || n % W === W - 1 || n < W || n >= W * (H - 1)) continue; for (const d of [1, -1, W, -W]) { const m = n + d, y = Math.min(l.y, lip[m]); if (seen[m] || y < 0.3 || at(m) > y - 0.05) continue; seen[m] = 1; todo.push(m); if (!shaft(m)) out.set((j0 + Math.floor(m / W)) * N + i0 + m % W, y); } }
+    return out;
+  }
   /** Whether lava lies on the ground here, or within so many steps of the ground's grid. */
   spotOf(x, z, near) { const { N, HALF } = this, i = Math.round((x + HALF) / CELL), j = Math.round((z + HALF) / CELL); for (let q = -near; q <= near; q++) for (let o = -near; o <= near; o++) { const a = i + o, b = j + q; if (a >= 0 && b >= 0 && a < N && b < N && this.molten[b * N + a]) return true; } return false; }
   /** Whether this is in front of one of the cave's ways out. */
@@ -240,12 +252,12 @@ export class World {
   }
   normal(x, z, y) { const e = 0.6, nx = this.at(x - e, z, y) - this.at(x + e, z, y), nz = this.at(x, z - e, y) - this.at(x, z + e, y), l = Math.sqrt(nx * nx + nz * nz + 4 * e * e); return { x: nx / l, y: 2 * e / l, z: nz / l }; }
   /** Changes the ground. shape: hole, mound, column (steep sides) or level (flat, at height d). */
-  edit(e) { this.fell = []; this.#edit(e); if (e.k === 'hole') this.#loose(); }
+  edit(e) { this.fell = []; this.full = null; this.#edit(e); if (e.k === 'hole') this.#loose(); }
   #edit(e) {
     const { N, HALF } = this; if (e.k === 'tide') { this.edits.push(e); this.tide.step = e.step; this.sunk -= e.d; for (let k = 0; k < this.h.length; k++) this.h[k] += e.d; return; }
     if (e.k === 'rock' || e.k === 'lava') {      // lava that has run out: it lies there from now on, with the ground singed around it, and there is less of it in the crater. In the sea it goes hard (rock, everywhere: matches from before it stayed)
       this.edits.push(e); if (this.lava) this.lava.y = e.y;
-      for (const k of e.c) { const wet = this.h[k] < 0.1; this.h[k] += wet ? 0.8 : e.d; this.ash[k] = 1; if (e.k === 'rock' || wet) continue; if (!this.molten[k]) { this.molten[k] = 1; this.burning++; }
+      for (const k of e.c) { const wet = this.h[k] < 0.1; if (wet || !this.molten[k]) this.h[k] += wet ? 0.8 : e.d; this.ash[k] = 1; if (e.k === 'rock' || wet) continue; if (!this.molten[k]) { this.molten[k] = 1; this.burning++; }
         for (let q = -2; q <= 2; q++) for (let o = -2; o <= 2; o++) { const n = k + q * N + o; if (n >= 0 && n < N * N) this.ash[n] = Math.max(this.ash[n], 1.1 - 0.35 * Math.hypot(q, o)); } }
       const hot = new Set(e.c); for (const p of this.palms) if (p.up && hot.has(Math.round((p.z + HALF) / CELL) * N + Math.round((p.x + HALF) / CELL))) p.up = false; return;
     }
@@ -289,6 +301,7 @@ export class World {
   spill(most = 600) {
     const { N, HALF, lava: l, h } = this; if (!l || l.y < 2) return null; const best = new Map(), done = new Set(), pool = new Set(), edge = [], c = [], s = [];
     for (let j = 1; j < N - 1; j++) for (let i = 1; i < N - 1; i++) { const k = j * N + i; if (h[k] < l.y && (i * CELL - HALF - l.x) ** 2 + (j * CELL - HALF - l.z) ** 2 < l.r * l.r) { pool.add(k); edge.push([0, k, l.y]); } }
+    for (const k of this.brim().keys()) { pool.add(k); edge.push([0, k, l.y]); }
     while (edge.length && c.length < most) {
       let a = 0; for (let n = 1; n < edge.length; n++) if (edge[n][0] < edge[a][0]) a = n; const [t, k, top] = edge[a]; edge[a] = edge[edge.length - 1]; edge.pop(); if (done.has(k)) continue; done.add(k);
       const inside = pool.has(k), i = k % N, j = (k - i) / N; if (!inside) { c.push(k); s.push(t); if (h[k] < -0.5) continue; } if (i < 2 || j < 2 || i > N - 3 || j > N - 3) continue;
@@ -299,6 +312,8 @@ export class World {
     }
     if (c.length < 12) return null; const all = s[s.length - 1] || 1; return { c, s: s.map(t => Math.round(t / all * 300)) };
   }
+  /** A match without blizzards and sandstorms: the host's switch. */
+  clearSky() { this.bright = true; if (this.map === 'frost' || this.map === 'desert') this.env = false; }
   /** Everyone with lives left, also those who wait for their next turn to come back. */
   alive() { return this.players.filter(p => p.lives > 0); }
   /** Everyone who stands on the map right now. */
@@ -333,7 +348,7 @@ export class World {
   spot(r = Math.random, apart = 30, post = null) {
     const { SIZE } = this, most = SIZE > 130 ? REACH * REACH : 1e9; apart *= Math.min(1.5, SIZE / 128); const dry = 1.2 + (this.tide ? Math.max(0, this.swell()) : 0);      // everyone has to fit within reach of each other
     for (let n = 0; n < 4000; n++) { const near = post && n < 2000, x = near ? post.x + (r() - 0.5) * 2 * post.r : (r() - 0.5) * SIZE * 0.95, z = near ? post.z + (r() - 0.5) * 2 * post.r : (r() - 0.5) * SIZE * 0.95, y = this.at(x, z), gap = apart * (1 - n / 4000);
-      if (y > dry && (!this.lava || (x - this.lava.x) ** 2 + (z - this.lava.z) ** 2 > 196) && !(this.burning && this.spotOf(x, z, 4)) && this.normal(x, z).y > 0.8 && !this.slab(x, z) && !this.kegs.some(k => k.up && (k.x - x) ** 2 + (k.z - z) ** 2 < 50) && this.up().every(p => { if (p.x == null) return true; const d = (p.x - x) ** 2 + (p.z - z) ** 2; return d > gap * gap && d < most; }) && !this.palms.some(t => t.up && (t.x - x) ** 2 + (t.z - z) ** 2 < 5) && !this.walled(x, z, y)) return { x: round(x), z: round(z) }; }
+      if (y > dry && (!this.lava || (x - this.lava.x) ** 2 + (z - this.lava.z) ** 2 > 196) && !(this.lava && this.liquid(x, z) != null) && !(this.burning && this.spotOf(x, z, 4)) && this.normal(x, z).y > 0.8 && !this.slab(x, z) && !this.kegs.some(k => k.up && (k.x - x) ** 2 + (k.z - z) ** 2 < 50) && this.up().every(p => { if (p.x == null) return true; const d = (p.x - x) ** 2 + (p.z - z) ** 2; return d > gap * gap && d < most; }) && !this.palms.some(t => t.up && (t.x - x) ** 2 + (t.z - z) ** 2 < 5) && !this.walled(x, z, y)) return { x: round(x), z: round(z) }; }
     return { x: 0, z: 0 };
   }
   /** How much the sea rises on its next turn (below 0: falls). */
@@ -405,26 +420,30 @@ export function decoy() {
   return w;
 }
 const mixed = (a, y) => a > 50 ? BED : a > 47 ? 0.8 : y;
-export function newMatch(seed, map, seats, { lives = 2, gold = 1000, teams = false, sky = 'day', free = false, endless = false } = {}) {
-  const w = new World(seed, map, sky), r = rng(seed ^ 77); w.free = free; w.endless = endless;
+export function newMatch(seed, map, seats, { lives = 2, gold = 1000, teams = false, sky = 'day', free = false, endless = false, blind = true } = {}) {
+  const w = new World(seed, map, sky), r = rng(seed ^ 77); if (!blind) w.clearSky(); w.free = free; w.endless = endless;
   w.players = seats.map((s, i) => ({ ...s, color: i, team: teams ? s.team ?? i % 2 : i, lives, hp: 100, gold, x: null, y: 0, z: null, yaw: 0, pitch: 0.7, hits: 0, shots: 0, good: 0, hurt: 0, found: 0, shield: false }));
   w.place(r); for (const p of w.players) { p.yaw = round(Math.atan2(-p.x, -p.z)); }
   if (w.den) { const s = w.lair(r, 4); if (s) w.chests.push({ ...s, gold: 400 }); }      // there is always something in the cave
   for (let i = w.chests.length; i < (w.N > 331 ? 18 : w.N > 161 ? 14 : 6); i++) w.chests.push(w.chest(r));
-  w.blow(r); if (map === 'frost' || map === 'desert') w.calm = lull(r); if (w.twist) w.calm = rest(r); return w;
+  w.blow(r); if (map === 'frost' || map === 'desert') w.calm = lull(r); if (w.twist) w.calm = rest(r); if (map === 'glitch' && blind) { w.env = true; w.front = ahead(r); } return w;
 }
+/** The Glitch: which storm comes next, and in how many rounds. Like those of the other maps, only less often. */
+const ahead = r => ({ n: 8 + Math.floor(r() * 6), k: r() < 0.5 ? 'sand' : 'snow' });
+/** Whether the storm that blows is one of sand. w.blizzard: false, 'snow' or 'sand' (true: a match from before there were two kinds). */
+export const sandstorm = w => w.blizzard === 'sand' || (w.blizzard === true && w.map === 'desert');
 /** Rounds without a blizzard before the next: it blows in every fifth to eighth round. */
 const lull = r => 4 + Math.floor(r() * 4);
 /** And before the twister dies down for a round: three to five. */
 const rest = r => 3 + Math.floor(r() * 3);
 /** What a device that joins needs to build the same match, and the way back. */
-export const pack = w => JSON.parse(JSON.stringify({ n: w.N, free: w.free || undefined, endless: w.endless || undefined, cave: w.den ? 1 : undefined, seed: w.seed, map: w.map, sky: w.sky, edits: w.edits, players: w.players, chests: w.chests, wind: w.wind, kegs: w.kegs.length ? w.kegs : undefined, ...(w.calm || w.blizzard || w.twist ? { calm: w.calm, blizzard: w.blizzard, still: w.twist && w.twist.off ? 1 : undefined } : {}) }));
+export const pack = w => JSON.parse(JSON.stringify({ n: w.N, free: w.free || undefined, endless: w.endless || undefined, bright: w.bright || undefined, front: w.front || undefined, cave: w.den ? 1 : undefined, seed: w.seed, map: w.map, sky: w.sky, edits: w.edits, players: w.players, chests: w.chests, wind: w.wind, kegs: w.kegs.length ? w.kegs : undefined, ...(w.calm || w.blizzard || w.twist ? { calm: w.calm, blizzard: w.blizzard, still: w.twist && w.twist.off ? 1 : undefined } : {}) }));
 export function unpack(d) {
-  const w = new World(d.seed, d.map, d.sky); w.free = !!d.free; w.endless = !!d.endless;
+  const w = new World(d.seed, d.map, d.sky); w.free = !!d.free; w.endless = !!d.endless; if (d.bright) w.clearSky(); if (d.front) { w.front = d.front; w.env = true; }
   if (((w.N > 161 || d.n) && d.n !== w.N) || (w.den && !d.cave)) {      // a match from before this map got its present size, or its cave: the same people and gold, on new spots, the same ones on every device
     const r = rng(d.seed ^ 77); w.players = d.players.map(p => ({ ...p, x: null, z: null })); for (const p of w.players) { Object.assign(p, w.spot(r, 50)); const e = w.bed(p); if (e) w.edit(e); p.y = w.at(p.x, p.z); } for (let i = 0; i < d.chests.length; i++) w.chests.push(w.chest(r)); w.wind = d.wind; return w;
   }
-  for (const e of d.edits) w.edit(e); w.players = d.players; w.chests = d.chests; w.wind = d.wind; if (d.kegs) w.kegs = d.kegs; if (d.calm != null) { w.calm = d.calm; w.blizzard = !!d.blizzard; if (w.twist) w.twist.off = !!d.still; } return w; }
+  for (const e of d.edits) w.edit(e); w.players = d.players; w.chests = d.chests; w.wind = d.wind; if (d.kegs) w.kegs = d.kegs; if (d.calm != null) { w.calm = d.calm; w.blizzard = d.blizzard || false; if (w.twist) w.twist.off = !!d.still; } return w; }
 export const standing = w => JSON.parse(JSON.stringify({ players: w.players, chests: w.chests, wind: w.wind, kegs: w.kegs.length ? w.kegs : undefined }));
 
 /**
@@ -436,7 +455,8 @@ export function fire(w, id, yaw, pitch, power, weaponId, r = Math.random, dry = 
   const say = (k, more) => { ev.push({ t: round(t), k, ...more }); last = t; };
   const pay = (p, gold, why) => { p.gold += gold; say('gold', { p: p.id, gold, why }); };
   if (!dry) { if (!INSTANT.has(arm.kind)) me.shots++; me.gold -= cost(w, arm); me.yaw = yaw; me.pitch = pitch; }
-  const change = e => { e = { ...e, x: round(e.x), z: round(e.z) }; if (w.over) { e.y = round(e.y); if (w.inside(e.x, e.z, e.y)) e.u = 1; } else delete e.y;
+  let breach = false;      // whether this shot dug at the volcano
+  const change = e => { if (w.lava && e.k === 'hole' && Math.hypot(e.x - w.lava.x, e.z - w.lava.z) < w.lava.r + e.r + 4) breach = true; e = { ...e, x: round(e.x), z: round(e.z) }; if (w.over) { e.y = round(e.y); if (w.inside(e.x, e.z, e.y)) e.u = 1; } else delete e.y;
     const flat = !w.over || (e.k !== 'mound' && e.k !== 'column') ? [] : w.up().filter(p => { const s = !p.lost && w.slab(p.x, p.z), f = Math.hypot(p.x - e.x, p.z - e.z) / e.r; return s && f < 1 && p.y < (s.u + s.o) / 2 && e.y < (s.u + s.o) / 2 && p.y + e.d * smooth(1, e.k === 'mound' ? 0 : 0.7, f) > s.u - 2; });      // lifted into the roof of the cave: crushed
     w.edit(e); say('edit', { e }); settle(); for (const p of flat) lose(p, 'crush'); };
   const lose = (p, why) => {
@@ -468,7 +488,7 @@ export function fire(w, id, yaw, pitch, power, weaponId, r = Math.random, dry = 
     balls.push({ kind: arm.kind || 'ball', x: m.x, y: m.y, z: m.z, vx: d.x * v, vy: d.y * v, vz: d.z * v, t0: 0, pts: [], left: 4 }); if (!dry) say('shot', { p: id, w: arm.id });
   }
   /** Water and lava do not stop a shot: it goes in with a splash, and on to the ground below. */
-  const dip = b => { const top = dry ? null : w.liquid(b.x, b.z); if (top == null) b.dipped = false; else if (!b.dipped && b.y < top + (top > 0 ? 0.6 : 0)) { b.dipped = true; say('splash', { x: round(b.x), y: round(top), z: round(b.z) }); } };
+  const dip = b => { const top = dry ? null : w.liquid(b.x, b.z); if (top == null) b.dipped = false; else if (!b.dipped && b.y < top + (top > 0 ? 0.6 : 0)) { b.dipped = true; say('splash', { x: round(b.x), y: round(top - b.y > 1.5 ? b.y : top) /* into the side of the lava */, z: round(b.z) }); } };
   const tracks = balls.slice();
   for (let n = 0; (balls.length || later.length) && n < 60 * 25; n++) {
     for (const l of later.slice()) if (t >= l.at) { later.splice(later.indexOf(l), 1); if (l.run) { l.run(); continue; } const k = { kind: 'shell', t0: round(t), pts: [], ...l.b }; balls.push(k); tracks.push(k); }
@@ -518,7 +538,7 @@ export function fire(w, id, yaw, pitch, power, weaponId, r = Math.random, dry = 
     t += STEP;
   }
   if (dry) return down;
-  const run = INSTANT.has(arm.kind) ? null : w.spill();
+  const run = breach ? w.spill() : null;
   if (run) {      // the crater is open: lava runs down, burns who stands in its way, and stays there
     const from = t = Math.max(t, last) + 0.5; say('flow', run); const { N, HALF } = w;
     const met = w.up().filter(p => !p.lost).map(p => ({ p, n: run.c.findIndex(k => ((k % N) * CELL - HALF - p.x) ** 2 + (Math.floor(k / N) * CELL - HALF - p.z) ** 2 < 2.9) })).filter(m => m.n >= 0).sort((a, b) => a.n - b.n);
@@ -537,8 +557,10 @@ export function fire(w, id, yaw, pitch, power, weaponId, r = Math.random, dry = 
  *  The Maelstrom: now and then the twister dies down for a round, and the wind with it, and comes back.
  *  High Tide: the sea goes up a step, until it is as high as it gets. */
 export function nature(w, r = Math.random) {
-  if (w.map === 'frost' || w.map === 'desert') { if (w.blizzard) { w.blizzard = false; w.calm = lull(r); } else if (--w.calm > 0) return null; else { w.calm = 0; w.blizzard = true; } const ev = [{ t: 0.1, k: 'blizzard', on: w.blizzard }];
-    if (w.blizzard && w.map === 'desert') for (const p of w.up()) { const n = Math.min(SAND, p.hp); p.hp -= n; ev.push({ t: 2, k: 'hurt', p: p.id, n, hp: p.hp }); if (p.hp <= 0) { p.shield = false; w.one(p); if (p.lives > 0) p.down = true; ev.push({ t: 2, k: 'lost', p: p.id, lives: p.lives, why: 'sand' }); } }
+  const own = w.map === 'frost' || w.map === 'desert', f = w.front; if (own && w.bright) return null;
+  if (own || (f && (w.blizzard || ((!w.twist || !w.twist.off) && --f.n <= 0)))) {      // (on The Glitch not while the twister is down: one thing at a time)
+    if (w.blizzard) { w.blizzard = false; if (own) w.calm = lull(r); else w.front = ahead(r); } else if (own && --w.calm > 0) return null; else { if (own) w.calm = 0; w.blizzard = own ? w.map === 'desert' ? 'sand' : 'snow' : f.k; } const sand = sandstorm(w), ev = [{ t: 0.1, k: 'blizzard', on: w.blizzard }];
+    if (sand) for (const p of w.up()) { const n = Math.min(SAND, p.hp); p.hp -= n; ev.push({ t: 2, k: 'hurt', p: p.id, n, hp: p.hp }); if (p.hp <= 0) { p.shield = false; w.one(p); if (p.lives > 0) p.down = true; ev.push({ t: 2, k: 'lost', p: p.id, lives: p.lives, why: 'sand' }); } }
     return { by: null, env: w.map, w: 'ball', ev, end: 3.4 }; }
   if (w.twist) { if (w.twist.off) { w.twist.off = false; w.calm = rest(r); } else if (--w.calm > 0) return null; else { w.calm = 0; w.twist.off = true; } w.blow(r); return { by: null, env: 'twister', w: 'ball', ev: [{ t: 0.1, k: 'twister', on: !w.twist.off, wind: w.wind }], end: 3.6 }; }
   if (w.tide) { if (!w.swell()) return null;

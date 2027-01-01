@@ -1,13 +1,13 @@
 // Runs a match: whose turn it is, what a shot does, who has won. It runs on one device, the host's (also when playing alone against
 // the computer), and tells every device, its own included, through [tell].
-import { nature, cost, kill, KILL_S, QUICK, newMatch, unpack, pack, standing, fire, think, weapon, SKIES, TURN_MS, MAX_PITCH, MIN_PITCH, lowest, spin, pays, deal } from './sim.js?v=2701011757';
+import { nature, cost, kill, KILL_S, QUICK, newMatch, unpack, pack, standing, fire, think, weapon, SKIES, TURN_MS, MAX_PITCH, MIN_PITCH, lowest, spin, pays, deal } from './sim.js?v=2701011805';
 const num = (v, a, b) => typeof v === 'number' && Number.isFinite(v) ? Math.max(a, Math.min(b, v)) : null;
 /** How long a match waits for someone who went to another app on their own turn. */
 export const PAUSE = 120000;
 /** The devil's deal: how long the reels of it turn (nobody hears how it went before they stop), and how long a match that is decided waits for whoever can still make one. */
 export const FATE = 4800, LAST = 15000;
 export class Host {
-  constructor(seats, { map, lives, skill = 1, teams = false, sky = 'any', free = false, endless = false, quick = false, seed = null }, tell, from = null) { this.tell = tell; this.quick = free && quick; this.skills = Object.fromEntries(seats.map(s => [s.id, s.skill ?? skill])); this.w = from ? unpack(from.d) : newMatch(seed ?? Math.random() * 4294967296 >>> 0, map, seats, { free, endless, lives, teams: teams && seats.length > 2 && new Set(seats.map((s, i) => s.team ?? i % 2)).size > 1, sky: sky === 'any' ? SKIES[Math.random() * SKIES.length | 0][0] : sky }); this.away = new Set(); this.tries = {}; this.n = from ? from.n : 0; if (from) { this.last = from.last; this.tries = from.tries; } this.since = from ? from.since || 0 : 0; this.turn = null; this.timers = new Set(); this.fates = 0; for (const p of this.w.players) if (p.rise) this.#rise(p); }
+  constructor(seats, { map, lives, skill = 1, teams = false, sky = 'any', free = false, endless = false, quick = false, seed = null, blind = true }, tell, from = null) { this.tell = tell; this.quick = free && quick; this.skills = Object.fromEntries(seats.map(s => [s.id, s.skill ?? skill])); this.w = from ? unpack(from.d) : newMatch(seed ?? Math.random() * 4294967296 >>> 0, map, seats, { free, endless, blind, lives, teams: teams && seats.length > 2 && new Set(seats.map((s, i) => s.team ?? i % 2)).size > 1, sky: map === 'glitch' ? 'day' : sky === 'any' ? SKIES[Math.random() * SKIES.length | 0][0] : sky }); this.away = new Set(); this.tries = {}; this.n = from ? from.n : 0; if (from) { this.last = from.last; this.tries = from.tries; } this.since = from ? from.since || 0 : 0; this.turn = null; this.timers = new Set(); this.fates = 0; for (const p of this.w.players) if (p.rise) this.#rise(p); }
   after(ms, f) { const t = setTimeout(() => { this.timers.delete(t); if (!this.shut) f(); }, ms); this.timers.add(t); }
   calm() { for (const t of this.timers) clearTimeout(t); this.timers.clear(); }
   start() { this.tell({ t: 'start', d: pack(this.w) }); this.last = Math.floor(Math.random() * this.w.players.length); this.after(2600, () => this.next()); }
@@ -32,12 +32,12 @@ export class Host {
     if (this.w.env && this.since >= up.length) { this.since = 0; this.turn = null; const o = nature(this.w); if (o) return this.#show(o, 0, 0); }
     this.since++; do this.last = (this.last + 1) % all.length; while (all[this.last].lives <= 0);
     const p = all[this.last], spawn = p.down ? this.w.spawn(p) : undefined; this.turn = p.id; if (this.n++ >= all.length) p.gold += 50; if (this.n % all.length === 1) this.w.blow();
-    this.ends = Date.now() + TURN_MS; this.said = { t: 'turn', p: p.id, n: this.n, gold: p.gold, wind: this.w.wind, left: alone ? undefined : TURN_MS, free: alone || undefined, spawn, env: this.w.env ? up.length - this.since : undefined, calm: this.w.env && !this.w.tide ? this.w.calm : undefined, blizzard: this.w.blizzard || undefined, still: this.w.twist && this.w.twist.off ? 1 : undefined }; this.tell(this.said);
+    this.ends = Date.now() + TURN_MS; this.said = { t: 'turn', p: p.id, n: this.n, gold: p.gold, wind: this.w.wind, left: alone ? undefined : TURN_MS, free: alone || undefined, spawn, env: this.w.env ? up.length - this.since : undefined, calm: this.w.env && !this.w.tide ? this.w.calm : undefined, blizzard: this.w.blizzard || undefined, front: this.w.front || undefined, still: this.w.twist && this.w.twist.off ? 1 : undefined }; this.tell(this.said);
     if (alone) return; if (p.bot) this.after(this.quick ? 400 : 900, () => this.#bot(p)); else if (this.#waits(p.id)) this.#pause(p.id); else this.after(this.away.has(p.id) ? 2500 : TURN_MS + 1500, () => this.next());
   }
   #bot(p) {
     this.tries[p.id] = (this.tries[p.id] || 0) + 1; const a = think(this.w, p.id, this.skills[p.id] ?? 1, this.tries[p.id]); if (!a) return this.next();
-    this.tell({ t: 'aim', p: p.id, yaw: a.yaw, pitch: a.pitch }); this.after(this.quick ? 600 : 1500, () => this.shoot(p.id, a));
+    this.tell({ t: 'aim', p: p.id, yaw: a.yaw, pitch: a.pitch, q: a.power, w: a.w }); this.after(this.quick ? 600 : 1500, () => this.shoot(p.id, a));
   }
   aim(id, m) { if (id !== this.turn) return; const yaw = num(m.yaw, -1e4, 1e4); let pitch = num(m.pitch, MIN_PITCH, MAX_PITCH); if (yaw != null && pitch != null) { const p = this.w.players.find(p => p.id === id); p.yaw = yaw; p.pitch = pitch = Math.max(pitch, lowest(this.w, p, yaw)); /* the barrel can be hit where it points now */ this.tell({ t: 'aim', p: id, yaw, pitch, s: m.s === true, q: num(m.q, 0, 1), w: weapon(m.w).id, v: m.v === true, z: num(m.z, 0.4, 4) || 1 }); } }
   shoot(id, m) {
