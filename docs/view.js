@@ -1,8 +1,8 @@
 // Draws the island, the sea, the cannons and the explosions, and shows the list of events the host sends (see sim.js).
 import * as T from './lib/three.js?h=865732442';
-import { Built, mast as rig } from './built.js?v=2701011557';
-import { N, SIZE, CELL, HALF, COLORS, BED, seat, points, muzzle, lowest, rng, INSTANT, weapon, kill, KILL_S, REAL_TWISTER } from './sim.js?v=2701011557';
-import { play as sound } from './sound.js?v=2701011557';
+import { Built, mast as rig } from './built.js?v=2701011601';
+import { N, SIZE, CELL, HALF, COLORS, BED, seat, points, muzzle, lowest, rng, INSTANT, weapon, kill, KILL_S, REAL_TWISTER } from './sim.js?v=2701011601';
+import { play as sound } from './sound.js?v=2701011601';
 
 // The three kinds of weather: the sky from top to horizon, the three layers of a cloud, the haze, the light, and the sea (shallow, deep).
 const LOOKS = {
@@ -83,7 +83,7 @@ export class View {
     u.near.value.set(...k.sea[0]); u.off.value.set(...k.sea[1]); u.haze.value.set(...k.sea[2]); this.#falls(); this.flash = 0; this.nextFlash = this.time + 4;
   }
   /** Rain in a storm; on the snowy map snow, in any weather, and more of it in a storm. */
-  #falls() { const snow = this.snowing = !!(this.w && this.w.map === 'frost'); this.rain.visible = this.now === 'storm' || snow; this.rain.material.color.set(snow ? 0xffffff : 0xb9cbdc); this.rain.material.opacity = snow ? 0.9 : 0.45; }
+  #falls() { const sand = this.sandy = !!(this.w && this.w.map === 'desert' && (this.veil > 0 || this.w.blizzard)), snow = this.snowing = sand || !!(this.w && this.w.map === 'frost'); this.rain.visible = this.now === 'storm' || snow; this.rain.material.color.set(sand ? 0xf0cf96 : snow ? 0xffffff : 0xb9cbdc); this.rain.material.opacity = snow ? 0.9 : 0.45; }
   /** On a big map the shadows are drawn around what is on the screen, so they stay sharp; seen from afar, for all of it. The haze makes room in the same way. */
   #near() {
     const far = this.above || (this.mode === 'spin' && !this.run), q = this.big || 1, k = this.now === 'storm' ? [70, 330] : [130, 420], h = far ? Math.max(1, q * 0.85) : 1; this.scene.fog.near = k[0] * h; this.scene.fog.far = k[1] * h; if (this.veil > 0) this.#veiled(); if (q <= 1) { if (this.sunned) { this.sunned = false; this.sun.target.position.set(0, 0, 0); this.sun.target.updateMatrixWorld(); } return; } this.sunned = true;
@@ -97,7 +97,8 @@ export class View {
   }
   #storm(dt) {
     const on = !!(this.w && this.w.blizzard), was = this.veil; if (!this.pale) { const c = this.white = new T.Color(0xc3ccd6), m = new T.Mesh(new T.SphereGeometry(650, 20, 12), this.pale = new T.MeshBasicMaterial({ color: 0xc3ccd6, side: T.BackSide, transparent: true, opacity: 0, fog: false, depthWrite: false })); m.renderOrder = -1; this.scene.add(this.shroud = m); this.water.material.uniforms.pale.value.set(c.r, c.g, c.b); }
-    this.veil = on ? Math.min(1, was + dt / 2.6) : Math.max(0, was - dt / 2.6); this.shroud.visible = this.veil > 0; this.shroud.position.copy(this.cam.position); if (was > 0 && !this.veil) { this.scene.fog.color.set(LOOKS[this.now].haze); this.water.material.uniforms.veil.value = 0; } this.#howl(dt);
+    { const k = this.w && this.w.map === 'desert' ? 0xb98d55 : 0xc3ccd6; if (this.whiteIs !== k) { this.whiteIs = k; this.white.set(k); this.pale.color.set(k); this.water.material.uniforms.pale.value.set(this.white.r, this.white.g, this.white.b); } }
+    this.veil = on ? Math.min(1, was + dt / 2.6) : Math.max(0, was - dt / 2.6); this.shroud.visible = this.veil > 0; this.shroud.position.copy(this.cam.position); if (was > 0 && !this.veil) { this.scene.fog.color.set(LOOKS[this.now].haze); this.water.material.uniforms.veil.value = 0; } if (this.sandy !== !!(this.w && this.w.map === 'desert' && (this.veil > 0 || on))) this.#falls(); this.#howl(dt);
   }
   #howl(dt) { if (this.veil > 0.5 && (this.gust = (this.gust || 0) - dt) < 0) { this.gust = 2.2 + Math.random() * 2.5; sound.howl(); } }
   /** What moves around the island: the ship that fires a Broadside, gulls, and the rain. */
@@ -129,7 +130,7 @@ export class View {
     const a = this.time * 0.035, R = 92 * (this.big || 1), s = this.ship; s.position.set(Math.sin(a) * R, Math.sin(this.time * 0.9) * 0.25 - 0.2, Math.cos(a) * R); s.rotation.set(Math.sin(this.time * 0.7) * 0.03, a + Math.PI / 2, Math.sin(this.time * 0.8) * 0.05);
     for (const b of this.gulls) { const q = b.a + this.time * b.v; b.g.visible = this.now !== 'storm' && this.now !== 'glitch'; b.g.position.set(Math.sin(q) * b.r, b.h + Math.sin(this.time + b.a) * 1.5, Math.cos(q) * b.r); b.g.rotation.y = q + Math.PI / 2; const f = Math.sin(this.time * 7 + b.a * 5) * 0.5 * (Math.sin(this.time * 0.6 + b.a) > -0.2 ? 1 : 0.1); b.wings[0].rotation.z = -f; b.wings[1].rotation.z = f; }
     if (this.now === 'storm' || this.snowing) {
-      const o = this.tmp, e = this.eye, w = this.w ? this.w.windAt(e.x, e.z) : { x: 0, z: 0 }; o.rotation.set(w.z * 0.05, 0, -w.x * 0.05); if (this.snowing) { const covered = this.w.inside(e.x, e.z, e.y), mad = this.veil > 0.3, heavy = mad || this.now === 'storm'; o.rotation.set(0, 0, 0); this.drops.forEach((d, i) => { d[1] -= (mad ? 9 : heavy ? 5 : 2.4) * dt; if (mad) { d[0] += 26 * dt; d[2] += 9 * dt; } d[0] += (w.x * 0.5 + Math.sin(this.time + i) * 0.4) * dt; d[2] += w.z * 0.5 * dt; if (d[1] < -8) d[1] += 24; for (const q of [0, 2]) if (Math.abs(d[q]) > 22) d[q] -= Math.sign(d[q]) * 44; o.position.set(e.x + d[0], e.y + d[1], e.z + d[2]); const near = covered || Math.hypot(d[0], d[2]) < 5 || (!heavy && i % 2); o.scale.set(near ? 0 : 6.5, near ? 0 : 0.15, near ? 0 : 6.5); o.updateMatrix(); this.rain.setMatrixAt(i, o.matrix); }); } else this.drops.forEach((d, i) => { d[1] -= 30 * dt; if (d[1] < -8) d[1] += 24; o.position.set(e.x + d[0], e.y + d[1], e.z + d[2]); o.scale.setScalar(Math.hypot(d[0], d[2]) < 8 ? 0 : 1); o.updateMatrix(); this.rain.setMatrixAt(i, o.matrix); }); this.rain.instanceMatrix.needsUpdate = true;
+      const o = this.tmp, e = this.eye, w = this.w ? this.w.windAt(e.x, e.z) : { x: 0, z: 0 }; o.rotation.set(w.z * 0.05, 0, -w.x * 0.05); if (this.snowing) { const covered = this.w.inside(e.x, e.z, e.y), mad = this.veil > 0.3 || this.sandy, heavy = mad || this.now === 'storm'; o.rotation.set(0, 0, 0); this.drops.forEach((d, i) => { d[1] -= (mad ? 9 : heavy ? 5 : 2.4) * dt; if (mad) { d[0] += 26 * dt; d[2] += 9 * dt; } d[0] += (w.x * 0.5 + Math.sin(this.time + i) * 0.4) * dt; d[2] += w.z * 0.5 * dt; if (d[1] < -8) d[1] += 24; for (const q of [0, 2]) if (Math.abs(d[q]) > 22) d[q] -= Math.sign(d[q]) * 44; o.position.set(e.x + d[0], e.y + d[1], e.z + d[2]); const near = covered || Math.hypot(d[0], d[2]) < 5 || (!heavy && i % 2); o.scale.set(near ? 0 : 6.5, near ? 0 : 0.15, near ? 0 : 6.5); o.updateMatrix(); this.rain.setMatrixAt(i, o.matrix); }); } else this.drops.forEach((d, i) => { d[1] -= 30 * dt; if (d[1] < -8) d[1] += 24; o.position.set(e.x + d[0], e.y + d[1], e.z + d[2]); o.scale.setScalar(Math.hypot(d[0], d[2]) < 8 ? 0 : 1); o.updateMatrix(); this.rain.setMatrixAt(i, o.matrix); }); this.rain.instanceMatrix.needsUpdate = true;
     }
     if (this.now === 'storm') {
       if (this.time > this.nextFlash) { this.nextFlash = this.time + 7 + Math.random() * 12; this.flash = 1; if (this.w && this.w.players.length) sound.thunder(); } this.flash = Math.max(0, this.flash - dt * 2.2); this.air.intensity = LOOKS.storm.all + this.flash * 2.4; this.sky.material.color.setScalar(1 + this.flash * 0.9);
@@ -328,7 +329,7 @@ export class View {
   // ------------------------------------------------ showing a shot
   /** Which way over the ground a cannon points: on a slope that is not just its yaw. */
   #way(c) { const d = points(this.w, c, c.yaw, 0), l = Math.hypot(d.x, d.z) || 1; return [d.x / l, d.z / l]; }
-  show(shot, told) { this.run = { ...shot, t: 0, at: 0, told, kill: kill(shot) }; this.balls = []; this.mode = 'shot'; this.focus = null; this.track = null; const from = this.cannons.get(shot.by); if (from) this.way = this.#way(from); this.watch = INSTANT.has(weapon(shot.w).kind) ? shot.by : null; this.wide_ = shot.env === 'tide' ? { x: 0, z: 0, r: 66, y: 34, at: 0 } : shot.env === 'twister' ? { x: this.w.twist.x, z: this.w.twist.z, r: 88, y: 30, at: 22 } : null; if (shot.env === 'frost') this.seen = V(this.look.x, this.look.y, this.look.z); }      // with nothing flying, the camera stays with the cannon
+  show(shot, told) { this.run = { ...shot, t: 0, at: 0, told, kill: kill(shot) }; this.balls = []; this.mode = 'shot'; this.focus = null; this.track = null; const from = this.cannons.get(shot.by); if (from) this.way = this.#way(from); this.watch = INSTANT.has(weapon(shot.w).kind) ? shot.by : null; this.wide_ = shot.env === 'tide' ? { x: 0, z: 0, r: 66, y: 34, at: 0 } : shot.env === 'twister' ? { x: this.w.twist.x, z: this.w.twist.z, r: 88, y: 30, at: 22 } : null; if (shot.env === 'frost' || shot.env === 'desert') this.seen = V(this.look.x, this.look.y, this.look.z); }      // with nothing flying, the camera stays with the cannon
   #event(e) {
     const w = this.w, p = e.p && w.players.find(p => p.id === e.p), c = e.p && this.cannons.get(e.p);
     if (e.k === 'ball') { const m = new T.Mesh(new T.SphereGeometry(e.kind === 'roller' ? 0.5 : 0.36, 14, 10), e.kind === 'rocket' || e.kind === 'broad' ? new T.MeshLambertMaterial({ color: 0xd8262c }) : e.kind === 'drill' ? new T.MeshPhongMaterial({ color: 0xa9b4c2, shininess: 90 }) : e.kind === 'warp' ? new T.MeshBasicMaterial({ color: 0xb070ff }) : new T.MeshPhongMaterial({ color: 0x23262e, shininess: 80 })); m.castShadow = true; this.stage.add(m); this.balls.push({ m, e, from: this.run.t, puff: 0 }); }
@@ -463,8 +464,8 @@ export class View {
     let eye, look, pace = 4, head = null; const c = this.focus && this.cannons.get(this.focus), down = this.sights && c && !this.run && !this.above && this.mode === 'aim', big = this.magnify, zoom = down ? 0.72 : 1 / Math.max(1, big), away = 1 / Math.min(1, big);
     if (this.zoom !== zoom) { this.zoom = Math.abs(this.zoom - zoom) < 0.002 ? zoom : mix(this.zoom, zoom, 1 - Math.exp(-9 * dt)); this.cam.fov = this.wide * this.zoom; this.cam.updateProjectionMatrix(); }
     if (!down) this.near = 0; const fresh = c && !this.run && this.went !== this.focus; this.went = this.run ? null : this.focus; if (this.run || this.above || down || !c) this.going = null;
-    if (down) {      // iron sights: a camera on the mouth of the barrel, at the very spot and in the very direction the ball leaves, as tilted as the cannon is. It is fixed there once it has arrived
-      const d = points(this.w, c, c.yaw, c.tilt), u = points(this.w, c, c.yaw, c.tilt + Math.PI / 2), at = muzzle(this.w, c, c.yaw, c.tilt);
+    if (down) {      // iron sights: a camera just over the barrel, so its end shows at the bottom, in the very direction the ball leaves, as tilted as the cannon is. It is fixed there once it has arrived
+      const d = points(this.w, c, c.yaw, c.tilt), u = points(this.w, c, c.yaw, c.tilt + Math.PI / 2), at = muzzle(this.w, c, c.yaw, c.tilt); for (const q of 'xyz') at[q] += u[q] * 1.15 - d[q] * 2.4;
       this.near = Math.min(1, this.near + dt * 2.5); const k = this.near >= 1 ? 1 : 1 - Math.exp(-20 * dt); this.eye.lerp(at, k); this.look.lerp(V(at.x + d.x * 40, at.y + d.y * 40, at.z + d.z * 40), k); this.cam.up.lerp(V(u.x, u.y, u.z), k).normalize(); this.cam.position.copy(this.eye); this.cam.lookAt(this.look); return;
     }
     if (this.above && this.w) { const [a, b] = c ? this.#way(c) : [0, 1], x = c ? c.x * 0.35 : 0, z = c ? c.z * 0.35 : 0, far = (innerWidth < innerHeight ? 95 : 72) * this.big; eye = V(x - a * far * 0.62, far, z - b * far * 0.62); look = V(x, 0, z); }

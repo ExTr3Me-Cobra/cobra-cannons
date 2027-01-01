@@ -17,6 +17,8 @@ export const LARGE = { frost: 421, twister: 421, glitch: 421 };
  *  Whatever should rather be cut out around something special says so here: at, where that is; r, how wide it has to be; often, 0 to 1. */
 const PIECES = { volcano: { at: [[0, 0]], r: 76, often: 0.6 }, fort: { at: [[-48, 0], [48, 0], [0, 0]], r: 96, often: 0.75 }, twister: { at: [[0, 0]], r: 70, often: 0.35 }, frost: { at: [[-6, 4]], r: 112, often: 0.5 }, desert: { at: [[0, 0], [-50, -34], [56, 30]], r: 66, often: 0.5 } };
 /** High Tide: how much higher the sea stands, one step for every turn it takes. (In the rules the sea stays at 0 and the land goes down.) */
+/** What a sandstorm takes from everyone. */
+export const SAND = 5;
 export const TIDES = [0, 1.6, 2.6, 3.4, 4.2, 5, 5.8];      // High Tide: how high the sea stands after each step. It only ever rises, and the last one leaves the hilltops
 /** Blackpowder Fort: what a barrel does when it goes up. */
 const KEG = { blast: 5.5, hurt: 65, dig: 2 };
@@ -63,7 +65,7 @@ export class World {
   constructor(seed, map, sky = 'day', cut = null) {
     const N = this.N = MEDIUM[map] || LARGE[map] || 161; this.ice = map === 'frost' ? new Uint8Array(N * N) : null; this.SIZE = (N - 1) * CELL; this.HALF = this.SIZE / 2; this.sky = sky; this.lava = map === 'volcano' ? { x: 0, z: 0, r: 8.5, y: 14 } : null; this.seed = seed >>> 0; this.map = map; this.h = new Float32Array(N * N); this.dirt = new Float32Array(N * N); this.ash = new Float32Array(N * N); this.molten = new Uint8Array(N * N); this.burning = 0;
     this.stuff = map === 'wreck' || map === 'fort' ? new Uint8Array(N * N) : null;      /* what someone built: 1 stone, 2 wood */ this.kegs = []; this.posts = null; this.tide = map === 'tide' ? { step: 0 } : null; this.sunk = 0; this.twist = map === 'twister' ? { x: 0, z: 0, r: 7, top: 66, off: false } : null;      /* off: it has died down for a round */
-    /** Whether something other than the players gets a turn here: see nature. */ this.env = map === 'tide' || map === 'frost' || map === 'twister'; /** Frostfang Peak: whether a blizzard blows, and how many rounds there are until the next one (on The Maelstrom: until the twister dies down). */ this.blizzard = false; this.calm = map === 'frost' || map === 'twister' ? 5 : 0;
+    /** Whether something other than the players gets a turn here: see nature. */ this.env = map === 'tide' || map === 'frost' || map === 'desert' || map === 'twister'; /** Frostfang Peak and Sidewinder Dunes: whether a blizzard (there it is a sandstorm) blows, and how many rounds there are until the next one (on The Maelstrom: until the twister dies down). */ this.blizzard = false; this.calm = map === 'frost' || map === 'desert' || map === 'twister' ? 5 : 0;
     this.edits = []; this.players = []; this.chests = []; this.wind = { x: 0, z: 0 };
     this.over = null; this.towers = null; this.parts = null; if (map === 'glitch') { this.#sew(); return; } this.#raise(cut); if (map === 'frost' && !cut) this.#cave(-6, 4); if (map === 'wreck') this.#ships(); if (map === 'fort') this.#forts(); this.#plant();
   }
@@ -391,7 +393,7 @@ export function newMatch(seed, map, seats, { lives = 2, gold = 1000, teams = fal
   w.place(r); for (const p of w.players) { p.yaw = round(Math.atan2(-p.x, -p.z)); }
   if (w.den) { const s = w.lair(r, 4); if (s) w.chests.push({ ...s, gold: 400 }); }      // there is always something in the cave
   for (let i = w.chests.length; i < (w.N > 331 ? 18 : w.N > 161 ? 14 : 6); i++) w.chests.push(w.chest(r));
-  w.blow(r); if (map === 'frost') w.calm = lull(r); if (w.twist) w.calm = rest(r); return w;
+  w.blow(r); if (map === 'frost' || map === 'desert') w.calm = lull(r); if (w.twist) w.calm = rest(r); return w;
 }
 /** Rounds without a blizzard before the next: it blows in every fifth to eighth round. */
 const lull = r => 4 + Math.floor(r() * 4);
@@ -513,10 +515,13 @@ export function fire(w, id, yaw, pitch, power, weaponId, r = Math.random, dry = 
 
 /** Where there is one, the turn of nature itself, after everyone had theirs: the same list of what happens as for a shot, or null.
  *  Frostfang Peak: now and then a blizzard blows in, stays for a round, and clears.
+ *  Sidewinder Dunes: the same with a sandstorm, which also takes SAND health from everyone as it arrives, shield or not.
  *  The Maelstrom: now and then the twister dies down for a round, and the wind with it, and comes back.
  *  High Tide: the sea goes up a step, until it is as high as it gets. */
 export function nature(w, r = Math.random) {
-  if (w.map === 'frost') { if (w.blizzard) { w.blizzard = false; w.calm = lull(r); } else if (--w.calm > 0) return null; else { w.calm = 0; w.blizzard = true; } return { by: null, env: 'frost', w: 'ball', ev: [{ t: 0.1, k: 'blizzard', on: w.blizzard }], end: 3.4 }; }
+  if (w.map === 'frost' || w.map === 'desert') { if (w.blizzard) { w.blizzard = false; w.calm = lull(r); } else if (--w.calm > 0) return null; else { w.calm = 0; w.blizzard = true; } const ev = [{ t: 0.1, k: 'blizzard', on: w.blizzard }];
+    if (w.blizzard && w.map === 'desert') for (const p of w.up()) { const n = Math.min(SAND, p.hp); p.hp -= n; ev.push({ t: 2, k: 'hurt', p: p.id, n, hp: p.hp }); if (p.hp <= 0) { p.shield = false; p.lives--; if (p.lives > 0) p.down = true; ev.push({ t: 2, k: 'lost', p: p.id, lives: p.lives, why: 'sand' }); } }
+    return { by: null, env: w.map, w: 'ball', ev, end: 3.4 }; }
   if (w.twist) { if (w.twist.off) { w.twist.off = false; w.calm = rest(r); } else if (--w.calm > 0) return null; else { w.calm = 0; w.twist.off = true; } w.blow(r); return { by: null, env: 'twister', w: 'ball', ev: [{ t: 0.1, k: 'twister', on: !w.twist.off, wind: w.wind }], end: 3.6 }; }
   if (w.tide) { if (!w.swell()) return null;
     const ev = [], say = (t, k, more) => ev.push({ t, k, ...more }), rise = w.swell(), step = w.tide.step + 1, e = { k: 'tide', step, d: round(-rise) }; w.edit(e); for (const p of w.up()) p.y = round(w.at(p.x, p.z)); say(0.5, 'tide', { rise: rise > 0 ? 1 : 0 }); say(0.5, 'edit', { e }); let end = 4.2;
