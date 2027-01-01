@@ -61,11 +61,7 @@ export const SONGS = {
     B: ['D5:3 E5:1 F5:2 D5:2', 'G#5:3 F5:1 D5:4', 'A#5:2 A5:1 F5:1 D5:2 F5:2', 'E5:4 C#5:3 r:1', 'F5:1 E5:1 D5:1 F5:1 A5:2 F5:2', 'D#5:1 D5:1 C5:1 D#5:1 G5:2 D#5:2', 'E5:1 G5:1 A#5:1 G5:1 E5:1 C#5:1 A4:2', 'D5:6 r:2'],
     C: ['D4:8', 'D#4:8', 'F4:6 E4:2', 'D#4:6 r:2', 'G4:8', 'G#4:8', 'A4:4 A#4:4', 'C#5:8'] },
     chords: { A: 'Dm Dm D# A Dm Gm C# A', B: 'Dm G# A# A Dm Cm A Dm', C: 'Dm D# F D# Gm G# A A' }, form: [['A', 'horn'], ['A', 'horn choir'], ['B', 'reed horn'], ['C', 'choir horn'], ['B', 'reed horn choir'], ['A', 'horn box choir'], ['B', 'whistle reed horn choir']] },
-  trench: { title: 'The Long Line', beat: 8, e: 0.2, style: 'march', parts: {
-    A: ['D4:2 G4:3 A4:1 A#4:2', 'A4:3 G4:1 D4:4', 'D#4:2 G4:3 A#4:1 D5:2', 'C5:3 A#4:1 A4:4', 'A#4:2 D5:3 C5:1 A#4:2', 'A4:2 G4:1 A4:1 A#4:2 G4:2', 'F#4:3 G4:1 A4:2 D5:2', 'G4:6 r:2'],
-    B: ['G5:3 F5:1 D5:2 A#4:2', 'D#5:3 D5:1 C5:4', 'F5:3 D#5:1 D5:2 A#4:2', 'A4:2 A#4:2 C5:4', 'D#5:3 D5:1 C5:2 G4:2', 'D5:3 C5:1 A#4:2 G4:2', 'A4:2 A#4:1 A4:1 F#4:2 D4:2', 'G4:6 r:2'],
-    C: ['G4:8', 'F4:4 D4:4', 'D#4:8', 'D4:6 r:2', 'C4:4 D#4:4', 'G4:4 A#4:4', 'A4:8', 'F#4:6 r:2'] },
-    chords: { A: 'Gm D Cm F Gm D# D Gm', B: 'Gm Cm A# F Cm Gm D Gm', C: 'Gm F D# A# Cm Gm D D' }, form: [['A', 'horn'], ['A', 'whistle horn'], ['B', 'horn choir'], ['C', 'choir', 'calm'], ['B', 'horn choir'], ['C', 'choir horn', 'calm']] },
+  trench: { title: 'Over the Top', beat: 8, e: 60 / 92 / 2, style: 'war', form: ['dawn', 'wait', 'climb', 'over2', 'after'] },
   glitch: { title: 'Dead Signal', beat: 8, e: 60 / 140 / 2, style: 'dub', form: ['in', 'drop', 'hook', 'low', 'drop', 'both'] } };
 // What goes on under the tune, in eighths from the start of the bar: bass notes, plucked chords, and drums (when, how loud; lo: big drum, mid: hand or snare, hi: shaker).
 const STYLES = {
@@ -75,7 +71,7 @@ const STYLES = {
   waltz: { bass: [0], pluck: [2, 4], lo: [[0, 0.32]], mid: [], hi: [2, 4], fill: [] },
   march: { bass: [0, 4], pluck: [2, 6], lo: [[0, 0.55], [4, 0.45]], mid: [[2, 0.16], [3, 0.07], [3.5, 0.07], [6, 0.16], [7, 0.1]], hi: [], fill: [4, 4.5, 5, 5.5, 6, 6.5, 7, 7.5] },
   storm: { bass: [0, 1, 2, 3, 4, 5, 6, 7], pluck: [3, 7], lo: [[0, 0.75], [1.5, 0.4], [3, 0.55], [4, 0.7], [5.5, 0.4], [6, 0.5], [7, 0.45]], mid: [[2, 0.3], [6, 0.34], [6.5, 0.14]], hi: [0, 0.5, 1, 2, 2.5, 3, 4, 4.5, 5, 6, 6.5, 7], fill: [4, 4.5, 5, 5.5, 6, 6.25, 6.5, 6.75, 7, 7.25, 7.5, 7.75] },
-  dub: {},
+  dub: {}, war: {},
   heavy: { bass: [0, 1, 3, 4, 6], pluck: [2, 5], lo: [[0, 0.6], [1.5, 0.35], [3, 0.45], [4, 0.55], [6, 0.45]], mid: [[2, 0.16], [6, 0.2]], hi: [0, 1, 2, 3, 4, 5, 6, 7], fill: [4, 5, 5.5, 6, 6.5, 7, 7.5] } };
 const SEMI = { C: 0, 'C#': 1, D: 2, 'D#': 3, E: 4, F: 5, 'F#': 6, G: 7, 'G#': 8, A: 9, 'A#': 10, B: 11 };
 const hz = (name, up = 0) => { const m = /^([A-G]#?)(\d)$/.exec(name); return 440 * 2 ** ((SEMI[m[1]] - 9 + (m[2] - 4 + up) * 12) / 12); };
@@ -102,7 +98,7 @@ async function section(name, only) {
   /** Wind that rises or falls. */
   const sweep = (at, long, from, to_, loud) => { const s = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain(); s.buffer = hiss; s.loop = true; f.type = 'bandpass'; f.Q.value = 2.5; f.frequency.setValueAtTime(from, at); f.frequency.exponentialRampToValueAtTime(to_, at + long); g.gain.setValueAtTime(0.0001, at); g.gain.exponentialRampToValueAtTime(loud, at + long * 0.85); g.gain.linearRampToValueAtTime(0, at + long); s.connect(f); f.connect(g); g.connect(out); s.start(at); s.stop(at + long); };
   const shake = (at, loud, freq, long) => { const s = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain(); s.buffer = hiss; f.type = freq > 3000 ? 'highpass' : 'bandpass'; f.frequency.value = freq; g.gain.setValueAtTime(loud, at); g.gain.exponentialRampToValueAtTime(0.001, at + long); s.connect(f); f.connect(g); g.connect(out); s.start(at, (at * 7.3) % 0.8); s.stop(at + long); };
-  if (song.style === 'dub') dub(); else [song.form[only]].forEach(([part, players, mood]) => song.parts[part].forEach((bar, n) => {
+  if (song.style === 'dub') dub(); else if (song.style === 'war') war(); else [song.form[only]].forEach(([part, players, mood]) => song.parts[part].forEach((bar, n) => {
     const at = n * BAR, calm = mood === 'calm', names = song.chords[part].split(' ')[n].split('/'), half = [chord(names[0]), chord(names[1] || names[0])];
     const who = new Set(players === 'duel' ? [n % 4 < 2 ? 'box' : 'whistle'] : players.split(' ')), high = who.has('whistle') && (who.size === 1 && players !== 'duel') ? 1 : 0;
     let t = at; for (const word of bar.split(' ')) {
@@ -121,6 +117,42 @@ async function section(name, only) {
     if (calm) { thump(at, 0.35); if (n % 2) shake(at + mid * EIGHTH, 0.09, 1500, 0.1); }
     else { for (const [k, v] of style.lo) thump(at + k * EIGHTH, v); for (const [k, v] of style.mid) shake(at + k * EIGHTH, v, 1700, 0.09); for (const k of style.hi) shake(at + k * EIGHTH, 0.05, 6500, 0.06); if (n === 7) for (const k of style.fill) shake(at + k * EIGHTH, 0.05 + k / song.beat * 0.084, 1500, 0.07); }
   }));
+  /** The Great War: guns far off, a lone bugle at dawn, a clock that ticks in the strings while everybody waits, the climb, the charge with drums and brass, and a piano for those who stay there. D minor, 92 beats a minute. */
+  function war() {
+    const S16 = EIGHTH / 2, B = BAR, part = song.form[only], m = n => 440 * 2 ** ((n - 69) / 12), rnd = (q => () => (q = q * 16807 % 2147483647) / 2147483647)(1914 + only * 733);
+    const low = bus('lowpass', 1500, 0.2, 0.25), mid = bus('lowpass', 2300, 0.15, -0.3), high = bus('lowpass', 3600, 0.085, -0.15), brass = bus('lowpass', 1500, 0.17, 0.1), bugle = bus('bandpass', 1300, 0.55, 0.3, 0.6), piano = bus('lowpass', 2600, 0.34, -0.1), voices = bus('bandpass', 560, 0.3, 0, 0.8), far = c.createGain(); far.gain.value = 0.5; far.connect(room); far.connect(out);
+    // Many bows at once: each a little out of tune and a little late
+    const bow = (to_, n, at, long, v = 1, attack = 0.22) => { for (const [cents, late] of [[-11, 0.012], [-4, 0], [5, 0.02], [12, 0.008]]) note(to_, 'sawtooth', m(n), at + late, long, { attack, off: 0.28, hold: 0.9, loud: v * 0.42, cents, wobble: long > 0.8 ? 9 : 0 }); };
+    const spic = (to_, n, at, v) => { for (const cents of [-7, 6]) { const o = c.createOscillator(), g = c.createGain(); o.type = 'sawtooth'; o.frequency.value = m(n); o.detune.value = cents; g.gain.setValueAtTime(0, at); g.gain.linearRampToValueAtTime(v, at + 0.008); g.gain.exponentialRampToValueAtTime(0.001, at + 0.13); o.connect(g); g.connect(to_); o.start(at); o.stop(at + 0.14); } };
+    const horn = (n, at, long, v = 1) => { for (const [cents, up, w] of [[-7, 0, 0.5], [6, 0, 0.5], [0, -12, 0.45]]) note(brass, 'sawtooth', m(n + up), at, long, { attack: 0.06, off: 0.16, hold: 0.85, loud: v * w, cents, wobble: long > 0.9 ? 7 : 0 }); };
+    const call = (n, at, long, v = 1) => { note(bugle, 'sawtooth', m(n), at, long, { attack: 0.045, off: 0.18, hold: 0.9, loud: 0.5 * v, wobble: long > 0.9 ? 11 : 0 }); note(bugle, 'triangle', m(n), at, long, { attack: 0.05, off: 0.2, loud: 0.45 * v }); };
+    const key = (n, at, long, v = 1) => { for (const [k, w, l] of [[1, 1, 1], [2.001, 0.35, 0.6], [3.003, 0.12, 0.35]]) { const o = c.createOscillator(), g = c.createGain(); o.type = 'sine'; o.frequency.value = m(n) * k; g.gain.setValueAtTime(0, at); g.gain.linearRampToValueAtTime(v * w, at + 0.006); g.gain.exponentialRampToValueAtTime(0.001, at + Math.max(0.5, long * 1.7) * l); o.connect(g); g.connect(piano); o.start(at); o.stop(at + Math.max(0.5, long * 1.7) * l + 0.02); } shake(at, 0.012 * v, 1900, 0.02); };
+    const snare = (at, v) => { shake(at, 0.42 * v, 2100, 0.13); shake(at, 0.2 * v, 5400, 0.16); note(out, 'triangle', 205, at, 0.02, { attack: 0.002, off: 0.06, loud: 0.22 * v, hold: 0.3 }); };
+    const roll = (at, long, from, to_) => { const n = Math.round(long / (S16 / 2)); for (let i = 0; i < n; i++) snare(at + i * S16 / 2, (from + (to_ - from) * i / n) * (i % 2 ? 0.75 : 1)); };
+    const drum = (at, v) => { const o = c.createOscillator(), g = c.createGain(); o.frequency.setValueAtTime(82, at); o.frequency.exponentialRampToValueAtTime(36, at + 0.3); g.gain.setValueAtTime(v, at); g.gain.exponentialRampToValueAtTime(0.001, at + 0.75); o.connect(g); g.connect(out); g.connect(room); o.start(at); o.stop(at + 0.76); shake(at, 0.2 * v, 320, 0.16); };
+    const guns = (at, v) => { const s = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain(); s.buffer = hiss; s.loop = true; f.type = 'lowpass'; f.frequency.setValueAtTime(260, at); f.frequency.exponentialRampToValueAtTime(45, at + 1.9); g.gain.setValueAtTime(0.0001, at); g.gain.linearRampToValueAtTime(v, at + 0.03); g.gain.exponentialRampToValueAtTime(0.001, at + 2); s.connect(f); f.connect(g); g.connect(far); s.start(at, rnd()); s.stop(at + 2); };
+    const say = (who, line, at, step, v) => { let q = at; for (const word of line.split(' ')) { const [n, l] = word.split(':'); if (n !== 'r') who(Math.round(69 + 12 * Math.log2(hz(n) / 440)), q, l * step * 0.94, v); q += l * step; } };
+    // The tune, in eighths; what goes under it, a chord a bar
+    const TUNE = ['D4:3 E4:1 F4:2 A4:2', 'G4:3 F4:1 E4:4', 'F4:3 G4:1 A4:2 D5:2', 'C5:3 A#4:1 A4:4', 'A#4:3 A4:1 G4:2 A#4:2', 'A4:3 G4:1 F4:2 D4:2', 'E4:2 F4:2 G4:2 C#4:2', 'D4:6 r:2'], REPLY = ['A4:3 A4:1 D5:2 F5:2', 'E5:3 D5:1 C5:4', 'D5:3 E5:1 F5:2 D5:2', 'A5:5 G5:1 F5:2', 'G5:3 F5:1 D5:2 A#4:2', 'F5:3 E5:1 D5:2 A4:2', 'A4:2 C#5:2 E5:2 C#5:2', 'D5:6 r:2'];
+    const UNDER = [[38, 62, 65, 69], [36, 60, 64, 67], [38, 62, 65, 69], [41, 60, 65, 69], [43, 62, 67, 70], [38, 62, 65, 69], [45, 61, 64, 69], [38, 62, 65, 69]], REPLYUNDER = [[38, 62, 65, 69], [36, 60, 64, 67], [34, 62, 65, 70], [41, 60, 65, 69], [43, 62, 67, 70], [38, 62, 65, 69], [45, 61, 64, 69], [38, 62, 65, 69]];
+    const pads = (v, soft, chords = UNDER) => chords.forEach(([root, ...up], b) => { bow(low, root, b * B, B * 0.98, v, 0.3); bow(low, root - 12, b * B, B * 0.98, v * 0.8, 0.3); for (const n of up) bow(mid, n, b * B, B * 0.98, v * (soft ? 0.5 : 0.75), 0.35); }), tick = (v0, v1, notes) => { for (let k = 0; k < 128; k++) { const b = k >> 4, u = notes[b], v = v0 + (v1 - v0) * k / 128; spic(mid, [u[1], u[1], u[2], u[1], u[3], u[1], u[2], u[1]][k % 8], k * S16, v * (k % 4 ? 0.62 : 1)); } };
+    const march = (b, v) => { const at = b * B; for (const [k, w] of [[0, 1], [3, 0.35], [4, 0.7], [6, 0.45], [7, 0.45], [8, 1], [10, 0.4], [11, 0.4], [12, 0.8], [14, 0.5], [15, 0.5]]) snare(at + k * S16, v * w); };
+    if (part === 'dawn') {
+      bow(low, 38, 0, B * 8, 0.55, 2); bow(low, 26, 0, B * 8, 0.6, 2); bow(mid, 57, B * 2, B * 6, 0.25, 2.5); for (const [b, v] of [[0.1, 0.5], [0.9, 0.3], [1.7, 0.6], [2.6, 0.35], [3.4, 0.5], [4.55, 0.6], [5.5, 0.4], [6.3, 0.55], [7.2, 0.7]]) guns(b * B, v);
+      say(call, 'D4:3 D4:1 A4:4 F4:3 D4:1 A4:4 A4:2 D5:6 A4:2 F4:2 D4:4', B * 1, EIGHTH, 0.8); say(call, 'D4:3 D4:1 A4:4 D5:2 F5:6 E5:2 D5:2 A4:4', B * 5, EIGHTH, 0.9);
+      for (let b = 4; b < 8; b++) { drum(b * B, 0.3 + b * 0.04); drum((b + 0.5) * B, 0.22); } sweep(6 * B, 2 * B, 180, 1900, 0.06);
+    } else if (part === 'wait') {
+      tick(0.16, 0.34, UNDER); UNDER.forEach(([root], b) => { bow(low, root, b * B, B * 0.98, 0.55, 0.25); bow(low, root - 12, b * B, B * 0.98, 0.5, 0.25); drum(b * B, 0.55); drum((b + 0.75) * B, 0.3); if (b > 3) march(b, 0.16 + (b - 4) * 0.05); }); say((n, at, l, v) => bow(low, n - 12, at, l, v, 0.12), TUNE.join(' '), 0, EIGHTH, 1); guns(1.4 * B, 0.5); guns(3.8 * B, 0.5); guns(5.6 * B, 0.6);
+    } else if (part === 'climb') {
+      pads(0.5, true); tick(0.3, 0.5, UNDER); say((n, at, l, v) => { bow(mid, n, at, l, v, 0.1); horn(n, at, l, 0.5 * v); }, TUNE.join(' '), 0, EIGHTH, 0.95); for (let b = 0; b < 8; b++) { drum(b * B, 0.65); drum((b + 0.375) * B, 0.35); drum((b + 0.5) * B, 0.5); if (b < 7) march(b, 0.3 + b * 0.04); } roll(7 * B, B, 0.12, 0.85); sweep(6 * B, 2 * B, 260, 4200, 0.13); guns(4.1 * B, 0.7);
+    } else if (part === 'over' || part === 'over2') {
+      const more = part === 'over2', u = more ? REPLYUNDER : UNDER; pads(0.75, false, u); tick(0.5, 0.55, u); say((n, at, l, v) => { horn(n, at, l, v); bow(high, n + 12, at, l, 0.9, 0.06); }, (more ? REPLY : TUNE).join(' '), 0, EIGHTH, 1); if (more) say((n, at, l, v) => bow(mid, n, at, l, v, 0.08), TUNE.join(' '), 0, EIGHTH, 0.6); shake(0, 0.34, 4300, 2.2); if (more) shake(4 * B, 0.26, 4300, 2);
+      for (let b = 0; b < 8; b++) { for (const [k, v] of [[0, 0.95], [1.5, 0.4], [3, 0.5], [4, 0.8], [6, 0.5], [7, 0.45]]) drum(b * B + k * EIGHTH, v); if (b % 4 < 3) march(b, 0.72); else { march(b, 0.4); roll((b + 0.5) * B, B / 2, 0.3, 0.9); } } for (const b of [1.3, 3.1, 4.9, 6.4]) guns(b * B, 0.8);
+    } else {
+      [[38, 62, 65, 69], [34, 62, 65, 70], [41, 60, 65, 69], [36, 60, 64, 67], [43, 62, 67, 70], [38, 62, 65, 69], [45, 61, 64, 69], [38, 62, 65, 69]].forEach(([root, ...up], b) => { const at = b * B; key(root, at, B * 0.5, 0.55); up.forEach((n, i) => { key(n - 12, at + (2 + i * 2) * EIGHTH, EIGHTH * 2, 0.3); note(voices, 'sawtooth', m(n), at, B * 0.98, { attack: 0.6, off: 0.5, loud: 0.3, cents: i * 7 - 7, wobble: 10 }); }); bow(low, root - (root > 40 ? 12 : 0), at, B, 0.38, 0.6); });
+      say(key, 'A4:3 G4:1 F4:2 E4:2 F4:5 D4:1 D4:2 F4:3 G4:1 A4:2 C5:2 G4:6 r:2 A#4:3 A4:1 G4:2 F4:2 A4:5 F4:1 D4:2 E4:3 F4:1 E4:2 C#4:2 D4:8', 0, EIGHTH, 0.95); for (const [b, v] of [[1.6, 0.4], [3.7, 0.3], [5.4, 0.45], [7.1, 0.35]]) guns(b * B, v);
+    }
+  }
   /** Low and slow: half-time drums, a bass that wobbles, a small dark tune on a worn key, and the crackle of an old record. F minor.
    *  Everything keeps to the sixteenths, straight: each wobble opens on one of them, and the echo is a whole beat. Anything in between sounds out of time. */
   function dub() {

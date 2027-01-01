@@ -1,8 +1,8 @@
 // Every sound but the song is made here, so there are no other sound files. Nothing plays before the first tap: browsers do not allow it.
-import { note } from './diag.js?v=2701011936';
+import { note } from './diag.js?v=2701011956';
 // Songs (tools/song.js): one for the menu and one for each map, loaded when needed. Each file holds half a second of itself before and after one
 // full round, so the jump back is never heard. Here: the seconds of one round.
-export const ROUNDS = { menu: 69.888, cove: 47.52, twins: 51.2, ring: 53.76, isles: 55.2, ridge: 51.2, volcano: 52.8, desert: 60.8, frost: 57.6, tide: 48, wreck: 57.6, fort: 57.6, twister: 66.304, trench: 76.8, glitch: 576 / 7 }; const LEAD = 0.5;
+export const ROUNDS = { menu: 69.888, cove: 47.52, twins: 51.2, ring: 53.76, isles: 55.2, ridge: 51.2, volcano: 52.8, desert: 60.8, frost: 57.6, tide: 48, wreck: 57.6, fort: 57.6, twister: 66.304, trench: 104.34782608695653, glitch: 576 / 7 }; const LEAD = 0.5;
 let startAt = 0, startName = '', began = 0, want = 'menu', playing = '', heard = -1, heardAt = 0, song = null, songName = '', ctx = null, tune = null, tuneOut = null, calm = false, making = false, out = null, hiss = null;
 export let muted = false; try { muted = localStorage.cannonMute === '1'; } catch (e) {}
 export function setMuted(on) { muted = on; try { localStorage.cannonMute = on ? '1' : ''; } catch (e) {} if (out) out.gain.value = on ? 0 : 0.7; }
@@ -19,7 +19,7 @@ export let music = true; try { music = localStorage.cannonMusic !== '0'; } catch
 let hush = 0;
 const level = () => music ? performance.now() < hush ? 0.05 : calm ? 0.2 : 0.4 : 0;
 // A number for each song's file, written by tools/stamp.sh: a new song gets a new address, or a phone would go on with the old one it has kept.
-const FILES = { menu: 2920977764, cove: 3475798637, desert: 568773014, fort: 313994271, frost: 1055443412, glitch: 563211316, isles: 3695285530, ridge: 3400654939, ring: 2112161380, tide: 2324043088, trench: 2538723362, twins: 3100074221, twister: 2476914048, volcano: 3950352560, wreck: 3277059544 };
+const FILES = { menu: 2920977764, cove: 3475798637, desert: 568773014, fort: 313994271, frost: 1055443412, glitch: 563211316, isles: 3695285530, ridge: 3400654939, ring: 2112161380, tide: 2324043088, trench: 4291492170, twins: 3100074221, twister: 2476914048, volcano: 3950352560, wreck: 3277059544 };
 const address = name => (name === 'menu' ? 'music.mp3' : 'music/' + name + '.mp3') + '?v=' + FILES[name];
 /** The song for a map, or 'menu'. The one before goes on until the new one is loaded, and then fades out under it. */
 export function theme(name) { const to = ROUNDS[name] ? name : 'menu'; if (to === want) return; want = to; startTune(); }
@@ -48,15 +48,29 @@ function listen(c) { c.addEventListener('statechange', () => { if (c !== ctx) re
 const L = window.LIVE, was = L && L.hand.sound; if (was && was.is === 1 && was.ctx) { ({ ctx, tune, tuneOut, out, hiss, song, songName, startName, startAt, began, playing, want, calm, broken } = was); listen(ctx); startTune(); }
 if (L) L.off(() => { L.hand.sound = { is: 1, ctx, tune, tuneOut, out, hiss, song, songName, startName, startAt, began, playing, want, calm, broken }; ctx = null; });
 export const tuneState = () => ({ ready: !!tune, song: playing, running: ctx && ctx.state, clock: ctx && Math.round(ctx.currentTime), level: tuneOut && tuneOut.gain.value });
-function noise(long, loud, from, to, kind = 'lowpass') { if (!ctx || muted) return; const s = ctx.createBufferSource(), f = ctx.createBiquadFilter(), g = ctx.createGain(), t = ctx.currentTime; s.buffer = hiss; f.type = kind; f.frequency.setValueAtTime(from, t); f.frequency.exponentialRampToValueAtTime(to, t + long); g.gain.setValueAtTime(loud, t); g.gain.exponentialRampToValueAtTime(0.001, t + long); s.connect(f); f.connect(g); g.connect(out); s.start(t, Math.random()); s.stop(t + long); }
-function tone(from, to, long, loud, shape = 'sine', wait = 0) { if (!ctx || muted) return; const o = ctx.createOscillator(), g = ctx.createGain(), t = ctx.currentTime + wait; o.type = shape; o.frequency.setValueAtTime(from, t); o.frequency.exponentialRampToValueAtTime(to, t + long); g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(loud, t + 0.01); g.gain.exponentialRampToValueAtTime(0.001, t + long); o.connect(g); g.connect(out); o.start(t); o.stop(t + long + 0.02); }
+function noise(long, loud, from, to, kind = 'lowpass') { if (!ctx || muted) return; const s = ctx.createBufferSource(), f = ctx.createBiquadFilter(), g = ctx.createGain(), t = ctx.currentTime; s.buffer = hiss; f.type = kind; f.frequency.setValueAtTime(from, t); f.frequency.exponentialRampToValueAtTime(to, t + long); g.gain.setValueAtTime(loud, t); g.gain.exponentialRampToValueAtTime(0.001, t + long); s.connect(f); f.connect(g); g.connect(into || out); s.start(t, Math.random()); s.stop(t + long); }
+function tone(from, to, long, loud, shape = 'sine', wait = 0) { if (!ctx || muted) return; const o = ctx.createOscillator(), g = ctx.createGain(), t = ctx.currentTime + wait; o.type = shape; o.frequency.setValueAtTime(from, t); o.frequency.exponentialRampToValueAtTime(to, t + long); g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(loud, t + 0.01); g.gain.exponentialRampToValueAtTime(0.001, t + long); o.connect(g); g.connect(into || out); o.start(t); o.stop(t + long + 0.02); }
+/** Where sounds go while the battle makes one: a place to the left or right, quieter than the match itself. */
+let into = null, places = null; function war(v, make) { if (v < 0.04 || !ctx || muted || document.hidden) return; if (!places || places.ctx !== ctx) { places = { ctx, l: [-0.8, -0.4, 0, 0.4, 0.8].map(p => { const g = ctx.createGain(); g.connect(out); if (!ctx.createStereoPanner) return g; const s = ctx.createStereoPanner(); s.pan.value = p; s.connect(g); return { in: s, g }; }) }; } const q = places.l[Math.round(((war.to || 0) + 0.8) / 0.4)] || places.l[2]; (q.g || q).gain.value = calm ? 0.62 : 0.12; into = q.in || q; try { make(); } finally { into = null; } }
 export const play = {
   shot() { noise(0.5, 0.9, 2400, 120); tone(150, 38, 0.4, 0.9); },
   boom(r) { noise(0.6 + r * 0.1, 1, 1400, 50); tone(95, 26, 0.5 + r * 0.06, 1); },
   splash() { noise(0.7, 0.5, 3500, 500, 'bandpass'); tone(420, 120, 0.2, 0.2); },
   puff() { noise(0.35, 0.3, 900, 200); tone(260, 620, 0.25, 0.2, 'triangle'); },
-  /** Rifles, big guns and a whistle on No Man's Land; v: how near, 0 to 1. */
-  crack(v) { if (v > 0.03) { noise(0.09, 0.34 * v, 5200, 900); noise(0.25, 0.1 * v, 900, 200); } }, thump(v) { if (v > 0.03) { noise(0.7, 0.5 * v, 700, 45); tone(80, 28, 0.5, 0.5 * v); } }, pipe(v) { if (v > 0.03) for (let i = 0; i < 5; i++) tone(2350 + i % 2 * 130, 2300 + i % 2 * 130, 0.16, 0.05 * v, 'triangle', i * 0.13); },
+  /** The battle on No Man's Land. side: where the next ones come from, -1 left to 1 right; v: how near, 0 to 1. From afar only the low part of a shot is left. In the waiting room all of it is faint. */
+  side(to) { war.to = to; },
+  crack(v) { war(v, () => { noise(0.05, 0.75 * v, 2600 + 5000 * v, 1100); noise(0.16, 0.4 * v, 900 + 1500 * v, 240); tone(210, 70, 0.07, 0.3 * v); noise(0.55, 0.07 * v, 700, 160); }); },
+  thump(v) { war(v, () => { noise(0.12, 0.7 * v, 500 + 3000 * v, 300); noise(1.3, 0.75 * v, 420 + 500 * v, 42); tone(88, 27, 0.8, 0.8 * v); }); },
+  burst(v) { war(v, () => { noise(0.9, 0.8 * v, 700 + 1600 * v, 50); tone(70, 24, 0.7, 0.7 * v); noise(1.1, 0.12 * v, 4200, 1400, 'bandpass'); }); },
+  whistle(v) { war(v, () => { tone(1750, 520, 1.1, 0.075 * v, 'sine'); noise(1.1, 0.1 * v, 2600, 700, 'bandpass'); }); },
+  rattle(v, n) { for (let i = 0; i < n; i++) setTimeout(() => war(v, () => { noise(0.06, 0.6 * v, 1500, 500); tone(150, 70, 0.05, 0.3 * v); }), i * 92); },
+  /** The air raid: a siren that is wound up by hand, and a bomb on its way down. */
+  siren() { war(0.8, () => { tone(190, 540, 1.5, 0.11, 'sawtooth'); tone(193, 546, 1.5, 0.08, 'triangle'); tone(540, 250, 1.6, 0.1, 'sawtooth', 1.4); }); },
+  fall() { war(0.7, () => { const f = 0.85 + Math.random() * 0.3; tone(1900 * f, 480 * f, 2.3, 0.045); }); },
+  far(v) { war(v, () => { noise(2.2, 0.26 * v, 210, 38); tone(52, 26, 1.5, 0.22 * v); }); },
+  motor(v, f) { war(v, () => { for (let i = 0; i < 6; i++) tone(f * (1 + Math.random() * 0.05), f * 0.82, 0.075, 0.13 * v, 'sawtooth', i * 0.078); }); },
+  yell(v, wait) { setTimeout(() => war(v, () => { for (let i = 0; i < 7; i++) tone(210 + Math.random() * 150, 190 + Math.random() * 60, 0.7 + Math.random() * 0.6, 0.05 * v, 'sawtooth', Math.random() * 0.5); noise(1.3, 0.3 * v, 800, 1100, 'bandpass'); }), wait * 1000); },
+  pipe(v) { war(v, () => { for (let i = 0; i < 11; i++) tone(2350 + i % 2 * 140, 2310 + i % 2 * 140, 0.09, 0.13 * v, 'triangle', i * 0.085); }); },
   coin() { [880, 1175, 1568].forEach((f, i) => tone(f, f, 0.22, 0.22, 'triangle', i * 0.07)); },
   lost() { [392, 330, 262, 196].forEach((f, i) => tone(f, f * 0.97, 0.3, 0.25, 'sawtooth', i * 0.14)); },
   turn() { tone(523, 523, 0.16, 0.3, 'triangle'); tone(784, 784, 0.3, 0.3, 'triangle', 0.13); },

@@ -28,6 +28,8 @@ export const SAND = 5;
 export const TIDES = [0, 1.6, 2.6, 3.4, 4.2, 5, 5.8];      // High Tide: how high the sea stands after each step. It only ever rises, and the last one leaves the hilltops
 /** Blackpowder Fort: what a barrel does when it goes up. */
 const KEG = { blast: 5.5, hurt: 65, dig: 2 };
+/** What the bombers on No Man's Land drop, how many of them come, and how many bombs each has. */
+const BOMB = { id: 'bomb', blast: 4.4, hurt: 50, dig: 1.7 }, BOMBERS = 4, BOMBS = 9;
 /** What a weapon costs here: nothing in Creative Mode; on High Tide whatever gets you up or away is a quarter of the price. */
 export const cost = (w, arm) => w.free ? 0 : w.tide && (arm.id === 'tower' || arm.id === 'hop' || arm.id === 'warp') ? arm.cost / 4 : arm.cost;
 /** How high the ice lies. It is thin: a hole in it opens the sea below. */
@@ -71,27 +73,49 @@ export class World {
   constructor(seed, map, sky = 'day', cut = null) {
     const N = this.N = MEDIUM[map] || LARGE[map] || 161; this.ice = map === 'frost' ? new Uint8Array(N * N) : null; this.SIZE = (N - 1) * CELL; this.HALF = this.SIZE / 2; this.sky = sky; this.lava = map === 'volcano' ? { x: 0, z: 0, r: 8.5, y: 14 } : null; this.seed = seed >>> 0; this.map = map; this.h = new Float32Array(N * N); this.dirt = new Float32Array(N * N); this.ash = new Float32Array(N * N); this.molten = new Uint8Array(N * N); this.burning = 0;
     this.stuff = map === 'wreck' || map === 'fort' ? new Uint8Array(N * N) : null;      /* what someone built: 1 stone, 2 wood */ this.kegs = []; this.posts = null; this.tide = map === 'tide' ? { step: 0 } : null; this.sunk = 0; this.twist = map === 'twister' ? { x: 0, z: 0, r: 7, top: 66, off: false } : null;      /* off: it has died down for a round */
-    /** Whether something other than the players gets a turn here: see nature. */ this.env = map === 'tide' || map === 'frost' || map === 'desert' || map === 'twister'; /** Frostfang Peak and Sidewinder Dunes: whether a blizzard (there it is a sandstorm) blows, and how many rounds there are until the next one (on The Maelstrom: until the twister dies down). */ this.blizzard = false; this.calm = map === 'frost' || map === 'desert' || map === 'twister' ? 5 : 0;
+    /** Whether something other than the players gets a turn here: see nature. */ this.env = map === 'tide' || map === 'frost' || map === 'desert' || map === 'twister' || map === 'trench'; /** Frostfang Peak and Sidewinder Dunes: whether a blizzard (there it is a sandstorm) blows, and how many rounds there are until the next one (on The Maelstrom: until the twister dies down). */ this.blizzard = false; this.calm = map === 'frost' || map === 'desert' || map === 'twister' || map === 'trench' ? 5 : 0;
     this.edits = []; this.players = []; this.chests = []; this.wind = { x: 0, z: 0 }; this.fell = [];
     /** Ground with a gap under it, for every spot: whether (roof: 1 the cave, 2 shot open), from where (under) to where (over), and how much its top is dug up. Then h is the floor of the gap. */ this.roof = null; this.roofs = 0;
     this.over = null; if (!cut) { this.over = new Float32Array(N * N); this.under = new Float32Array(N * N); this.top = new Float32Array(N * N); this.roof = new Uint8Array(N * N); } this.towers = null; this.props = null; this.ways = new Map(); this.parts = null; if (map === 'glitch') { this.#sew(); return; } this.#raise(cut); if (map === 'frost' && !cut) this.#cave(-6, 4); if (map === 'wreck') this.#ships(); if (map === 'fort') this.#forts(); if (map === 'trench') this.#trenches(cut); this.#plant();
   }
-  /** No Man's Land: two lines of trenches on either side with ways between them and out of them, and holes from shells in the middle. digs: every trench as a line (k: front, back, way or ramp), for the picture. */
+  /** No Man's Land is never the same on both sides: [west] digs one long line with a short second one and sits low; [east] holds the heights, with a ring of trenches on its hill. Half the matches mirror it, and everything is moved about a little. */
+  #front() {
+    if (this.lay) return this.lay; const r = rng(this.seed ^ 1916), fx = r() < 0.5 ? -1 : 1, fz = r() < 0.5 ? -1 : 1, j = () => (r() - 0.5) * 12, move = l => l.map(([x, z, ...q]) => [fx * (x + j()), fz * (z + j()), ...q]), line = l => { l = l.map(([x, z]) => [fx * (x + j() * 0.8), fz * (z + j() * 0.5)]); return fz < 0 ? l.reverse() : l; };
+    const w = { at: -fx, front: line([[-34, -132], [-48, -100], [-33, -66], [-54, -30], [-44, 6], [-27, 38], [-47, 72], [-33, 104], [-45, 132]]), back: [line([[-84, -58], [-72, -26], [-79, 8], [-66, 40]])], ways: [[-40, -76], [-52, -20], [-46, 22]], guns: [[-96, -88], [-88, -70], [-106, -6], [-92, 14], [-74, 92]], box: [[-62, -96]], tank: [[-82, -36], [-70, 58], [-100, 34]], tent: [[-116, -34], [-122, -22], [-112, -16], [-118, 8]], truck: [[-104, 52], [-112, -60]], crates: [[-98, -80], [-96, 2], [-70, 84], [-110, 20]], nests: [0.18, 0.46, 0.63, 0.9] };
+    const e = { at: fx, front: line([[56, -130], [38, -98], [52, -70], [36, -38], [60, -2], [47, 32], [64, 62], [41, 92], [54, 130]]), back: [line([[74, -66], [90, -74], [104, -60], [102, -42], [86, -34], [74, -44]]), line([[84, 34], [92, 66], [78, 98]])], ways: [[50, -62], [58, 50]], guns: [[108, 14], [112, 92], [90, -104]], box: [[62, -84], [74, -14], [54, 46], [72, 112]], tank: [[92, 2], [104, 50]], tent: [[122, -22], [126, 34]], truck: [[118, -4]], crates: [[106, 24], [116, 84], [88, -94]], nests: [0.1, 0.33, 0.4, 0.58, 0.79] };
+    // [x, z, x, z, half width, height]: ridges, hills and hollows
+    const hills = [[18, -138, -4, -92, 25, 17], [-4, -92, 8, -58, 21, 13], [12, 20, -6, 62, 25, 18], [-6, 62, 8, 100, 22, 13], [88, -54, 92, -50, 46, 19], [-92, 48, -84, 76, 40, 17], [-78, -98, -60, -74, 32, 13], [96, 66, 76, 92, 32, 14], [-118, -30, -104, 2, 27, 11], [70, 8, 92, 18, 24, 11], [-58, 120, -40, 130, 26, 12], [116, -14, 124, 24, 24, 11], [-26, -24, -16, -12, 17, 9], [26, 118, 40, 128, 22, 10]].map(([a, b, c, d, q, t]) => { const x = j(), z = j(); return [fx * (a + x), fz * (b + z), fx * (c + x), fz * (d + z), q * (0.92 + r() * 0.16), t * (0.88 + r() * 0.26)]; });
+    return this.lay = { fz, hills, sides: [w, e], town: [fx * (2 + j()), fz * (-20 + j())], farm: [fx * (20 + j() * 0.5), fz * (-112 + j())], mine: [fx * (-16 + j() * 0.6), fz * (-46 + j() * 0.4)], farms: [[fx * -8, fz * 116]] };
+  }
+  /** Halfway between the two front trenches, at this z. */
+  lane(z) { const at = l => { let a = l[0], b = l[1]; for (let i = 1; i < l.length; i++) if (z >= l[i - 1][1]) { a = l[i - 1]; b = l[i]; } const t = Math.max(0, Math.min(1, (z - a[1]) / (b[1] - a[1] || 1))); return a[0] + (b[0] - a[0]) * t; }, [w, e] = this.#front().sides; return (at(w.front) + at(e.front)) / 2; }
+  /** The trenches, what stands there, and the holes from shells. digs: every trench as a line (k: front, back, way or ramp; nx, nz: towards the enemy), for the picture. */
   #trenches(cut) {
-    const { N, HALF, h } = this, r = rng(this.seed ^ 1914), was = h.slice(), D = 3, digs = this.digs = [], zig = (s, z, n) => s * ((n ? 64 : 31) + (Math.round(z / 11) % 2 ? 2.6 : -2.6));
-    for (const s of [-1, 1]) { for (const n of [0, 1]) for (let z = -110; z < 110; z += 11) { const a = zig(s, z, n), b = zig(s, z + 11, n); digs.push({ k: n ? 'back' : 'front', s, x0: a, z0: z + 2, x1: a, z1: z + 9, d0: D, d1: D }, { k: n ? 'back' : 'front', s, x0: a, z0: z + 9, x1: b, z1: z + 13, d0: D, d1: D }); }
-      for (const z of [-88, -44, 0, 44, 88]) { const q = z + (s > 0 ? 7 : -5), pts = [[31, q], [39, q + 6], [47, q - 3], [56, q + 5], [64, q]]; for (let i = 0; i < 4; i++) digs.push({ k: 'way', s, x0: s * pts[i][0], z0: pts[i][1], x1: s * pts[i + 1][0], z1: pts[i + 1][1], d0: D, d1: D }); digs.push({ k: 'ramp', s, x0: s * 64, z0: q + 9, x1: s * 79, z1: q + 9, d0: D, d1: 0 }); }
-      for (const z of [-99, -77, -55, -33, -11, 11, 33, 55, 77, 99]) digs.push({ k: 'ramp', s, x0: s * 31, z0: z, x1: s * 20, z1: z + (r() - 0.5) * 4, d0: D, d1: 0 }); }
-    const pits = this.pits = []; for (let n = 0; n < 105; n++) { const mid = n < 75, x = mid ? (r() - 0.5) * 40 : (r() < 0.5 ? -1 : 1) * (36 + r() * 60), z = (r() - 0.5) * 235, q = mid ? 2 + r() * r() * 5 : 1.6 + r() * 2; if (mid || !digs.some(d => Math.abs(d.x0 - x) < q + 9 && Math.abs(d.z0 - z) < q + 9)) pits.push([x, z, q]); }
+    const { N, HALF, h } = this, lay = this.#front(), r = rng(this.seed ^ 1914), was = h.slice(), D = 3, digs = this.digs = [], dig = (k, s, x0, z0, x1, z1, d0 = D, d1 = D) => { const l = Math.hypot(x1 - x0, z1 - z0) || 1; let nx = (z1 - z0) / l, nz = -(x1 - x0) / l; if (nx * s > 0) { nx = -nx; nz = -nz; } const d = { k, s, x0, z0, x1, z1, d0, d1, nx, nz }; digs.push(d); return d; };
+    // A trench along these points, never straight for long: a bay forward, a bay back. gives: the bays
+    const trench = (k, s, pts) => { const way = [], bays = []; let side = 1; for (let i = 0; i + 1 < pts.length; i++) { const [ax, az] = pts[i], [bx, bz] = pts[i + 1], l = Math.hypot(bx - ax, bz - az), ux = (bx - ax) / l, uz = (bz - az) / l, n = Math.max(1, Math.round(l / (10 + r() * 3))); for (let q = 0; q < n; q++) { const f = l / n, out = side * (1.7 + r() * 1.5), a = q * f + 1.8, b = (q + 1) * f - 1.8; side = -side; way.push([ax + ux * a - uz * out, az + uz * a + ux * out], [ax + ux * b - uz * out, az + uz * b + ux * out]); } } for (let i = 0; i + 1 < way.length; i++) { const d = dig(k, s, ...way[i], ...way[i + 1]); if (i % 2 === 0) bays.push(d); } return bays; };
+    const mid = d => [(d.x0 + d.x1) / 2, (d.z0 + d.z1) / 2], nearest = (l, x, z) => l.reduce((a, b) => Math.hypot(mid(a)[0] - x, mid(a)[1] - z) < Math.hypot(mid(b)[0] - x, mid(b)[1] - z) ? a : b), fronts = [];
+    for (const q of lay.sides) {
+      const s = q.at, front = trench('front', s, q.front), backs = q.back.map(l => trench('back', s, l)); fronts.push(front); for (let i = 1 + Math.floor(r() * 2); i < front.length; i += 2 + Math.floor(r() * 2)) { const d = front[i], [x, z] = mid(d), l = 9 + r() * 5, a = (r() - 0.5) * 0.7; dig('ramp', s, x, z, x + (d.nx * Math.cos(a) - d.nz * Math.sin(a)) * l, z + (d.nz * Math.cos(a) + d.nx * Math.sin(a)) * l, D, 0); }
+      for (const l of backs) { const ends = [l[0], l[l.length - 1]], d = nearest(ends, ends[0].x0, 0); for (const e of l.length > 4 ? [l[1], l[l.length - 2]] : [d]) { const [x, z] = mid(e), to = nearest(front, x, z), [a, b] = mid(to), c = (x + a) / 2 + (z - b) * 0.18 + (r() - 0.5) * 8, g = (z + b) / 2 + (a - x) * 0.18 + (r() - 0.5) * 8; dig('way', s, x, z, c, g); dig('way', s, c, g, a, b); } for (let i = 2; i < l.length; i += 3) { const [x, z] = mid(l[i]); dig('ramp', s, x, z, x - l[i].nx * 13, z - l[i].nz * 13, D, 0); } }
+      for (let i = 2; i < front.length; i += 5) { const [x, z] = mid(front[i]); dig('ramp', s, x, z, x - front[i].nx * 12, z - front[i].nz * 12, D, 0); }      // a way in from behind
+    }
+    const off = (x, z) => { let m = 9801; for (const d of digs) { const ax = d.x1 - d.x0, az = d.z1 - d.z0, t = Math.max(0, Math.min(1, ((x - d.x0) * ax + (z - d.z0) * az) / (ax * ax + az * az || 1))); const px = x - d.x0 - ax * t, pz = z - d.z0 - az * t; m = Math.min(m, px * px + pz * pz); } return Math.sqrt(m); };
+    const pits = this.pits = []; for (let n = 0; n < 190; n++) { const z = (r() - 0.5) * 250, belt = n < 130, x = belt ? this.lane(z) + (r() - 0.5) * 78 : (r() - 0.5) * 250, q = belt ? 1.8 + r() * r() * 5.5 : 1.5 + r() * 2.2; if (off(x, z) > q + 4) pits.push([x, z, q]); } if (off(...lay.mine) > 14) pits.push([...lay.mine, 11.5]);
     const near = (x0, z0, x1, z1, e, f) => { const lo = v => Math.max(0, Math.floor((v + HALF) / CELL)), hi = v => Math.min(N - 1, Math.ceil((v + HALF) / CELL)); for (let j = lo(Math.min(z0, z1) - e); j <= hi(Math.max(z0, z1) + e); j++) for (let i = lo(Math.min(x0, x1) - e); i <= hi(Math.max(x0, x1) + e); i++) { const k = j * N + i; if (was[k] > 0) f(k, i * CELL - HALF, j * CELL - HALF); } };
-    for (const [x, z, q] of pits) near(x, z, x, z, q * 1.7, (k, a, b) => { const f = Math.hypot(a - x, b - z) / q; h[k] += f < 1 ? -q * 0.42 * (1 - f * f) + 0.1 * q * f * f : 0.1 * q * smooth(1.7, 1, f); });
-    const bank = new Float32Array(N * N), dug = new Float32Array(N * N); for (const d of digs) { const ax = d.x1 - d.x0, az = d.z1 - d.z0, l = ax * ax + az * az; near(d.x0, d.z0, d.x1, d.z1, 3.8, (k, x, z) => { const t = Math.max(0, Math.min(1, ((x - d.x0) * ax + (z - d.z0) * az) / l)), far = Math.hypot(x - d.x0 - ax * t, z - d.z0 - az * t); dug[k] = Math.max(dug[k], (d.d0 + (d.d1 - d.d0) * t) * smooth(d.k === 'ramp' ? 2.3 : 2, 1.15, far)); if (d.k === 'front' || d.k === 'back') bank[k] = Math.max(bank[k], 0.75 * smooth(3.7, 2.6, far)); else if (d.k === 'ramp') bank[k] = -9; }); }
+    for (const [x, z, q] of pits) near(x, z, x, z, q * 1.7, (k, a, b) => { const f = Math.hypot(a - x, b - z) / q; h[k] = Math.max(Math.min(h[k], 1.2), h[k] + (f < 1 ? -q * 0.5 * (1 - f * f) + 0.13 * q * f * f : 0.13 * q * smooth(1.7, 1, f))); });
+    const bank = new Float32Array(N * N), dug = new Float32Array(N * N); for (const d of digs) { const ax = d.x1 - d.x0, az = d.z1 - d.z0, l = ax * ax + az * az || 1; near(d.x0, d.z0, d.x1, d.z1, 3.8, (k, x, z) => { const t = Math.max(0, Math.min(1, ((x - d.x0) * ax + (z - d.z0) * az) / l)), far = Math.hypot(x - d.x0 - ax * t, z - d.z0 - az * t); dug[k] = Math.max(dug[k], (d.d0 + (d.d1 - d.d0) * t) * smooth(d.k === 'ramp' ? 2.3 : 2, 1.15, far)); if (d.k === 'front' || d.k === 'back') bank[k] = Math.max(bank[k], 0.75 * smooth(3.7, 2.6, far)); else if (d.k === 'ramp') bank[k] = -9; }); }
     const flat = (x, z, e) => { const y = this.at(x, z); near(x, z, x, z, e, (k, a, b) => { h[k] += (y - h[k]) * smooth(e, e * 0.65, Math.hypot(a - x, b - z)); }); };
     for (let k = 0; k < N * N; k++) if (dug[k] > 0.02) h[k] = Math.max(1.4, Math.min(h[k], was[k] + Math.max(0, bank[k]) * 0.4 * smooth(0.4, 0, dug[k]) - dug[k])); else if (bank[k] > 0) h[k] = Math.max(h[k], was[k] + bank[k]);
-    if (cut) return; const put = (k, s, x, z, a, e) => { if (e) flat(x, z, e); this.props.push({ k, s, x: round(x), z: round(z), a: round(a), up: true, ...(PROPS[k][3] ? { hp: PROPS[k][3] } : {}) }); }; this.props = [];
-    for (const s of [-1, 1]) { const to = -s * Math.PI / 2; for (const z of [-66, -22, 22, 66]) put('gun', s, s * (86 + r() * 4), z + r() * 8 - 4, to, 5); for (const z of [-71.5, -27.5, 16.5, 60.5]) { const d = digs.find(d => d.s === s && d.k === 'front' && Math.abs((d.z0 + d.z1) / 2 - z) < 2 && d.x0 === d.x1); put('nest', s, d.x0 - s * 3, z, to, 0); }
-      for (const z of [-62, 24, 70]) put('box', s, s * 49, z + s * 5, to, 6.5); for (const z of [-35, 52]) put('tank', s, s * 78, z + s * 6, to, 6); for (const z of [-10, -4]) put('tent', s, s * 103, z * 1.5, to, 5); put('truck', s, s * 97, 42, 0.4, 5); for (const z of [-58, -14, 30, 74]) put('crates', s, s * 92, z, r() * 3, 3.5); }
-    for (const [x, z] of [[-9, -52], [10, 46]]) { flat(x, z, 11); for (const [dx, dz, a] of [[-5, 0, 0], [5, -1.5, 0], [-2.2, 5, 1.57], [2.6, -5, 1.57], [-2.6, -5, 1.57]]) put('wall', 0, x + dx, z + dz, a, 0); } this.#grid();
+    if (cut) return; this.props = []; const put = (k, s, x, z, a, e) => { if (e) flat(x, z, e); this.props.push({ k, s, x: round(x), z: round(z), a: round(a), up: true, ...(PROPS[k][3] ? { hp: PROPS[k][3] } : {}) }); };
+    // The flattest place near here that is clear of trenches and of everything else
+    const site = (x, z, e) => { let best = null, top = -99; for (let n = 0; n < 60; n++) { const q = n * 0.35, a = n * 2.4, X = x + Math.sin(a) * q, Z = z + Math.cos(a) * q; if (this.at(X, Z) < 2.4 || off(X, Z) < e + 2.5 || this.props.some(p => Math.hypot(p.x - X, p.z - Z) < e + 4)) continue; const v = this.normal(X, Z).y * 12 - q * 0.12; if (v > top) { top = v; best = [X, Z]; } } return best; };
+    lay.sides.forEach((q, n) => { const s = q.at, face = (x, z) => Math.atan2(this.lane(z) - x, (r() - 0.5) * 24), all = (k, l, e, turn) => { for (const [x, z] of l) { const o = site(x, z, e); if (o) put(k, s, ...o, turn ? r() * 6.2 : face(...o), e); } };
+      const to = l => l.map(([x, z]) => [Math.abs(x) * s, z * lay.fz]); for (const f of q.nests) { const d = fronts[n][Math.floor(f * fronts[n].length)], [x, z] = mid(d); put('nest', s, x + d.nx * 3, z + d.nz * 3, Math.atan2(d.nx, d.nz), 0); }
+      all('box', to(q.box), 6); all('gun', to(q.guns), 4.5); all('tank', to(q.tank), 5); all('tent', to(q.tent), 4, 1); all('truck', to(q.truck), 4.5, 1); all('crates', to(q.crates), 3, 1); });
+    // A village that was shot to pieces in the gap between the ridges, and two farms
+    const house = (x, z, a, size) => { const o = site(x, z, 5); if (!o) return; flat(...o, 7); const s = Math.sin(a), c = Math.cos(a); for (const [dx, dz, b] of [[-size, 0, 0], [size, -1, 0], [-1.6, size + 0.8, 1.57], [1.9, -size - 0.8, 1.57]]) if (r() < 0.85) put('wall', 0, o[0] + dx * c + dz * s, o[1] - dx * s + dz * c, a + b, 0); };
+    const [x, z] = lay.town; for (const [dx, dz, q] of [[0, 0, 4.4], [-13, 8, 3.2], [13, -7, 3.4], [6, 14, 3], [-9, -12, 3]]) house(x + dx, z + dz, r() * 1.2 - 0.6, q); house(...lay.farm, r() * 3, 3.6); house(...lay.farms[0], r() * 3, 3.6); this.#grid();
   }
   /** Which thing of the armies is at this spot: its number in props, or -1. */
   propAt(x, y, z, room = 0) {
@@ -108,16 +132,18 @@ export class World {
   march(r = Math.random) {
     if (!this.props) return null; this.roll(1); const { M, q } = this.#land(), { HALF } = this, W = CELL * 3, cell = v => Math.max(0, Math.min(M - 1, Math.round((v + HALF - CELL) / W))), mid = i => i * W + CELL - HALF, out = [], people = this.players.filter(p => p.lives > 0 && !p.down);
     this.props.forEach((p, n) => {
-      if (p.k !== 'tank') return; if (!p.up) { if ((p.wait = (p.wait || 0) + 1) < 5) return; const z = (r() - 0.5) * 150, x = p.s * 80; if (people.some(c => Math.hypot(c.x - x, c.z - z) < 9) || this.at(x, z) < 2 || this.props.some(o => o !== p && o.up && Math.hypot(o.x - x, o.z - z) < 8)) return; Object.assign(p, { x: round(x), z: round(z), a: round(-p.s * Math.PI / 2), up: true }); delete p.wait; delete p.home; out.push([n, p.x, p.z]); return; }
-      if (p.home ? p.x * p.s > 70 : p.x * p.s < -18) { if (p.home) delete p.home; else p.home = 1; }
+      if (p.k !== 'tank') return; if (!p.up) { if ((p.wait = (p.wait || 0) + 1) < 5) return; const z = (r() - 0.5) * 170, x = this.lane(z) + p.s * 84; if (people.some(c => Math.hypot(c.x - x, c.z - z) < 9) || this.at(x, z) < 2 || this.props.some(o => o !== p && o.up && Math.hypot(o.x - x, o.z - z) < 8)) return; Object.assign(p, { x: round(x), z: round(z), a: round(-p.s * Math.PI / 2), up: true }); delete p.wait; delete p.home; out.push([n, p.x, p.z]); return; }
+      const over = (x, z) => p.s * (x - this.lane(z)), there = (x, z) => p.home ? over(x, z) > 62 : over(x, z) < -16; if (there(p.x, p.z)) { if (p.home) delete p.home; else p.home = 1; }
       const shut = new Uint8Array(M * M), ban = (x, z, e) => { for (let j = cell(z - e); j <= cell(z + e); j++) for (let i = cell(x - e); i <= cell(x + e); i++) if (Math.hypot(mid(i) - x, mid(j) - z) < e) shut[j * M + i] = 1; }; for (const c of people) ban(c.x, c.z, 6); for (const o of this.props) if (o !== p && o.up) ban(o.x, o.z, o.k === 'tank' ? 7 : 4.6);
-      const from = cell(p.z) * M + cell(p.x), goal = cell(p.s * (p.home ? 76 : -22)), D = new Int16Array(M * M).fill(-1), prev = new Int32Array(M * M), todo = [from]; D[from] = 0; let end = -1;
-      for (let t = 0; t < todo.length; t++) { const k = todo[t], i = k % M, j = (k - i) / M; if (i === goal) { end = k; break; } for (const [a, b] of [[i < goal ? 1 : -1, 0], [0, 1], [0, -1], [i < goal ? -1 : 1, 0]]) { const e = (j + b) * M + i + a; if (i + a < 1 || j + b < 1 || i + a > M - 2 || j + b > M - 2 || D[e] >= 0 || shut[e] || q[e] < 1.5 || Math.abs(q[e] - q[k]) > 1.7) continue; D[e] = D[k] + 1; prev[e] = k; todo.push(e); } }
+      const from = cell(p.z) * M + cell(p.x), on = p.home ? p.s : -p.s, lanes = Float32Array.from({ length: M }, (_, j) => this.lane(mid(j))), D = new Int16Array(M * M).fill(-1), prev = new Int32Array(M * M), todo = [from]; D[from] = 0; let end = -1;
+      for (let t = 0; t < todo.length; t++) { const k = todo[t], i = k % M, j = (k - i) / M; const ahead = p.s * (mid(i) - lanes[j]); if (p.home ? ahead > 62 : ahead < -16) { end = k; break; } for (const [a, b] of [[on, 0], [0, 1], [0, -1], [-on, 0]]) { const e = (j + b) * M + i + a; if (i + a < 1 || j + b < 1 || i + a > M - 2 || j + b > M - 2 || D[e] >= 0 || shut[e] || q[e] < 1.5 || Math.abs(q[e] - q[k]) > 1.7) continue; D[e] = D[k] + 1; prev[e] = k; todo.push(e); } }
       if (end < 0) return; const way = []; for (let k = end; k !== from; k = prev[k]) way.push(k); way.reverse(); const go = way.slice(0, 5 + Math.floor(r() * 3)).map(k => [round(mid(k % M)), round(mid(Math.floor(k / M)))]); if (go.length > 1) out.push([n, p.x, p.z, ...go.flat()]);
     }); this.drive(out); return out;
   }
+  /** Where the tanks are right now, for the other screens. */
+  tanks() { return this.props ? this.props.flatMap((p, i) => p.k === 'tank' && p.up ? [[i, p.x, p.z, p.a]] : []) : undefined; }
   /** Sends the tanks on these ways; roll puts them where they are after that part of it (0 to 1). */
-  drive(list) { this.ways.clear(); for (const [n, ...w] of list || []) { const p = this.props[n]; p.up = true; p.x = w[0]; p.z = w[1]; if (w.length > 2) this.ways.set(n, w); } }
+  drive(list) { this.ways.clear(); for (const [n, ...w] of list || []) { const p = this.props[n]; if (!p.up) p.a = round(-p.s * Math.PI / 2); p.up = true; p.x = w[0]; p.z = w[1]; if (w.length > 2) this.ways.set(n, w); } }
   roll(f) { for (const [n, w] of this.ways) { const p = this.props[n]; if (!p.up) { this.ways.delete(n); continue; } const many = w.length / 2 - 1, at = Math.min(many - 1e-6, f * many), i = Math.floor(at), t = at - i; p.x = round(w[i * 2] + (w[i * 2 + 2] - w[i * 2]) * t); p.z = round(w[i * 2 + 1] + (w[i * 2 + 3] - w[i * 2 + 1]) * t); const to = Math.atan2(w[i * 2 + 2] - w[i * 2], w[i * 2 + 3] - w[i * 2 + 1]), old = i ? Math.atan2(w[i * 2] - w[i * 2 - 2], w[i * 2 + 1] - w[i * 2 - 1]) : w.a ??= p.a, by = Math.atan2(Math.sin(to - old), Math.cos(to - old)); p.a = round(old + by * Math.min(1, t * 2)); } if (f >= 1) this.ways.clear(); }
   #raise(cut) {
     const { N, HALF } = this;
@@ -151,7 +177,10 @@ export class World {
       else if (this.map === 'twister') {      // two rings of islands around the middle, where nothing stands
         land = 0; for (let n = 0; n < 15; n++) { const inner = n < 6, a = (inner ? n / 6 : (n - 6) / 9 + 0.05) * 6.28318, d = inner ? 55 : 112; land = Math.max(land, hump(x, z, Math.sin(a) * d, Math.cos(a) * d, (inner ? 28 : 41) + Math.sin(n * 2.4) * 3)); } land = smooth(0.08, 0.45, land + wob * 0.5) * smooth(20, 34, far * HALF); hill = rough * 12;
       }
-      else if (this.map === 'trench') { land = smooth(0.96, 0.84, far + wob * 0.5); hill = 4.6 + rough * 2.6 + 6 * hump(x, z, -118, -60, 40) + 6 * hump(x, z, 118, 52, 40) + 3 * hump(x, z, -112, 74, 30) + 3 * hump(x, z, 114, -72, 30); }
+      else if (this.map === 'trench') {      // crooked ridges between the lines with a gap for the village, heights behind them, and gullies everywhere
+        let up = 0, all = 0; for (const [ax, az, bx, bz, q, t] of this.#front().hills) { const dx = bx - ax, dz = bz - az, f = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz))), px = x - ax - dx * f, pz = z - az - dz * f; if (px * px + pz * pz > q * q * 1.35) continue; const d = Math.sqrt(px * px + pz * pz) / q + (rough - 0.5) * 0.3; if (d < 1) { const v = t * (1 - smooth(0, 1, Math.max(0, d))); all += v; if (v > up) up = v; } }
+        const gully = Math.abs(noise(x * 0.032 + 50, z * 0.032 + 11) * 2 - 1); land = smooth(0.96, 0.84, far + wob * 0.5); hill = 3 + rough * 5 + up + (all - up) * 0.35 + 6.5 * smooth(0, 0.55, gully) * smooth(16, 5, up);
+      }
       else { land = smooth(0.92, 0.62, far + wob); hill = rough * 11 + 5 * hump(x, z, 4, -4, 26); }
       land *= smooth(0.98, 0.85, far);
       const y = -5 + land * (6.3 + hill * land); this.h[j * N + i] = y < 0 && !(this.map === 'volcano' && x * x + z * z < 100) ? y * BED / -5 : y;      // the sea is shallow: there is ground a little below it everywhere
@@ -506,7 +535,7 @@ export function newMatch(seed, map, seats, { lives = 2, gold = 1000, teams = fal
   w.place(r); for (const p of w.players) { p.yaw = round(Math.atan2(-p.x, -p.z)); }
   if (w.den) { const s = w.lair(r, 4); if (s) w.chests.push({ ...s, gold: 400 }); }      // there is always something in the cave
   for (let i = w.chests.length; i < (w.N > 331 ? 18 : w.N > 161 ? 14 : 6); i++) w.chests.push(w.chest(r));
-  w.blow(r); if (map === 'frost' || map === 'desert') w.calm = lull(r); if (w.twist) w.calm = rest(r); if (map === 'glitch' && blind) { w.env = true; w.front = ahead(r); } return w;
+  w.blow(r); if (map === 'frost' || map === 'desert') w.calm = lull(r); if (w.twist || map === 'trench') w.calm = rest(r); if (map === 'glitch' && blind) { w.env = true; w.front = ahead(r); } return w;
 }
 /** The Glitch: which storm comes next, and in how many rounds. Like those of the other maps, only less often. */
 const ahead = r => ({ n: 8 + Math.floor(r() * 6), k: r() < 0.5 ? 'sand' : 'snow' });
@@ -528,13 +557,13 @@ export const standing = w => JSON.parse(JSON.stringify({ players: w.players, che
 
 /**
  * Fires, changes the world, and gives the list of what happened with the time of each: the balls' paths (30 spots a second), explosions,
- * changes to the ground, damage, gold, lives. [dry] (for the computer's aiming): only follows the ball and says where it came down.
+ * changes to the ground, damage, gold, lives. [raid]: nobody fires, but bombs fall: [{ at, b: where from and how fast }]. [dry] (for the computer's aiming): only follows the ball and says where it came down.
  */
-export function fire(w, id, yaw, pitch, power, weaponId, r = Math.random, dry = false) {
-  const me = w.players.find(p => p.id === id), arm = weapon(weaponId), ev = [], balls = [], later = []; let scored = false, t = 0, down = null, last = 0;
+export function fire(w, id, yaw, pitch, power, weaponId, r = Math.random, dry = false, raid = null) {
+  const me = raid ? { team: -1, gold: 0, hits: 0, hurt: 0, good: 0, found: 0 } : w.players.find(p => p.id === id), arm = raid ? BOMB : weapon(weaponId), ev = [], balls = [], later = []; let scored = false, t = 0, down = null, last = 0;
   const say = (k, more) => { ev.push({ t: round(t), k, ...more }); last = t; };
-  const pay = (p, gold, why) => { p.gold += gold; say('gold', { p: p.id, gold, why }); };
-  if (!dry) { if (!INSTANT.has(arm.kind)) me.shots++; me.gold -= cost(w, arm); me.yaw = yaw; me.pitch = pitch; }
+  const pay = (p, gold, why) => { if (raid) return; p.gold += gold; say('gold', { p: p.id, gold, why }); };
+  if (raid) later.push(...raid); else if (!dry) { if (!INSTANT.has(arm.kind)) me.shots++; me.gold -= cost(w, arm); me.yaw = yaw; me.pitch = pitch; }
   const under = []; let breach = false;      // whether this shot dug at the volcano
   const change = e => { if (w.lava && e.k === 'hole' && Math.hypot(e.x - w.lava.x, e.z - w.lava.z) < w.lava.r + e.r + 4) breach = true; e = { ...e, x: round(e.x), z: round(e.z) }; if (e.k === 'hole') { const g = w.at(e.x, e.z, e.y); if (e.y > g && e.y < g + 1.7) e.y = g; }      /* on someone who stands here, or just over the ground: it takes as much of the ground as if it hit that */ e.y = round(e.y); { const s = w.slab(e.x, e.z); if (s && e.y <= (s.u + s.o) / 2 && (e.k !== 'hole' || !s.dug)) e.u = 1; }
     const flat = (e.k !== 'mound' && e.k !== 'column') ? [] : w.up().filter(p => { const s = !p.lost && w.slab(p.x, p.z), f = Math.hypot(p.x - e.x, p.z - e.z) / e.r; return s && f < 1 && p.y < (s.u + s.o) / 2 && e.y < (s.u + s.o) / 2 && p.y + e.d * smooth(1, e.k === 'mound' ? 0 : 0.7, f) > s.u - 2; });      // lifted into the roof of the cave: crushed
@@ -561,7 +590,7 @@ export function fire(w, id, yaw, pitch, power, weaponId, r = Math.random, dry = 
   const arrive = to => { const e = w.bed(to); if (e) change(e); if (w.props && w.props.some(p => p.up && Math.hypot(p.x - to.x, p.z - to.z) < 4.5)) change({ k: 'clear', x: to.x, y: to.y, z: to.z, r: 4 }); move(me, to); };
   const move = (p, to) => { p.x = to.x; p.z = to.z; p.y = w.at(p.x, p.z, to.y); say('move', { p: p.id, x: p.x, y: round(p.y), z: p.z }); };
 
-  if (arm.kind === 'tower' && !dry) { t = 0.3; say('puff', { x: me.x, y: me.y, z: me.z }); change({ k: 'column', x: me.x, y: me.y, z: me.z, r: 3.4, d: 7 }); }
+  if (raid) ; else if (arm.kind === 'tower' && !dry) { t = 0.3; say('puff', { x: me.x, y: me.y, z: me.z }); change({ k: 'column', x: me.x, y: me.y, z: me.z, r: 3.4, d: 7 }); }
   else if (arm.kind === 'hop' && !dry) { t = 0.3; say('puff', { x: me.x, y: me.y, z: me.z }); t = 0.9; const to = (w.den && r() < CAVE && w.lair(r, 14)) || w.spot(r, 25), e = w.bed(to); if (e) change(e); move(me, to); }
   else if (arm.kind === 'rum' && !dry) { t = 0.4; me.hp = Math.min(100, me.hp + 50); say('heal', { p: id, hp: me.hp }); }
   else if (arm.kind === 'shield' && !dry) { t = 0.4; me.shield = true; say('shield', { p: id, on: true }); }
@@ -638,6 +667,7 @@ export function fire(w, id, yaw, pitch, power, weaponId, r = Math.random, dry = 
  *  Frostfang Peak: now and then a blizzard blows in, stays for a round, and clears.
  *  Sidewinder Dunes: the same with a sandstorm, which also takes SAND health from everyone as it arrives, shield or not.
  *  The Maelstrom: now and then the twister dies down for a round, and the wind with it, and comes back.
+ *  No Man's Land: every third to fifth round bombers fly over, each in its own direction, and drop a line of bombs.
  *  High Tide: the sea goes up a step, until it is as high as it gets. */
 export function nature(w, r = Math.random) {
   const own = w.map === 'frost' || w.map === 'desert', f = w.front; if (own && w.bright) return null;
@@ -645,6 +675,14 @@ export function nature(w, r = Math.random) {
     if (w.blizzard) { w.blizzard = false; if (own) w.calm = lull(r); else w.front = ahead(r); } else if (own && --w.calm > 0) return null; else { if (own) w.calm = 0; w.blizzard = own ? w.map === 'desert' ? 'sand' : 'snow' : f.k; } const sand = sandstorm(w), ev = [{ t: 0.1, k: 'blizzard', on: w.blizzard }];
     if (sand) for (const p of w.up()) { const n = Math.min(SAND, p.hp); p.hp -= n; ev.push({ t: 2, k: 'hurt', p: p.id, n, hp: p.hp }); if (p.hp <= 0) { p.shield = false; w.one(p); if (p.lives > 0) p.down = true; ev.push({ t: 2, k: 'lost', p: p.id, lives: p.lives, why: 'sand' }); } }
     return { by: null, env: w.map, w: 'ball', ev, end: 3.4 }; }
+  if (w.map === 'trench') {
+    if (--w.calm > 0) return null; w.calm = rest(r); const V = 42, UP = 56, raid = [], planes = [];
+    for (let n = 0; n < BOMBERS; n++) {
+      const a = r() * 6.28318, s = Math.sin(a), c = Math.cos(a), q = Math.sqrt(r()) * w.HALF * 0.72, b = r() * 6.28318, x = Math.sin(b) * q, z = Math.cos(b) * q, from = 0.3 + n * 1.15 + r() * 0.5, way = 125; planes.push({ t: round(from), k: 'plane', x: round(x - s * way), y: UP, z: round(z - c * way), a: round(a), v: V, l: 6.5, s: n % 2 ? 1 : -1 });
+      for (let i = 0; i < BOMBS; i++) { const on = (i - (BOMBS - 1) / 2) * 7.5 + r() * 3 - 1.5, off = r() * 5 - 2.5, X = x + s * on + c * off, Z = z + c * on - s * off, falls = Math.sqrt(2 * (UP - Math.max(0, w.at(X, Z))) / GRAVITY); raid.push({ at: Math.max(0, from + (way + on) / V - falls), b: { x: X - s * V * falls, y: UP - 1, z: Z - c * V * falls, vx: s * V, vy: 0, vz: c * V } }); }
+    }
+    const o = fire(w, null, 0, 0, 0, 'bomb', r, false, raid); o.ev.push(...planes); o.ev.sort((a, b) => a.t - b.t); return { ...o, by: null, env: 'raid', w: 'ball' };
+  }
   if (w.twist) { if (w.twist.off) { w.twist.off = false; w.calm = rest(r); } else if (--w.calm > 0) return null; else { w.calm = 0; w.twist.off = true; } w.blow(r); return { by: null, env: 'twister', w: 'ball', ev: [{ t: 0.1, k: 'twister', on: !w.twist.off, wind: w.wind }], end: 3.6 }; }
   if (w.tide) { if (!w.swell()) return null;
     const ev = [], say = (t, k, more) => ev.push({ t, k, ...more }), rise = w.swell(), step = w.tide.step + 1, e = { k: 'tide', step, d: round(-rise) }; w.edit(e); for (const p of w.up()) p.y = round(w.at(p.x, p.z, p.y - rise)); say(0.5, 'tide', { rise: rise > 0 ? 1 : 0 }); say(0.5, 'edit', { e }); let end = 4.2;
