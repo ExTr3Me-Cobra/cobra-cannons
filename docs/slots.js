@@ -1,7 +1,7 @@
 // The slot machine for whoever is watching. The host's device draws the symbols and does the sums (spin and pays in sim.js); every screen only shows them.
 // It is played with the gold of the match and nothing else.
-import { SYMBOLS, tier, PUFFY, PUFFY_GOLD } from './sim.js?v=2701011837';
-import { play as sound } from './sound.js?v=2701011837';
+import { SYMBOLS, tier, PUFFY, PUFFY_GOLD } from './sim.js?v=2701011846';
+import { play as sound } from './sound.js?v=2701011846';
 const PICS = [      // in the order of SYMBOLS
   '<path d="M14 50c-8-4-6-13 3-13h17c7 0 7-8 0-9-8-1-13-5-13-12C21 7 28 3 35 3c9 0 15 6 15 13 0 5-3 8-7 9 9 2 13 7 13 13 0 9-8 13-17 13Z" fill="#37c65a"/><path d="M26 15h6M40 15h6" stroke-width="4"/><path d="M36 23v8m0 0-4 5m4-5 4 5" stroke="#ff3d2e" stroke-width="2.500" fill="none"/>',
   '<path d="m7 41 46 14M53 41 7 55" stroke="#1b2136" stroke-width="9" stroke-linecap="round"/><path d="m7 41 46 14M53 41 7 55" stroke="#f4ecd8" stroke-width="6" stroke-linecap="round"/><path d="M15 25c0-22 30-22 30 0 0 8-2 11-5 13v8H20v-8c-3-2-5-5-5-13Z" fill="#fffaf0"/><path d="M4 21C14 19 13 4 30 4s16 15 26 17c-8 6-44 6-52 0Z" fill="#2b3350"/><circle cx="23.500" cy="30" r="4" fill="#1b2136"/><path d="M33 28h9v5c-2 3-7 3-9 0Z" fill="#1b2136"/><path d="M26 41v5m4-5v5m4-5v5" fill="none"/><circle cx="30" cy="13" r="3.500" fill="#ffc52e"/>',
@@ -45,6 +45,22 @@ function shiny(img, now = performance.now()) {
   return foil;
 }
 const $ = id => document.getElementById(id);
+/** Somebody got The Golden Puffy: the party on every screen. [words]: what it says, each word jumps in on its own. Golden puffies puff up, swim across, rain down and burst out of the middle. */
+export function party(words) {
+  const box = $('party'), c = $('partyFish'), calm = matchMedia('(prefers-reduced-motion:reduce)').matches, from = performance.now(), LONG = 9000, fish = []; box.hidden = false; box.classList.remove('over'); clearTimeout(party.end); const me = party.now = {};
+  $('partyText').replaceChildren(...words.split(' ').flatMap((w, i) => { const s = document.createElement('span'); s.textContent = w; s.style.setProperty('--i', i); if (/Golden|Puffy|\d/.test(w)) s.className = 'au'; return [s, ' ']; }));
+  const add = (n, f) => { for (let i = 0; i < n && fish.length < 90; i++) fish.push({ age: 0, r: 12 + Math.random() * 16, turn: (Math.random() - 0.5) * 7, a: 0, ...f(i) }); }, W = () => innerWidth, H = () => innerHeight;
+  const burst = () => add(calm ? 6 : 26, () => { const a = Math.random() * 6.283, v = 220 + Math.random() * 420; return { x: W() / 2, y: H() * 0.36, vx: Math.sin(a) * v, vy: -Math.abs(Math.cos(a) * v) - 160, g: 620 }; });
+  const rain = () => add(calm ? 3 : 12, () => ({ x: Math.random() * W(), y: -40 - Math.random() * 160, vx: (Math.random() - 0.5) * 50, vy: 90 + Math.random() * 130, g: 130 })), swim = () => add(calm ? 1 : 5, i => { const way = Math.random() < 0.5 ? 1 : -1; return { x: way > 0 ? -50 - i * 46 : W() + 50 + i * 46, y: H() * (0.56 + Math.random() * 0.34), vx: way * (150 + Math.random() * 90), vy: 0, g: 0, swim: way, r: 20 + Math.random() * 16, turn: 0 }; });
+  const shots = [[0, burst], [500, rain], [900, swim], [1500, burst], [2100, rain], [2700, swim], [3200, burst], [3900, rain], [4600, swim], [5200, burst], [5900, rain], [6600, burst]]; for (const ms of [0, 380, 760, 1500, 3200, 5200, 6600]) setTimeout(() => { if (party.now === me) { sound.win(); sound.coin(); } }, ms); setTimeout(() => sound.broadside(), 150); if (navigator.vibrate) try { navigator.vibrate([80, 40, 80, 40, 80, 40, 300]); } catch (e) {}
+  let was = from; const go = now => {
+    if (party.now !== me) return; const dt = Math.min(0.04, (now - was) / 1000), t = now - from, d = Math.min(2, devicePixelRatio || 1), w = W(), h = H(); was = now; while (shots.length && shots[0][0] <= t) shots.shift()[1]();
+    if (c.width !== Math.round(w * d) || c.height !== Math.round(h * d)) { c.width = Math.round(w * d); c.height = Math.round(h * d); } const g = c.getContext('2d'); g.setTransform(d, 0, 0, d, 0, 0); g.clearRect(0, 0, w, h); const gold = ART[PUFFY]; if (gold.complete && gold.naturalWidth) shiny(gold, now);
+    const beat = calm ? 1 : 1 + 0.09 * Math.sin(t / 130), up = Math.min(1, t / 450), big = Math.min(w * 0.62, h * 0.32) * (up < 1 ? up * (1.9 - 0.9 * up) : beat); g.save(); g.translate(w / 2, h * 0.27); g.rotate(calm ? 0 : Math.sin(t / 310) * 0.16); g.drawImage(foil, -big / 2, -big / 2, big, big); g.restore();
+    for (let i = fish.length - 1; i >= 0; i--) { const f = fish[i]; f.age += dt; f.vy += f.g * dt; f.x += f.vx * dt; f.y += f.vy * dt; f.a += f.turn * dt; if (f.y > h + 60 || f.age > 7 || (f.swim && (f.x - w / 2) * f.swim > w / 2 + 60)) { fish.splice(i, 1); continue; } const z = f.r * 2 * (1 + 0.14 * Math.sin(f.age * 9 + f.r)); g.save(); g.translate(f.x, f.y + (f.swim ? Math.sin(f.age * 5 + f.r) * 12 : 0)); if (f.swim > 0) g.scale(-1, 1); g.rotate(f.a); g.drawImage(foil, -z / 2, -z / 2, z, z); g.restore(); }
+    if (t < LONG) requestAnimationFrame(go); else { box.classList.add('over'); party.end = setTimeout(() => { if (party.now === me) { box.hidden = true; party.now = null; } }, 500); }
+  }; requestAnimationFrame(go);
+}
 /** The game's own gold coins, flying over everything: [n] of them from a spot, or falling from the top as rain. Some of them go to the gold counter. */
 const coins = (() => {
   let list = [], on = false, was = 0; const c = () => $('coins');
@@ -69,7 +85,7 @@ const coins = (() => {
   };
 })();
 /** The show for each size of win. */
-const SHOWS = [null, null, ['Winner!', 16], ['Big win!', 42], ['Huge win!', 80], ['Jackpot!', 130], ['The Golden Puffy!', 170]];
+const SHOWS = [null, null, ['Winner!', 16], ['Big win!', 42], ['Huge win!', 80], ['Jackpot!', 130], ['The Golden Puffy!', 200]];
 /** [gold]: how much the player has now. [bet]: asks the host for a spin. [shown]: the reels have stopped, so the gold may be shown. */
 export function machine({ gold, bet, shown, deal, dealt }) {
   let hell = false, open = false, part = 0.25, busy = false, began = 0, due = [], lastGold = -1; const reels = [...$('reels').children], rolls = reels.map((r, i) => new Reel(r, [0, 2, 1][i], i)); let seen = 0;
@@ -91,9 +107,9 @@ export function machine({ gold, bet, shown, deal, dealt }) {
     if (t === 1) { coins.burst(4, { ...at, power: 380, home: 1 }); sound.coin(); return then(1400, clear); }
     const [words, n] = SHOWS[t]; $('prize').hidden = false; $('prize').firstChild.textContent = words; $('prize').querySelector('b').textContent = '+' + (puffy ? PUFFY_GOLD.toLocaleString('en') : m.win); coins.burst(n, { ...at, power: 480 + t * 70, long: t * 0.25, big: 9 + t });
     if (t === 2) sound.coin(); else sound.win(); for (let i = 1; i < t; i++) then(i * 260, () => sound.coin()); if (navigator.vibrate) try { navigator.vibrate(Array(t).fill([60, 40]).flat()); } catch (e) {}
-    if (t >= 4) for (let i = 0; i < (t === 6 ? 11 : t === 5 ? 7 : 3); i++) then(300 + i * 480, () => { coins.burst(26, { rain: true, long: 0.5, big: 13 }); sound.coin(); });
-    if (t >= 5) for (const ms of t === 6 ? [1300, 2600, 4000, 5400] : [1300, 2600]) then(ms, () => { sound.win(); sound.broadside(); coins.burst(50, { ...at, power: 820, long: 0.4, big: 13 }); });
-    then([0, 0, 1700, 2500, 3400, 5200, 7600][t], clear);
+    if (t >= 4) for (let i = 0; i < (t === 6 ? 16 : t === 5 ? 7 : 3); i++) then(300 + i * 480, () => { coins.burst(26, { rain: true, long: 0.5, big: 13 }); sound.coin(); });
+    if (t >= 5) for (const ms of t === 6 ? [1300, 2600, 3900, 5200, 6500] : [1300, 2600]) then(ms, () => { sound.win(); sound.broadside(); coins.burst(50, { ...at, power: 820, long: 0.4, big: 13 }); });
+    then([0, 0, 1700, 2500, 3400, 5200, 9200][t], clear);
   };
   const set = v => { part = Math.max(0, Math.min(1, v)); label(); };
   $('stake').oninput = () => set($('stake').value / 1000); $('stakeAll').onclick = () => set(1); $('stakeHalf').onclick = () => set(0.5);

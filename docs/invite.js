@@ -1,7 +1,7 @@
 // Who has the game, and inviting them. Each device writes a small file of its own to the branch `push` of the library. An invite is a file too:
 // a job in the library (.github/workflows/invite.yml there) sends it on as a notification, which a page may not do by itself.
-import { gh, enc, slugOf, who, device, signedIn, canOnline } from './net.js?v=2701011837';
-import { note } from './diag.js?v=2701011837';
+import { gh, enc, slugOf, who, device, signedIn, canOnline } from './net.js?v=2701011846';
+import { note } from './diag.js?v=2701011846';
 const BRANCH = 'push', get = k => { try { return localStorage[k] || ''; } catch (e) { return ''; } }, set = (k, v) => { try { localStorage[k] = v; } catch (e) {} };
 export const bells = () => 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
 const file = async path => { const r = await gh('/contents/' + path + '?ref=' + BRANCH, { ok: [404] }); if (!r.ok) return null; const f = await r.json(); return { sha: f.sha, doc: JSON.parse(decodeURIComponent(escape(atob(f.content.replace(/\s/g, ''))))) }; };

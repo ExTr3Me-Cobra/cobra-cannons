@@ -1,16 +1,16 @@
 // The screens, the controls, and what each device does with what the host tells it.
-import { machine } from './slots.js?v=2701011837';
-import { cost, WEAPONS, INSTANT, weapon, MAPS, MEDIUM, LARGE, SKIES, COLORS, color, PUFFY, PUFFY_GOLD, path, newMatch, decoy, unpack, MAX_PITCH, lowest, points, sandstorm } from './sim.js?v=2701011837';
-import { note, pic, vitals, send as sendLog, on as logOn, setOn as setLog, BUILD } from './diag.js?v=2701011837';
-import { keepAwake, awakeState } from './awake.js?v=2701011837';
-import { freshen, newer, fetched, moveTo, settled, carry, carried } from './update.js?v=2701011837';
-import { View } from './view.js?v=2701011837';
-import { Host } from './host.js?v=2701011837';
-import { isPrivate, roomName, opens, HostRoom, joinRoom, takeLink, openRooms, sweepLeft, signIn, signedIn, who, invite, hasKey, canOnline, device, VERSION } from './net.js?v=2701011837';
-import { bells, enlist, people as crewOf, send as sendInvite, allow } from './invite.js?v=2701011837';
-import { skinStart } from './skin.js?v=2701011837';
-import { fill, inApp, ios, needsHome, addHome, keepInvite, keptInvite, tall } from './home.js?v=2701011837';
-import { play as sound, wake, muted, setMuted, music, setMusic, theme, inMatch, tuneState } from './sound.js?v=2701011837';
+import { machine, party } from './slots.js?v=2701011846';
+import { cost, WEAPONS, INSTANT, weapon, MAPS, MEDIUM, LARGE, SKIES, COLORS, color, PUFFY, PUFFY_GOLD, path, newMatch, decoy, unpack, MAX_PITCH, lowest, points, sandstorm } from './sim.js?v=2701011846';
+import { note, pic, vitals, send as sendLog, on as logOn, setOn as setLog, BUILD } from './diag.js?v=2701011846';
+import { keepAwake, awakeState } from './awake.js?v=2701011846';
+import { freshen, newer, fetched, moveTo, settled, carry, carried } from './update.js?v=2701011846';
+import { View } from './view.js?v=2701011846';
+import { Host } from './host.js?v=2701011846';
+import { isPrivate, roomName, opens, HostRoom, joinRoom, takeLink, openRooms, sweepLeft, signIn, signedIn, who, invite, hasKey, canOnline, device, VERSION } from './net.js?v=2701011846';
+import { bells, enlist, people as crewOf, send as sendInvite, allow } from './invite.js?v=2701011846';
+import { skinStart } from './skin.js?v=2701011846';
+import { fill, inApp, ios, needsHome, addHome, keepInvite, keptInvite, tall } from './home.js?v=2701011846';
+import { play as sound, wake, muted, setMuted, music, setMusic, theme, inMatch, tuneState } from './sound.js?v=2701011846';
 
 const $ = id => document.getElementById(id), el = (tag, text, cls) => { const e = document.createElement(tag); if (text != null) e.textContent = text; if (cls) e.className = cls; return e; };
 const SCREENS = ['home', 'menu', 'sign', 'online', 'list', 'lobby', 'hud', 'over', 'ask'], show = id => { for (const s of SCREENS) $(s).hidden = s !== id; $('arms').hidden = $('locked').hidden = $('alms').hidden = $('guests').hidden = $('bell').hidden = true; };
@@ -226,14 +226,15 @@ function deals(m) { const p = G.w.players.find(p => p.id === m.p); p.soul = true
 /** Gold from someone who is out. */
 function gave(m) { const [p, q] = [m.p, m.to].map(id => G.w.players.find(p => p.id === id)); gild(p, -m.n); gild(q, m.n); news(p.name + ' gave ' + (m.to === room.me ? 'you' : q.name) + ' ' + coinsOf(m.n) + ' from the grave', 'gift'); if (m.to === room.me) slots.treat(m.n); people(); }
 /** More than 2000 coins in a single spin: everyone hears of it. */
-const jackpot = (name, m) => m.r[0] === PUFFY ? news(name + ' caught The Golden Puffy and won ' + PUFFY_GOLD.toLocaleString('en') + ' coins!', 'gift') : news(name + ' won ' + coinsOf(m.win) + ' gambling!', 'gift');
+const jackpot = (name, m) => m.r[0] === PUFFY ? party(name + ' won The Golden Puffy gambling and got an additional ' + PUFFY_GOLD.toLocaleString('en') + ' coins!') : news(name + ' won ' + coinsOf(m.win) + ' gambling!', 'gift');
 /** The slot machine paid or took. It does not wait for the shot that is being shown, so what is still to come gets it added too: those numbers were written down before. */
 function luck(m) {
   const p = G.w.players.find(p => p.id === m.p); gild(p, m.r ? m.win - m.bet + (m.gift || 0) : 0);
   const big = m.win > 2000 && m.win > m.bet, g = G; if (big && m.p !== room.me) setTimeout(() => { if (G === g) jackpot(p.name, m); }, 2800);      // once the reels of whoever won have stopped
+  if (big && m.p === room.me && m.r[0] === PUFFY) setTimeout(() => { if (G === g) jackpot(p.name, m); }, 2950);
   if (m.p === room.me) { G.unseen = (m.win || 0) + (m.gift || 0); slots.result(m); } else if (!big && m.r && m.win >= m.bet * 8) feed(p.name + ' wins ' + m.win + ' gold at the slots!'); people();
 }
-const slots = machine({ gold: () => { const p = G && G.w.players.find(p => p.id === room.me); return p ? Math.max(0, p.gold - (G.unseen || 0)) : 0; }, bet: n => tell({ t: 'bet', n }), deal: () => tell({ t: 'deal' }), dealt: () => {}, shown: (m, seen) => { if (!G) return; G.unseen = 0; people(); const me = G.w.players.find(p => p.id === room.me); if (me && cost(G.w, weapon(G.arm)) > me.gold) { G.arm = 'ball'; controls(); } if (m && m.win > 2000 && m.win > m.bet) jackpot('You', m); else if (m && !seen) feed('Slots: ' + (m.win ? '+' + m.win : '-' + m.bet) + ' gold'); } });
+const slots = machine({ gold: () => { const p = G && G.w.players.find(p => p.id === room.me); return p ? Math.max(0, p.gold - (G.unseen || 0)) : 0; }, bet: n => tell({ t: 'bet', n }), deal: () => tell({ t: 'deal' }), dealt: () => {}, shown: (m, seen) => { if (!G) return; G.unseen = 0; people(); const me = G.w.players.find(p => p.id === room.me); if (me && cost(G.w, weapon(G.arm)) > me.gold) { G.arm = 'ball'; controls(); } if (m && m.win > 2000 && m.win > m.bet) { if (m.r[0] !== PUFFY) jackpot('You', m); } else if (m && !seen) feed('Slots: ' + (m.win ? '+' + m.win : '-' + m.bet) + ' gold'); } });
 /** The devil's button: there for whoever is out and has not had their spin. It fades away once the machine is down again. */
 let fading = 0; function devil(on) { const b = $('devil'), busy = slots.hell && (slots.open || slots.busy); if (on || busy) { clearTimeout(fading); fading = 0; if (b.hidden || b.classList.contains('gone')) { b.hidden = false; b.classList.remove('gone'); } } else if (!b.hidden && !fading) { void b.offsetWidth; b.classList.add('gone'); fading = setTimeout(() => { b.hidden = true; fading = 0; }, 700); } }
 $('devil').onclick = () => { slots.toggle(!slots.open, true); note('devil', slots.open ? 'open' : 'closed'); };
