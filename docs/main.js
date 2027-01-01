@@ -1,13 +1,13 @@
 // The screens, the controls, and what each device does with what the host tells it.
-import { WEAPONS, INSTANT, weapon, MAPS, SKIES, COLORS, GUIDES, path, newMatch, unpack, MAX_PITCH, MIN_PITCH } from './sim.js?v=2701010305';
-import { note, pic, vitals, send as sendLog, on as logOn, setOn as setLog, BUILD } from './diag.js?v=2701010305';
-import { keepAwake, awakeState } from './awake.js?v=2701010305';
-import { freshen, newer, moveTo, carry, carried } from './update.js?v=2701010305';
-import { View } from './view.js?v=2701010305';
-import { Host } from './host.js?v=2701010305';
-import { HostRoom, joinRoom, openRooms, sweepLeft, signIn, signedIn, who, invite, hasKey, canOnline, device, VERSION } from './net.js?v=2701010305';
-import { needsHome, addHome, keepInvite, keptInvite } from './home.js?v=2701010305';
-import { play as sound, wake, muted, setMuted, music, setMusic, theme, inMatch, tuneState } from './sound.js?v=2701010305';
+import { WEAPONS, INSTANT, weapon, MAPS, SKIES, COLORS, GUIDES, path, newMatch, unpack, MAX_PITCH, MIN_PITCH } from './sim.js?v=2701010307';
+import { note, pic, vitals, send as sendLog, on as logOn, setOn as setLog, BUILD } from './diag.js?v=2701010307';
+import { keepAwake, awakeState } from './awake.js?v=2701010307';
+import { freshen, newer, moveTo, carry, carried } from './update.js?v=2701010307';
+import { View } from './view.js?v=2701010307';
+import { Host } from './host.js?v=2701010307';
+import { HostRoom, joinRoom, openRooms, sweepLeft, signIn, signedIn, who, invite, hasKey, canOnline, device, VERSION } from './net.js?v=2701010307';
+import { inApp, ios, needsHome, addHome, keepInvite, keptInvite } from './home.js?v=2701010307';
+import { play as sound, wake, muted, setMuted, music, setMusic, theme, inMatch, tuneState } from './sound.js?v=2701010307';
 
 const $ = id => document.getElementById(id), el = (tag, text, cls) => { const e = document.createElement(tag); if (text != null) e.textContent = text; if (cls) e.className = cls; return e; };
 const SCREENS = ['home', 'menu', 'sign', 'online', 'lobby', 'hud', 'over', 'ask'], show = id => { for (const s of SCREENS) $(s).hidden = s !== id; $('arms').hidden = true; };
@@ -233,6 +233,7 @@ document.fonts && document.fonts.load('30px "Lilita One"').then(() => { if (G) G
 
 shownMap = 'coveday'; view.open(newMatch(7, 'cove', [])); requestAnimationFrame(frame);
 if (/^(localhost|127\.)/.test(location.hostname)) window.game = { view, solo, set fresh(v) { fresh = v; }, get G() { return G; }, get room() { return room; }, tuneState };      // for the tests
+if (inApp() && !ios) wake();      // on Android a game on the Home Screen may play at once; an iPhone wants a tap first
 const left = carried(); note('ready', BUILD); sweepLeft(left && left.net ? left.net.dir : '').catch(e => note('room', e)); let quiet = 0, quietSaid = false; vitals(() => { const g = G, k = g && g.state; if (g && !$('hud').hidden && (k === 'wait' || k === 'show' || k === 'sent')) { if ((quiet += 5) >= 70 && !quietSaid) { quietSaid = true; note('stuck', 'nothing to do for ' + quiet + ' s in state ' + k); } } else { quiet = 0; quietSaid = false; } return { state: k, turn: g && g.turn, cam: view.mode, run: view.run && Math.round(view.run.t * 10) / 10, queue: queue.length, calls: view.gl.info.render.calls, sharp: view.sharp, shadow: view.sun.castShadow, awake: awakeState(), sound: tuneState(), muted, music, room: room && room.code }; });
 let inv = canOnline && invite(); if (inv && !hasKey(inv.key)) keepInvite(inv);
 if (canOnline && needsHome()) { show('home'); await addHome(inv, (new URLSearchParams(location.search).get('room') || '').replace(/[^a-z]/gi, '').slice(0, 4).toUpperCase()); }

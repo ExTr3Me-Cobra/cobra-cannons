@@ -2,7 +2,7 @@
 // the way Cobra Keys does it. A computer never sees it.
 const $ = id => document.getElementById(id), ua = navigator.userAgent, SITE = location.origin + location.pathname.replace(/index\.html$/, '');
 export const ios = /iPhone|iPad|iPod/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1);
-const inApp = () => navigator.standalone === true || ['standalone', 'fullscreen', 'minimal-ui'].some(m => matchMedia(`(display-mode: ${m})`).matches);
+export const inApp = () => navigator.standalone === true || ['standalone', 'fullscreen', 'minimal-ui'].some(m => matchMedia(`(display-mode: ${m})`).matches);
 const get = (box, k) => { try { return box[k] || ''; } catch (e) { return ''; } }, set = (box, k, v) => { try { if (v) box[k] = v; else box.removeItem(k); } catch (e) {} };
 let ask = null;      // the browser's own question, where it has one
 addEventListener('beforeinstallprompt', ev => { if (!/Android/.test(ua)) return; ev.preventDefault(); ask = ev; $('hNow').hidden = false; });

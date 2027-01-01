@@ -1,6 +1,6 @@
 // New versions come in by themselves. On the menu the page simply loads again. In a match the host's device does it between two turns:
 // everyone saves their place (carry), loads the new version, and meets again in the same room, where the match goes on.
-import { BUILD, note } from './diag.js?v=2701010305';
+import { BUILD, note } from './diag.js?v=2701010307';
 const S = (() => { try { sessionStorage.getItem('x'); return sessionStorage; } catch (e) { return null; } })(), wait = ms => new Promise(ok => setTimeout(ok, ms));
 const served = async () => (/main\.js\?v=(\d+)/.exec(await (await fetch(location.pathname, { cache: 'reload' })).text()) || [])[1];
 /** The number of a newer version, if there is one this page has not tried yet. */
