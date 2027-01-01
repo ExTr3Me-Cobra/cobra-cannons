@@ -53,7 +53,7 @@ export class World {
       else if (this.map === 'twins') { land = Math.max(hump(x, z * 0.8, -26, 0, 34), hump(x, z * 0.8, 26, 0, 34), 0.75 * hump(x, z, 0, 0, 22)); land = smooth(0.12, 0.5, land + wob * 0.6); hill = rough * 5 + 13 * Math.max(hump(x, z, -27, 4, 20), hump(x, z, 27, -4, 20)); }
       else if (this.map === 'isles') { land = 0; for (const [cx, cz, r] of [[0, 0, 19], [38, 4, 20], [20, 36, 18], [-19, 35, 20], [-39, 0, 18], [-20, -36, 20], [21, -35, 18]]) land = Math.max(land, hump(x, z, cx, cz, r)); land = smooth(0.08, 0.45, land + wob * 0.5); hill = rough * 8; }
       else if (this.map === 'ridge') { const q = x / 54, s = Math.abs(z - 44 * q * (1 - q * q)) + wob * 14; land = smooth(25, 13, s) * smooth(60, 48, Math.abs(x)); hill = rough * 5 + 11 * smooth(11, 0, s); }
-      else if (this.map === 'volcano') { const d = Math.sqrt(x * x + z * z); land = smooth(0.95, 0.72, far + wob); hill = rough * 4 * smooth(6, 20, d) + 17 * smooth(32, 10, d) - 9 * smooth(10, 5, d); }
+      else if (this.map === 'volcano') { const d = Math.sqrt(x * x + z * z); land = smooth(0.95, 0.72, far + wob); hill = rough * 4 * smooth(6, 20, d) + 17 * smooth(32, 10, d) - 23 * smooth(8.5, 5, d); }      // the middle is a shaft full of lava, down to below the sea
       else { land = smooth(0.92, 0.62, far + wob); hill = rough * 11 + 5 * hump(x, z, 4, -4, 26); }
       land *= smooth(0.98, 0.85, far);
       this.h[j * N + i] = -5 + land * (6.3 + hill * land);
@@ -94,7 +94,7 @@ export class World {
    *  a second, 3 seconds in all). Steep ways go first, it never runs up, and it stops in the sea or when enough has run out. null: the wall holds.
    *  Only the host works this out, once after a shot; everyone else gets the list. */
   spill(most = 600) {
-    const l = this.lava, h = this.h; if (!l || l.y < 10) return null; const best = new Map(), done = new Set(), pool = new Set(), edge = [], c = [], s = [];
+    const l = this.lava, h = this.h; if (!l || l.y < 2) return null; const best = new Map(), done = new Set(), pool = new Set(), edge = [], c = [], s = [];
     for (let j = 1; j < N - 1; j++) for (let i = 1; i < N - 1; i++) { const k = j * N + i; if (h[k] < l.y && (i * CELL - HALF - l.x) ** 2 + (j * CELL - HALF - l.z) ** 2 < l.r * l.r) { pool.add(k); edge.push([0, k, l.y]); } }
     while (edge.length && c.length < most) {
       let a = 0; for (let n = 1; n < edge.length; n++) if (edge[n][0] < edge[a][0]) a = n; const [t, k, top] = edge[a]; edge[a] = edge[edge.length - 1]; edge.pop(); if (done.has(k)) continue; done.add(k);
@@ -251,7 +251,7 @@ export function fire(w, id, yaw, pitch, power, weaponId, r = Math.random, dry = 
     const from = t = Math.max(t, last) + 0.5; say('flow', run);
     const met = w.up().filter(p => !p.lost).map(p => ({ p, n: run.c.findIndex(k => ((k % N) * CELL - HALF - p.x) ** 2 + (Math.floor(k / N) * CELL - HALF - p.z) ** 2 < 2.9) })).filter(m => m.n >= 0).sort((a, b) => a.n - b.n);
     for (const { p, n } of met) { t = from + run.s[n] / 100; harm(p, 70, 'burn'); }
-    t = from + 3.1; const dry = w.up().filter(p => !p.lost), e = { k: 'lava', c: run.c.filter(k => !dry.some(p => ((k % N) * CELL - HALF - p.x) ** 2 + (Math.floor(k / N) * CELL - HALF - p.z) ** 2 < 4.4)), d: 0.5, /* whoever lives through it keeps the spot they stand on */ y: round(w.lava.y - Math.min(2, run.c.length / 250)) }; w.edit(e); say('edit', { e }); settle(); w.chests.forEach((c, i) => { if (w.liquid(c.x, c.z) != null) { w.chests[i] = w.chest(r); say('hide', { i, c: w.chests[i] }); } }); last = t + 1.2;
+    t = from + 3.1; const dry = w.up().filter(p => !p.lost), e = { k: 'lava', c: run.c.filter(k => !dry.some(p => ((k % N) * CELL - HALF - p.x) ** 2 + (Math.floor(k / N) * CELL - HALF - p.z) ** 2 < 4.4)), d: 0.5, /* whoever lives through it keeps the spot they stand on */ y: round(Math.max(1.5, w.lava.y - Math.min(2, run.c.length / 250))) }; w.edit(e); say('edit', { e }); settle(); w.chests.forEach((c, i) => { if (w.liquid(c.x, c.z) != null) { w.chests[i] = w.chest(r); say('hide', { i, c: w.chests[i] }); } }); last = t + 1.2;
   }
   let fell = 0; for (const p of w.players) if (p.lost) { delete p.lost; if (p.lives > 0) p.down = true; fell = 1; }      // off the map until their own turn
   for (const b of tracks) ev.push({ t: b.t0, k: 'ball', kind: b.kind, pts: b.pts });
