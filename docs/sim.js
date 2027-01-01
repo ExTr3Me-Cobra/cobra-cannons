@@ -129,7 +129,7 @@ export const heading = (yaw, pitch) => ({ x: Math.sin(yaw) * Math.cos(pitch), y:
 export const GUIDES = [[0, 'Off'], [1, 'Short'], [2, 'Full']];
 export function path(w, p, yaw, pitch, power, weaponId, secs) {
   const d = heading(yaw, pitch), m = muzzle(p, yaw, pitch), v = SPEED_MIN + (SPEED_MAX - SPEED_MIN) * power, g = GRAVITY * (weapon(weaponId).kind === 'rocket' ? 0.45 : 1), out = []; let { x, y, z } = m, vy = d.y * v;
-  for (let n = 1; n <= secs * 60; n++) { vy -= g * STEP; x += d.x * v * STEP; y += vy * STEP; z += d.z * v * STEP; const wet = w.liquid(x, z); if (y < (wet != null ? wet : w.at(x, z) + 0.2)) { out.push([x, y, z]); break; } if (n % 4 === 0) out.push([x, y, z]); }
+  for (let n = 1; n <= secs * 60; n++) { vy -= g * STEP; x += d.x * v * STEP; y += vy * STEP; z += d.z * v * STEP; const wet = w.liquid(x, z); if (y < (wet === 0 ? 0 : w.at(x, z) + 0.2)) { out.push([x, y, z]); break; } if (n % 4 === 0) out.push([x, y, z]); }
   return out;
 }
 /** The moment a shot takes a life: just before the explosion that does it. null if it takes none, or not by an explosion. Every screen stops
@@ -212,7 +212,7 @@ export function fire(w, id, yaw, pitch, power, weaponId, r = Math.random, dry = 
         const g = w.normal(b.x, b.z); b.vx += g.x * GRAVITY * STEP; b.vz += g.z * GRAVITY * STEP; b.vx *= 0.993; b.vz *= 0.993;
         b.x += b.vx * STEP; b.z += b.vz * STEP; b.y = w.at(b.x, b.z) + 0.5; b.rolling += STEP; b.slow = Math.sqrt(b.vx * b.vx + b.vz * b.vz) < 1.2 ? (b.slow || 0) + STEP : 0;
         const touch = w.up().some(p => (p !== me || b.rolling > 0.6) && (p.x - b.x) ** 2 + (p.z - b.z) ** 2 < 4);
-        const wet = w.liquid(b.x, b.z); if (wet != null) { end(); say('splash', { x: round(b.x), y: wet, z: round(b.z) }); } else if (touch || b.slow > 0.4 || b.rolling > 7) { end(); blast(b.x, b.y, b.z, arm); }
+        const wet = w.liquid(b.x, b.z); if (wet === 0) { end(); say('splash', { x: round(b.x), y: wet, z: round(b.z) }); } else if (touch || b.slow > 0.4 || b.rolling > 7) { end(); blast(b.x, b.y, b.z, arm); }
         continue;
       }
       if (b.dug) { if ((b.dug += STEP) > 0.8) { end(); blast(b.x, w.at(b.x, b.z) - 0.3, b.z, arm); } continue; }
@@ -226,7 +226,8 @@ export function fire(w, id, yaw, pitch, power, weaponId, r = Math.random, dry = 
       }
       let hit = null; for (let q = 2; q >= 0 && !hit; q--) {      // also between two steps: a fast ball moves further than a barrel is thick
         const x = b.x - b.vx * STEP * q / 3, y = b.y - b.vy * STEP * q / 3, z = b.z - b.vz * STEP * q / 3; hit = w.up().find(p => (p !== me || n > 40) && touches(w, p, x, y, z)); if (hit) { b.x = x; b.y = y; b.z = z; } }
-      const ground = w.at(b.x, b.z), wet = w.liquid(b.x, b.z);
+      const ground = w.at(b.x, b.z), pool = w.liquid(b.x, b.z), lava = pool > 0 ? pool : null, wet = lava == null ? pool : null;      // the sea ends a shot; lava does not, it flies on to the ground below
+      if (lava != null && !dry && !b.dipped && b.y < lava + 0.6) { b.dipped = true; say('splash', { x: round(b.x), y: round(lava), z: round(b.z) }); }
       if (!hit && (wet != null ? b.y > wet : b.y > ground + 0.2)) { if (b.y < -20) end(); continue; }
       if (dry) { down = { x: b.x, y: b.y, z: b.z, t }; end(); continue; }
       if (b.kind === 'broad') {      // the ship's seven guns, one after the other, along the way the marker flew
@@ -234,7 +235,7 @@ export function fire(w, id, yaw, pitch, power, weaponId, r = Math.random, dry = 
         for (let i = 0; i < 7; i++) { const a = (i - 3) * 3.4 + r() * 2 - 1, c = r() * 5 - 2.5; later.push({ at: t + 1.1 + i * 0.22, b: { x: b.x + ux * (a - 22) - uz * c, y: Math.max(ground, 0) + 45, z: b.z + uz * (a - 22) + ux * c, vx: ux * 12, vy: -10, vz: uz * 12 } }); } continue; }
       if (!hit && wet != null) { end(); say('splash', { x: round(b.x), y: wet, z: round(b.z) }); if (b.kind === 'warp') drown(b, wet); continue; }
       if (b.kind === 'mound') { end(); change({ k: 'mound', x: b.x, z: b.z, r: 6.5, d: 4.5 }); say('puff', { x: round(b.x), y: round(b.y), z: round(b.z) }); }
-      else if (b.kind === 'warp') { end(); say('puff', { x: me.x, y: me.y, z: me.z }); if (ground < 0.1) drown(b, 0); else move(me, { x: round(b.x), z: round(b.z) }); }
+      else if (b.kind === 'warp') { end(); say('puff', { x: me.x, y: me.y, z: me.z }); if (lava != null) drown(b, lava); else if (ground < 0.1) drown(b, 0); else move(me, { x: round(b.x), z: round(b.z) }); }
       else if (b.kind === 'drill' && !hit) { b.dug = STEP; b.y = ground - 1; say('puff', { x: round(b.x), y: round(ground), z: round(b.z) }); }
       else if (b.kind === 'roller' && !hit) { b.rolling = STEP; b.vx *= 0.6; b.vz *= 0.6; b.y = ground + 0.5; }
       else if (b.kind === 'bounce' && !hit && b.left-- > 0) {
