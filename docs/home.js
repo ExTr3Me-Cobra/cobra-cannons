@@ -21,14 +21,14 @@ export function addHome(inv, room) {
   else if (ios) {
     if (key) steps.push([`Copy your sign-in. You need it one time, in step 5.${copy('Copy my sign-in')}`]);
     steps.push([`Tap <b>Share</b>, the square with the arrow.${/CriOS|FxiOS|EdgiOS/.test(ua) ? ' It is at the top, next to the address.' : ' Not there? Tap <b>•••</b> first, then Share.'}`, PIC.share], ['Scroll down and tap <b>Add to Home Screen</b>.', PIC.plus], ['Tap <b>Add</b> in the top corner, then open Cobra Cannons from your Home Screen.']);
-    if (key) steps.push(['Tap <b>Play with friends</b>. Hold your finger on the <b>Key</b> box, tap <b>Paste</b>, then <b>Sign in</b>.']);
+    if (key) steps.push(['Tap <b>Play</b>. Hold your finger on the <b>Key</b> box, tap <b>Paste</b>, then <b>Sign in</b>.']);
   } else {
     if (/SamsungBrowser/.test(ua)) steps.push(['Tap the <b>three lines</b> in the bottom corner.', PIC.bars], ['Tap <b>Add page to</b> (or <b>Add to</b>), then <b>Home screen</b>.', PIC.plus], ['Tap <b>Add</b> or <b>Install</b>.']);
     else steps.push([`Tap the <b>three dots</b> in the ${/Firefox|EdgA|OPR/.test(ua) ? '' : 'top '}corner of the browser.`, PIC.dots], ['Tap <b>Add to Home screen</b> (some phones say <b>Install app</b>).', PIC.plus], ['Tap <b>Install</b> or <b>Add</b>.']);
     steps.push(['Close this tab and open Cobra Cannons from your Home Screen.']);
   }
   $('hSteps').innerHTML = steps.map(([t, pic], i) => `<div class="step"><i>${i + 1}</i><div>${t}</div>${pic || ''}</div>`).join('');      // (only the words above, nothing from the link)
-  $('hRoom').hidden = !room; $('hRoom').textContent = room ? `You were invited to room ${room}. Open the game from your Home Screen, tap Play with friends and type ${room}. Already added it? Then just open it.` : ''; $('hNow').hidden = !ask;
+  $('hRoom').hidden = !room; $('hRoom').textContent = room ? `You were invited to room ${room}. Open the game from your Home Screen, tap Play and type ${room}. Already added it? Then just open it.` : ''; $('hNow').hidden = !ask;
   for (const b of $('hSteps').querySelectorAll('[data-copy]')) b.onclick = async () => { const was = b.textContent; try { await navigator.clipboard.writeText(link); b.textContent = 'Copied'; } catch (e) { b.textContent = 'Could not copy. Hold the address bar to copy the link.'; } setTimeout(() => { b.textContent = was; }, 2500); };
   $('hNow').onclick = async () => { const a = ask; if (!a) return; ask = null; $('hNow').hidden = true; try { a.prompt(); if ((await a.userChoice).outcome === 'accepted') $('hNote').textContent = 'It is being added. That takes a few seconds. Then close this tab and open Cobra Cannons from your Home Screen.'; } catch (e) {} };
   return new Promise(ok => { $('hStay').onclick = () => { set(sessionStorage, 'cannonInBrowser', '1'); ok(); }; });

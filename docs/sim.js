@@ -81,13 +81,18 @@ export class World {
     }
     if (e.k !== 'level' || e.d) for (const p of this.palms) if (p.up && (p.x - e.x) ** 2 + (p.z - e.z) ** 2 < e.r * e.r) p.up = false;
   }
+  /** Everyone with lives left, also those who wait for their next turn to come back. */
   alive() { return this.players.filter(p => p.lives > 0); }
+  /** Everyone who stands on the map right now. */
+  up() { return this.players.filter(p => p.lives > 0 && !p.down); }
+  /** Puts someone who lost a life back on the map, at the start of their own turn. */
+  spawn(p, r = Math.random) { const s = this.spot(r, 28); delete p.down; Object.assign(p, s, { hp: 100, y: this.at(s.x, s.z) }); return { x: p.x, y: round(p.y), z: p.z }; }
   /** The sides still in it. Without teams everyone is a side of their own. */
   sides() { return [...new Set(this.alive().map(p => p.team))]; }
   /** Dry, fairly level ground with nobody near. */
   spot(r = Math.random, apart = 30) {
     for (let n = 0; n < 4000; n++) { const x = (r() - 0.5) * SIZE * 0.95, z = (r() - 0.5) * SIZE * 0.95, y = this.at(x, z), gap = apart * (1 - n / 4000);
-      if (y > 1.2 && (!this.lava || x * x + z * z > 196) && this.normal(x, z).y > 0.8 && this.alive().every(p => p.x == null || (p.x - x) ** 2 + (p.z - z) ** 2 > gap * gap)) return { x: round(x), z: round(z) }; }
+      if (y > 1.2 && (!this.lava || x * x + z * z > 196) && this.normal(x, z).y > 0.8 && this.up().every(p => p.x == null || (p.x - x) ** 2 + (p.z - z) ** 2 > gap * gap)) return { x: round(x), z: round(z) }; }
     return { x: 0, z: 0 };
   }
   blow(r = Math.random) { const a = r() * 6.283, f = r() * r() * (this.sky === 'storm' ? 7 : 4); this.wind = { x: round(Math.cos(a) * f), z: round(Math.sin(a) * f) }; }
@@ -142,10 +147,10 @@ export function fire(w, id, yaw, pitch, power, weaponId, r = Math.random, dry = 
   // A Warp Shot takes you where it lands, also into the sea or the lava: there you are for a moment, and then you are lost.
   const drown = (b, top) => { me.x = round(b.x); me.z = round(b.z); me.y = round(top - 0.5); say('puff', { x: me.x, y: me.y, z: me.z }); say('move', { p: me.id, x: me.x, y: me.y, z: me.z }); later.push({ at: t + 0.9, run() { say('splash', { x: me.x, y: top, z: me.z }); lose(me, top > 0 ? 'lava' : 'sea'); } }); };
   // The cannons stand on the ground: when it goes, they fall, and in the sea they are lost.
-  function settle() { for (const p of w.alive()) { const y = w.at(p.x, p.z), fell = p.y - y; if (Math.abs(fell) < 0.02) continue; p.y = y; say('drop', { p: p.id, y: round(y) }); const wet = w.liquid(p.x, p.z); if (wet != null || y < 0.1) lose(p, wet > 0 ? 'lava' : 'sea'); else if (fell > 2.5) harm(p, (fell - 2.5) * 9); } }
+  function settle() { for (const p of w.up()) { const y = w.at(p.x, p.z), fell = p.y - y; if (Math.abs(fell) < 0.02) continue; p.y = y; say('drop', { p: p.id, y: round(y) }); const wet = w.liquid(p.x, p.z); if (wet != null || y < 0.1) lose(p, wet > 0 ? 'lava' : 'sea'); else if (fell > 2.5) harm(p, (fell - 2.5) * 9); } }
   function blast(x, y, z, arm) {
     say('boom', { x: round(x), y: round(y), z: round(z), r: arm.blast });
-    for (const p of w.alive()) { const d = Math.sqrt((p.x - x) ** 2 + (p.y + 0.8 - y) ** 2 + (p.z - z) ** 2); if (d < arm.blast + 1.2) harm(p, arm.hurt * (d < 2 ? 1 : 1 - 0.75 * (d - 2) / (arm.blast - 0.8))); }
+    for (const p of w.up()) { const d = Math.sqrt((p.x - x) ** 2 + (p.y + 0.8 - y) ** 2 + (p.z - z) ** 2); if (d < arm.blast + 1.2) harm(p, arm.hurt * (d < 2 ? 1 : 1 - 0.75 * (d - 2) / (arm.blast - 0.8))); }
     w.chests.forEach((c, i) => { if ((c.x - x) ** 2 + (c.z - z) ** 2 < (arm.blast + 0.6) ** 2 && Math.abs(w.at(c.x, c.z) - y) < arm.blast + 2) { say('chest', { i, x: c.x, z: c.z }); me.found += c.gold; pay(me, c.gold, 'treasure'); w.chests[i] = w.chest(r); say('hide', { i, c: w.chests[i] }); } });
     if (w.at(x, z) > -4.5) change({ k: 'hole', x, z, r: arm.blast * 0.95, d: arm.dig });
   }
@@ -168,7 +173,7 @@ export function fire(w, id, yaw, pitch, power, weaponId, r = Math.random, dry = 
       if (b.rolling) {
         const g = w.normal(b.x, b.z); b.vx += g.x * GRAVITY * STEP; b.vz += g.z * GRAVITY * STEP; b.vx *= 0.993; b.vz *= 0.993;
         b.x += b.vx * STEP; b.z += b.vz * STEP; b.y = w.at(b.x, b.z) + 0.5; b.rolling += STEP; b.slow = Math.sqrt(b.vx * b.vx + b.vz * b.vz) < 1.2 ? (b.slow || 0) + STEP : 0;
-        const touch = w.alive().some(p => (p !== me || b.rolling > 0.6) && (p.x - b.x) ** 2 + (p.z - b.z) ** 2 < 4);
+        const touch = w.up().some(p => (p !== me || b.rolling > 0.6) && (p.x - b.x) ** 2 + (p.z - b.z) ** 2 < 4);
         const wet = w.liquid(b.x, b.z); if (wet != null) { end(); say('splash', { x: round(b.x), y: wet, z: round(b.z) }); } else if (touch || b.slow > 0.4 || b.rolling > 7) { end(); blast(b.x, b.y, b.z, arm); }
         continue;
       }
@@ -181,7 +186,7 @@ export function fire(w, id, yaw, pitch, power, weaponId, r = Math.random, dry = 
         for (const [a, c] of [[1, 1], [1, -1], [-1, 1], [-1, -1]]) { const k = { ...b, vx: b.vx + fx * a + fz * c, vz: b.vz + fz * a - fx * c, t0: round(t), pts: [round(b.x), round(b.y), round(b.z)] }; balls.push(k); tracks.push(k); }
         say('puff', { x: round(b.x), y: round(b.y), z: round(b.z) });
       }
-      const ground = w.at(b.x, b.z), wet = w.liquid(b.x, b.z), hit = w.alive().find(p => (p !== me || n > 40) && (p.x - b.x) ** 2 + (p.y + 0.9 - b.y) ** 2 + (p.z - b.z) ** 2 < 2.4);
+      const ground = w.at(b.x, b.z), wet = w.liquid(b.x, b.z), hit = w.up().find(p => (p !== me || n > 40) && (p.x - b.x) ** 2 + (p.y + 0.9 - b.y) ** 2 + (p.z - b.z) ** 2 < 2.4);
       if (!hit && (wet != null ? b.y > wet : b.y > ground + 0.2)) { if (b.y < -20) end(); continue; }
       if (dry) { down = { x: b.x, y: b.y, z: b.z, t }; end(); continue; }
       if (b.kind === 'broad') {      // the ship's seven guns, one after the other, along the way the marker flew
@@ -200,16 +205,15 @@ export function fire(w, id, yaw, pitch, power, weaponId, r = Math.random, dry = 
     t += STEP;
   }
   if (dry) return down;
-  t = last + 1.2;
-  for (const p of w.players) if (p.lost) { delete p.lost; if (p.lives > 0) { p.hp = 100; const s = w.spot(r, 28); move(p, s); } }
+  let fell = 0; for (const p of w.players) if (p.lost) { delete p.lost; if (p.lives > 0) p.down = true; fell = 1; }      // off the map until their own turn
   for (const b of tracks) ev.push({ t: b.t0, k: 'ball', kind: b.kind, pts: b.pts });
   ev.sort((a, b) => a.t - b.t);      // (a stable sort: things at the same moment stay in the order they happened)
-  return { by: id, w: arm.id, ev, end: round(Math.max(last, ...ev.map(e => e.k === 'ball' ? e.t + e.pts.length / 90 : e.t)) + (INSTANT.has(arm.kind) ? 1.9 : 0.8)) };
+  return { by: id, w: arm.id, ev, end: round(Math.max(last, ...ev.map(e => e.k === 'ball' ? e.t + e.pts.length / 90 : e.t)) + (INSTANT.has(arm.kind) ? 1.9 : 0.8) + fell) };
 }
 
 /** The computer's turn: looks for a shot that lands on someone, then misses a little, less every time. skill 0 to 2. */
 export function think(w, id, skill = 1, tries = 0, r = Math.random) {
-  const me = w.players.find(p => p.id === id), foes = w.alive().filter(p => p.team !== me.team); if (!foes.length) return null;
+  const me = w.players.find(p => p.id === id), foes = w.up().filter(p => p.team !== me.team); if (!foes.length) return null;
   if (me.hp < 45 && me.gold >= 250 && r() < 0.6) return { yaw: me.yaw, pitch: me.pitch, power: 0, w: 'rum' };
   const near = foes.slice().sort((a, b) => Math.hypot(a.x - me.x, a.z - me.z) - Math.hypot(b.x - me.x, b.z - me.z)), foe = r() < 0.7 ? near[0] : near[Math.floor(r() * near.length)];
   const rich = WEAPONS.filter(a => ['cross', 'bounce', 'keg', 'rocket', 'drill', 'broad'].includes(a.id) && a.cost <= me.gold), arm = rich.length && r() < 0.35 ? rich[Math.floor(r() * rich.length)] : WEAPONS[0];

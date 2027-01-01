@@ -1,5 +1,5 @@
 // Every sound but the song is made here, so there are no other sound files. Nothing plays before the first tap: browsers do not allow it.
-import { note } from './diag.js?v=2701010251';
+import { note } from './diag.js?v=2701010305';
 // Songs (tools/song.js): one for the menu and one for each map, loaded when needed. Each file holds half a second of itself before and after one
 // full round, so the jump back is never heard. Here: the seconds of one round.
 export const ROUNDS = { menu: 69.888, cove: 47.52, twins: 51.2, ring: 53.76, isles: 55.2, ridge: 51.2, volcano: 52.8 }; const LEAD = 0.5;
@@ -25,7 +25,7 @@ async function startTune() {
   try {
     if (songName !== name) { const r = await fetch(name === 'menu' ? 'music.mp3' : 'music/' + name + '.mp3'); if (!r.ok) throw new Error('status ' + r.status); const got = await r.arrayBuffer(), buf = await new Promise((yes, no) => c.decodeAudioData(got, yes, no)); song = buf; songName = name; }      // only one is kept: they are big once unpacked
     if (c === ctx && name === want) {
-      if (tune) { const old = tune; tuneOut.gain.setTargetAtTime(0, c.currentTime, 0.35); old.stop(c.currentTime + 2); }
+      if (tune) { const old = tune; tuneOut.gain.setTargetAtTime(0, c.currentTime, 0.45); old.stop(c.currentTime + 3); }
       tuneOut = c.createGain(); tuneOut.gain.value = 0; tuneOut.connect(c.destination); tune = c.createBufferSource(); tune.buffer = song; tune.loop = true; tune.loopStart = LEAD; tune.loopEnd = LEAD + ROUNDS[name]; tune.connect(tuneOut); tune.start(0, LEAD); playing = name; fade(); note('sound', 'music started: ' + name); } ok = true;
   } catch (e) { note('sound', 'no music: ' + name + ', ' + e.message); } making = false; if (ok && (name !== want || c !== ctx)) startTune();
 }

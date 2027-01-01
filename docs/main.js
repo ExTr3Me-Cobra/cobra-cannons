@@ -1,16 +1,16 @@
 // The screens, the controls, and what each device does with what the host tells it.
-import { WEAPONS, INSTANT, weapon, MAPS, SKIES, COLORS, GUIDES, path, newMatch, unpack, MAX_PITCH, MIN_PITCH } from './sim.js?v=2701010251';
-import { note, pic, vitals, send as sendLog, on as logOn, setOn as setLog, BUILD } from './diag.js?v=2701010251';
-import { keepAwake, awakeState } from './awake.js?v=2701010251';
-import { freshen, newer, moveTo, carry, carried } from './update.js?v=2701010251';
-import { View } from './view.js?v=2701010251';
-import { Host } from './host.js?v=2701010251';
-import { HostRoom, joinRoom, openRooms, sweepLeft, signIn, signedIn, who, invite, hasKey, canOnline, device, VERSION } from './net.js?v=2701010251';
-import { needsHome, addHome, keepInvite, keptInvite } from './home.js?v=2701010251';
-import { play as sound, wake, muted, setMuted, music, setMusic, theme, inMatch, tuneState } from './sound.js?v=2701010251';
+import { WEAPONS, INSTANT, weapon, MAPS, SKIES, COLORS, GUIDES, path, newMatch, unpack, MAX_PITCH, MIN_PITCH } from './sim.js?v=2701010305';
+import { note, pic, vitals, send as sendLog, on as logOn, setOn as setLog, BUILD } from './diag.js?v=2701010305';
+import { keepAwake, awakeState } from './awake.js?v=2701010305';
+import { freshen, newer, moveTo, carry, carried } from './update.js?v=2701010305';
+import { View } from './view.js?v=2701010305';
+import { Host } from './host.js?v=2701010305';
+import { HostRoom, joinRoom, openRooms, sweepLeft, signIn, signedIn, who, invite, hasKey, canOnline, device, VERSION } from './net.js?v=2701010305';
+import { needsHome, addHome, keepInvite, keptInvite } from './home.js?v=2701010305';
+import { play as sound, wake, muted, setMuted, music, setMusic, theme, inMatch, tuneState } from './sound.js?v=2701010305';
 
 const $ = id => document.getElementById(id), el = (tag, text, cls) => { const e = document.createElement(tag); if (text != null) e.textContent = text; if (cls) e.className = cls; return e; };
-const SCREENS = ['home', 'menu', 'how', 'sign', 'online', 'lobby', 'hud', 'over', 'ask'], show = id => { for (const s of SCREENS) $(s).hidden = s !== id; $('arms').hidden = true; };
+const SCREENS = ['home', 'menu', 'sign', 'online', 'lobby', 'hud', 'over', 'ask'], show = id => { for (const s of SCREENS) $(s).hidden = s !== id; $('arms').hidden = true; };
 const keep = (k, v) => { try { localStorage[k] = v; } catch (e) {} }, had = k => { try { return localStorage[k]; } catch (e) { return undefined; } };
 const view = new View($('sea')); let screenAt = performance.now();
 let G = null;          // the match on this screen: { w, me, turn, ends, ... }
@@ -28,13 +28,13 @@ document.addEventListener('visibilitychange', () => { if (!document.hidden && !$
 let shotNow = '';
 for (const b of document.querySelectorAll('[data-report]')) b.onclick = async () => { shotNow = ''; view.photo(480, d => { shotNow = d; }); $('rNote').textContent = ''; $('report').hidden = false; };
 $('rBack').onclick = () => { $('report').hidden = true; };
-$('rSend').onclick = async () => { const t = $('rText').value.trim(); if (!t) { $('rNote').textContent = 'Write a few words first.'; return; } if (!logOn()) setLog(true); $('rSend').disabled = true; $('rNote').textContent = 'Sending'; note('report', t); pic('report', shotNow); const ok = await sendLog(); $('rNote').textContent = ok ? 'Sent. Thank you!' : signedIn() ? 'Kept on this device. It is sent by itself when there is a connection.' : 'Kept on this device. It is sent once you sign in under Play with friends.'; $('rText').value = ''; $('rSend').disabled = false; };
-const logText = () => { $('logOn').textContent = logOn() ? 'Play log on' : 'Play log off'; }; logText(); $('logOn').onclick = () => { setLog(!logOn()); logText(); };
+$('rSend').onclick = async () => { const t = $('rText').value.trim(); if (!t) { $('rNote').textContent = 'Write a few words first.'; return; } const kept = logOn(); if (!kept) setLog(true); $('rSend').disabled = true; $('rNote').textContent = 'Sending'; note('report', t); pic('report', shotNow); const ok = await sendLog(); if (!kept && ok) setLog(false);      // only this report was meant to go
+  $('rNote').textContent = ok ? 'Sent. Thank you!' : signedIn() ? 'Kept on this device. It is sent by itself when there is a connection.' : 'Kept on this device. It is sent once you sign in under Play.'; $('rText').value = ''; $('rSend').disabled = false; };
 for (const t of ['touchend', 'pointerup', 'click', 'keydown']) document.addEventListener(t, wake, true);      // an iPhone allows sound when the finger lifts, not when it lands
 for (const b of document.querySelectorAll('[data-back]')) b.onclick = () => { if (!$('sign').hidden) keepInvite(null); menu(); };
-$('mHow').onclick = () => show('how');
-$('mSolo').onclick = () => { leave(); room = { host: true, solo: true, map: had('cannonMap') || 'cove', lives: 2, skill: 1, sky: 'any', seats: [{ id: 'p0', name: who() }, { id: 'p1', name: 'Barnacle', bot: true }], me: 'p0' }; lobby(); };
-$('mOnline').onclick = () => { if (!canOnline) return menu('Matches with friends work on the game\'s own site, not in this preview. You can play the computer here.'); if (signedIn()) online(); else signUp(); };
+/** A match without a room, a key or the internet. Only the tests start it: for the players a room with a computer player does the same. */
+const solo = () => { leave(); room = { host: true, solo: true, map: had('cannonMap') || 'cove', lives: 2, skill: 1, sky: 'any', seats: [{ id: 'p0', name: who() }, { id: 'p1', name: 'Barnacle', bot: true }], me: 'p0' }; lobby(); };
+$('mPlay').onclick = () => { if (!canOnline) return menu('The game works on its own site, not in this preview.'); if (signedIn()) online(); else signUp(); };
 /** Also for changing the name or the key later: an empty key box keeps nothing, so the key is typed again. */
 function signUp(name, key = '') { roomLook++; $('nameIn').value = name || (who() === 'You' ? '' : who()); $('keyIn').value = key; $('signNote').textContent = ''; show('sign'); }
 $('oSign').onclick = () => signUp();
@@ -88,7 +88,7 @@ async function getBack(code, why) {
   back = code; online(); const from = menus, gone = () => menus !== from || !!room; $('onNote').textContent = 'Getting you back in';
   for (let n = 0; n < 4; n++) {
     while (document.hidden) await new Promise(ok => setTimeout(ok, 300)); if (gone()) return; if (await join(code)) return; if (gone()) return;
-    if (/no open room/.test($('onNote').textContent)) { back = ''; return menu('The host closed the room.'); } await new Promise(ok => setTimeout(ok, 2000)); if (gone()) return;
+    if (n > 1 && /no open room/.test($('onNote').textContent)) { back = ''; return menu('The host closed the room.'); } await new Promise(ok => setTimeout(ok, 2000)); if (gone()) return;
   }
   menu(why);
 }
@@ -98,7 +98,7 @@ function leave() { roomLook++; const r = room; room = null; G = null; queue = []
 function picks(id, list, now, set) { $(id).replaceChildren(...list.map(([v, name]) => { const b = el('button', name); b.setAttribute('aria-pressed', v === now); b.disabled = !room.host; b.onclick = () => { set(v); seatsNow(); lobby(); }; return b; })); }
 let shownMap = '';
 function lobby() {
-  const r = room; show('lobby'); theme('menu'); $('lTitle').textContent = r.solo ? 'You against the computer' : r.host ? 'Your room' : 'Waiting for the host'; $('codeBox').hidden = $('lShare').hidden = r.solo; $('code').textContent = r.code || '';
+  const r = room; show('lobby'); theme(r.map); $('lTitle').textContent = r.solo ? 'You against the computer' : r.host ? 'Your room' : 'Waiting for the host'; $('codeBox').hidden = $('lShare').hidden = r.solo; $('code').textContent = r.code || '';
   const seats = r.seats.map((s, i) => { const d = el('div', null, 'seat'), dot = el('i'); dot.style.background = COLORS[i]; d.append(dot, el('span', s.name + (s.id === r.me && s.name !== 'You' ? ' (you)' : s.bot ? ' (computer)' : '') + (r.teams && r.seats.length === MOST ? i % 2 ? ', blue side' : ', red side' : ''))); if (r.host && s.bot) { const x = el('button', 'Remove'); x.onclick = () => { r.seats.splice(r.seats.indexOf(s), 1); seatsNow(); lobby(); }; d.append(x); } return d; });
   if (r.host && r.seats.length < MOST) { const d = el('div', null, 'seat'), b = el('button', 'Add a computer player'); b.onclick = () => { r.seats.push({ id: ['p1', 'p2', 'p3'].find(id => !r.seats.some(s => s.id === id)), name: NAMES.find(n => !r.seats.some(s => s.name === n)), bot: true }); r.seats.sort((a, b) => a.id < b.id ? -1 : 1); seatsNow(); lobby(); }; d.append(b); seats.push(d); }
   $('seats').replaceChildren(...seats); picks('oMap', MAPS, r.map, v => { r.map = v; keep('cannonMap', v); }); picks('oSky', [['any', 'Any'], ...SKIES], r.sky, v => r.sky = v); $('teamBox').hidden = r.seats.length < MOST; picks('oTeams', [[false, 'Everyone for themselves'], [true, '2 against 2']], !!r.teams, v => r.teams = v); picks('oGuide', GUIDES, r.guide ?? 1, v => r.guide = v); picks('oLives', [[1, '1'], [2, '2'], [3, '3']], r.lives, v => r.lives = v); picks('oSkill', [[0, 'Easy'], [1, 'Normal'], [2, 'Hard']], r.skill, v => r.skill = v);
@@ -142,7 +142,7 @@ function next() {
     const m = queue.shift(), p = m.p && G.w.players.find(p => p.id === m.p);
     if (m.t === 'aim') { if (!(m.p === room.me && G.turn === room.me)) view.aim(m.p, m.yaw, m.pitch); }
     else if (m.t === 'turn') {
-      G.turn = m.p; G.ends = Date.now() + m.left; G.w.wind = m.wind; p.gold = m.gold; G.state = m.p === room.me ? 'aim' : 'wait'; view.mode = 'aim'; view.focus = m.p; view.above = false; view.seen = null;
+      G.turn = m.p; G.ends = Date.now() + m.left; G.w.wind = m.wind; p.gold = m.gold; if (m.spawn) { Object.assign(p, { hp: 100 }); delete p.down; view.arrive(p, m.spawn); } G.state = m.p === room.me ? 'aim' : 'wait'; view.mode = 'aim'; view.focus = m.p; view.above = false; view.seen = null;
       if (G.state === 'aim') { const c = view.cannons.get(room.me); G.yaw = c.yaw; G.pitch = c.pitch; if (weapon(G.arm).cost > p.gold) G.arm = 'ball'; sound.turn(); if (navigator.vibrate) try { navigator.vibrate(60); } catch (e) {} banner('Your turn'); } else banner(p.name + '\'s turn'); people(); controls();
     } else if (m.t === 'shot') {
       G.state = 'show'; G.turn = null; const by = G.w.players.find(p => p.id === m.o.by), c = view.cannons.get(by.id); view.aim(by.id, m.yaw, m.pitch); c.yaw = m.yaw; c.pitch = m.pitch; by.gold -= weapon(m.o.w).cost; controls(); if (m.o.w !== 'ball') feed(by.name + (by.name === 'You' ? ' use ' : ' uses ') + weapon(m.o.w).name);
@@ -160,7 +160,7 @@ function told(e, p) {
   if (p && p.id === room.me && (e.k === 'move' || e.k === 'lost')) { view.flag(null); G.last = G.lastDeg = null; }      // from a new place the last shot says nothing
   if (e.k === 'gold') { if (p.id === room.me) feed('+' + e.gold + ' gold' + (e.why === 'treasure' ? ', treasure!' : '')); people(); } else if (e.k === 'hurt') { if (e.n > 4) feed(p.name + ' -' + e.n); people(); }
   else if (e.k === 'heal') { feed(p.name + ' drinks up'); people(); } else if (e.k === 'shield') { feed(e.on ? p.name + ' wears a snakeskin' : p.name + '\'s snakeskin took the hit'); people(); }
-  else if (e.k === 'lost') { feed(e.why === 'sea' ? p.name + ' fell into the sea!' : e.why === 'lava' ? p.name + ' fell into the lava!' : p.name + ' was blown up!'); if (!e.lives) banner(p.name + ' is out'); people(); }
+  else if (e.k === 'lost') { feed(e.why === 'sea' ? p.name + ' fell into the sea!' : e.why === 'lava' ? p.name + ' fell into the lava!' : p.name + ' was blown up!'); if (!e.lives) banner(p.name + ' is out'); else if (p.id === room.me) feed('You come back on your next turn'); people(); }
 }
 let bannerOff = 0; function banner(t) { $('banner').textContent = t; $('banner').classList.add('on'); clearTimeout(bannerOff); bannerOff = setTimeout(() => $('banner').classList.remove('on'), 1700); }
 function feed(t) { const d = el('div', t); $('feed').append(d); while ($('feed').children.length > 4) $('feed').firstChild.remove(); setTimeout(() => d.remove(), 2200); }
@@ -214,7 +214,7 @@ let degWas = ''; const guideOn = () => room ? room.guide ?? 1 : 0;
 /** The dots in front of your own cannon. They follow the aim and the power, and leave out the wind: that part is yours to judge. */
 function guide() {
   const on = guideOn(), a = weapon(G.arm), mine = G.state === 'aim', me = mine && G.w.players.find(p => p.id === room.me);
-  view.dots(!on || !me || INSTANT.has(a.kind) ? [] : path(G.w, me, G.yaw, G.pitch, G.power, G.arm, on === 2 ? 8 : 0.8));
+  view.dots(!on || !me || INSTANT.has(a.kind) ? [] : path(G.w, me, G.yaw, G.pitch, G.power, G.arm, on === 2 ? 14 : 0.8));
 }
 function frame(now) {
   requestAnimationFrame(frame); const dt = (now - screenAt) / 1000; screenAt = now;
@@ -232,7 +232,7 @@ addEventListener('pagehide', () => { if (!moving && room && room.net) room.net.c
 document.fonts && document.fonts.load('30px "Lilita One"').then(() => { if (G) G.w.players.forEach(p => view.tag(p)); }).catch(() => {});
 
 shownMap = 'coveday'; view.open(newMatch(7, 'cove', [])); requestAnimationFrame(frame);
-if (/^(localhost|127\.)/.test(location.hostname)) window.game = { view, set fresh(v) { fresh = v; }, get G() { return G; }, get room() { return room; }, tuneState };      // for the tests
+if (/^(localhost|127\.)/.test(location.hostname)) window.game = { view, solo, set fresh(v) { fresh = v; }, get G() { return G; }, get room() { return room; }, tuneState };      // for the tests
 const left = carried(); note('ready', BUILD); sweepLeft(left && left.net ? left.net.dir : '').catch(e => note('room', e)); let quiet = 0, quietSaid = false; vitals(() => { const g = G, k = g && g.state; if (g && !$('hud').hidden && (k === 'wait' || k === 'show' || k === 'sent')) { if ((quiet += 5) >= 70 && !quietSaid) { quietSaid = true; note('stuck', 'nothing to do for ' + quiet + ' s in state ' + k); } } else { quiet = 0; quietSaid = false; } return { state: k, turn: g && g.turn, cam: view.mode, run: view.run && Math.round(view.run.t * 10) / 10, queue: queue.length, calls: view.gl.info.render.calls, sharp: view.sharp, shadow: view.sun.castShadow, awake: awakeState(), sound: tuneState(), muted, music, room: room && room.code }; });
 let inv = canOnline && invite(); if (inv && !hasKey(inv.key)) keepInvite(inv);
 if (canOnline && needsHome()) { show('home'); await addHome(inv, (new URLSearchParams(location.search).get('room') || '').replace(/[^a-z]/gi, '').slice(0, 4).toUpperCase()); }

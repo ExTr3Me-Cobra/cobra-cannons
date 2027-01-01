@@ -1,7 +1,7 @@
 // Draws the island, the sea, the cannons and the explosions, and shows the list of events the host sends (see sim.js).
 import * as T from './lib/three.js';
-import { N, SIZE, CELL, HALF, COLORS, heading, rng, INSTANT, weapon, kill, KILL_S } from './sim.js?v=2701010251';
-import { play as sound } from './sound.js?v=2701010251';
+import { N, SIZE, CELL, HALF, COLORS, heading, rng, INSTANT, weapon, kill, KILL_S } from './sim.js?v=2701010305';
+import { play as sound } from './sound.js?v=2701010305';
 
 // The three kinds of weather: the sky from top to horizon, the three layers of a cloud, the haze, the light, and the sea (shallow, deep).
 const LOOKS = {
@@ -52,8 +52,8 @@ export class View {
     for (const [z, h] of [[3.4, 9], [-1, 11], [-5, 8]]) { add(new T.CylinderGeometry(0.16, 0.24, h, 7), wood, 0, 2.6 + h / 2, z); for (const [f, w] of [[0.38, 5.4], [0.74, 3.8]]) { const g = new T.PlaneGeometry(w, h * 0.33, 8, 3), a = g.attributes.position; for (let i = 0; i < a.count; i++) a.setZ(i, 0.9 * Math.cos(a.getX(i) / w * 3) * (1 - 0.5 * Math.abs(a.getY(i) / h))); g.computeVertexNormals(); add(g, sail, 0, 2.6 + h * f, z + 0.1).rotation.y = 0.75; } }
     add(new T.PlaneGeometry(1.9, 1.1), black, 0, 14.2, -2).rotation.y = Math.PI / 2; for (const side of [-1, 1]) for (let i = 0; i < 4; i++) add(new T.CylinderGeometry(0.22, 0.22, 1, 8).rotateZ(Math.PI / 2), black, side * 2, 1.9, i * 2 - 3); s.scale.setScalar(1.25); this.scene.add(s);
     const white = new T.MeshLambertMaterial({ color: 0xffffff, side: T.DoubleSide }); this.gulls = Array.from({ length: 7 }, (_, i) => { const g = new T.Group(), wings = [-1, 1].map(k => { const p = new T.Group(), m = new T.Mesh(new T.PlaneGeometry(1.1, 0.34).rotateX(-Math.PI / 2), white); m.position.x = k * 0.55; p.add(m); g.add(p); return p; }); g.add(new T.Mesh(new T.ConeGeometry(0.13, 0.9, 5).rotateX(Math.PI / 2), white)); this.scene.add(g); return { g, wings, a: i * 0.9, r: 22 + i * 7, h: 20 + (i * 5) % 11, v: 0.1 + (i % 3) * 0.03 }; });
-    this.dotted = new T.InstancedMesh(new T.SphereGeometry(1, 10, 8), new T.MeshBasicMaterial({ color: 0xffffff, fog: false }), 120); this.dotted.frustumCulled = false; this.dotted.visible = false; this.scene.add(this.dotted);
-    this.faint = new T.InstancedMesh(this.dotted.geometry, new T.MeshBasicMaterial({ color: 0xffffff, fog: false, transparent: true, opacity: 0.22, depthWrite: false }), 60); this.faint.frustumCulled = false; this.faint.visible = false; this.scene.add(this.faint);
+    this.dotted = new T.InstancedMesh(new T.SphereGeometry(1, 10, 8), new T.MeshBasicMaterial({ color: 0xffffff, fog: false }), 220); this.dotted.frustumCulled = false; this.dotted.visible = false; this.scene.add(this.dotted);
+    this.faint = new T.InstancedMesh(this.dotted.geometry, new T.MeshBasicMaterial({ color: 0xffffff, fog: false, transparent: true, opacity: 0.22, depthWrite: false }), 110); this.faint.frustumCulled = false; this.faint.visible = false; this.scene.add(this.faint);
     const f = this.pole = new T.Group(), cloth = new T.Mesh(new T.PlaneGeometry(2, 1.2), new T.MeshBasicMaterial({ color: 0xffd23e, side: T.DoubleSide })), ring = new T.Mesh(new T.TorusGeometry(1.3, 0.14, 6, 28).rotateX(Math.PI / 2), new T.MeshBasicMaterial({ color: 0xffd23e })), stick = new T.Mesh(new T.CylinderGeometry(0.09, 0.09, 5, 6), black); stick.position.y = 2.5; cloth.position.set(1, 4.3, 0); ring.position.y = 0.3; f.add(stick, cloth, ring); f.visible = false; this.scene.add(f);
     this.wisps = new T.InstancedMesh(new T.BoxGeometry(0.035, 0.035, 1.4), new T.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.4, fog: false, depthWrite: false }), 46); this.wisps.frustumCulled = false; this.wisps.visible = false; this.scene.add(this.wisps); { const r = rng(5); this.airs = Array.from({ length: 46 }, () => [r() * 50, 1.2 + r() * 7, r() * 50]); }
     this.rain = new T.InstancedMesh(new T.BoxGeometry(0.025, 1.1, 0.025), new T.MeshBasicMaterial({ color: 0xb9cbdc, transparent: true, opacity: 0.45, fog: false }), 420); this.rain.frustumCulled = false; this.rain.visible = false; this.scene.add(this.rain); const r = rng(8); this.drops = Array.from({ length: 420 }, () => [(r() - 0.5) * 44, r() * 24, (r() - 0.5) * 44]); this.tmp = new T.Object3D();
@@ -154,16 +154,18 @@ export class View {
   tag(p) {
     const c = this.cannons.get(p.id); if (!c) return; const m = c.tag.material.map, g = m.image.getContext('2d'); g.clearRect(0, 0, 256, 80);
     g.font = '700 34px "Lilita One", system-ui, sans-serif'; g.textAlign = 'center'; g.lineWidth = 7; g.strokeStyle = 'rgba(20,24,40,.9)'; g.lineJoin = 'round'; g.strokeText(p.name, 128, 36, 240); g.fillStyle = this.teams ? p.team ? '#a9d8ff' : '#ffb3b3' : '#fff'; g.fillText(p.name, 128, 36, 240);
-    g.fillStyle = 'rgba(20,24,40,.9)'; g.fillRect(48, 50, 160, 18); g.fillStyle = p.hp > 50 ? '#5fe36b' : p.hp > 25 ? '#ffc52e' : '#ff4d4d'; g.fillRect(51, 53, 154 * p.hp / 100, 12); m.needsUpdate = true; c.shell.visible = !!p.shield; c.gone = p.lives <= 0;
+    g.fillStyle = 'rgba(20,24,40,.9)'; g.fillRect(48, 50, 160, 18); g.fillStyle = p.hp > 50 ? '#5fe36b' : p.hp > 25 ? '#ffc52e' : '#ff4d4d'; g.fillRect(51, 53, 154 * p.hp / 100, 12); m.needsUpdate = true; c.shell.visible = !!p.shield; c.gone = p.lives <= 0 || !!p.down;
   }
   setChests() {
     const w = this.w; if (!this.chests) return;
     w.chests.forEach((t, i) => { let m = this.chests[i]; if (!m) { m = this.chests[i] = new T.Group(); const red = new T.MeshLambertMaterial({ color: 0xd8262c }); for (const s of [-1, 1]) { const b = new T.Mesh(new T.BoxGeometry(3, 0.25, 0.65), red); b.rotation.y = s * Math.PI / 4; m.add(b); } this.stage.add(m); }
       const n = w.normal(t.x, t.z); m.position.set(t.x, w.at(t.x, t.z) + 0.12, t.z); m.rotation.set(Math.atan2(n.z, n.y), 0, -Math.atan2(n.x, n.y)); });
   }
+  /** A cannon appears in a new place. */
+  arrive(p, e) { const c = this.cannons.get(p.id); sound.puff(); p.x = e.x; p.y = e.y; p.z = e.z; c.x = e.x; c.y = e.y; c.z = e.z; c.fall = 0; this.#clear(e.x, e.z); this.setPalms(); this.tag(p); this.mapOld = true; for (let i = 0; i < 14; i++) this.bit(e.x, e.y + 1, e.z, { c: '#e9dcff', a: 0.6, b: 2, life: 0.8, vx: (Math.random() - 0.5) * 6, vy: Math.random() * 4, vz: (Math.random() - 0.5) * 6 }); }
   /** The dotted aim guide. The half nearer to the cannon is see-through, so it does not cover what you aim at. */
-  dots(list) { const n = Math.min(list.length, 120), half = n >> 1; this.#dotsIn(this.faint, list, 0, half); this.#dotsIn(this.dotted, list, half, n); }
-  #dotsIn(d, list, from, to) { const o = this.tmp; o.rotation.set(0, 0, 0); d.count = to - from; for (let i = from; i < to; i++) { o.position.set(...list[i]); o.scale.setScalar(0.17 + 0.006 * i); o.updateMatrix(); d.setMatrixAt(i - from, o.matrix); } d.instanceMatrix.needsUpdate = true; d.visible = to > from; }
+  dots(list) { const n = Math.min(list.length, 220), half = n >> 1; this.#dotsIn(this.faint, list, 0, half); this.#dotsIn(this.dotted, list, half, n); }
+  #dotsIn(d, list, from, to) { const o = this.tmp; o.rotation.set(0, 0, 0); d.count = to - from; for (let i = from; i < to; i++) { o.position.set(...list[i]); o.scale.setScalar(0.17 + 0.006 * Math.min(i, 120)); o.updateMatrix(); d.setMatrixAt(i - from, o.matrix); } d.instanceMatrix.needsUpdate = true; d.visible = to > from; }
   /** A small picture of what is on the screen, [after] seconds from now. */
   photo(wide, tell, after = 0) { this.snap = { wide, tell, at: this.time + after }; }
   /** Where your last shot came down. */
@@ -191,7 +193,7 @@ export class View {
     else if (e.k === 'hurt') { p.hp = e.hp; this.tag(p); }
     else if (e.k === 'gold') { p.gold += e.gold; }
     else if (e.k === 'lost') { sound.lost(); p.hp = 0; p.shield = false; p.lives = e.lives; this.tag(p); c.gone = true; for (let i = 0; i < 24; i++) this.bit(c.x, c.y + 1, c.z, { look: 'hard', c: i % 3 ? COLORS[p.color] : '#e0a92b', a: 0.4, life: 1.5, g: 14, vx: (Math.random() - 0.5) * 12, vy: 5 + Math.random() * 9, vz: (Math.random() - 0.5) * 12 }); }
-    else if (e.k === 'move') { sound.puff(); p.x = e.x; p.y = e.y; p.z = e.z; if (p.hp <= 0) p.hp = 100; c.x = e.x; c.y = e.y; c.z = e.z; this.#clear(e.x, e.z); this.setPalms(); this.seen = V(e.x, e.y + 1, e.z); this.tag(p); this.mapOld = true; for (let i = 0; i < 14; i++) this.bit(e.x, e.y + 1, e.z, { c: '#e9dcff', a: 0.6, b: 2, life: 0.8, vx: (Math.random() - 0.5) * 6, vy: Math.random() * 4, vz: (Math.random() - 0.5) * 6 }); }
+    else if (e.k === 'move') { this.arrive(p, e); this.seen = V(e.x, e.y + 1, e.z); }
     else if (e.k === 'chest') { sound.coin(); for (let i = 0; i < 22; i++) this.bit(e.x, w.at(e.x, e.z) + 0.5, e.z, { look: 'hard', c: i % 2 ? '#ffd23e' : '#fff0a0', a: 0.35, life: 1.4, g: 15, vx: (Math.random() - 0.5) * 7, vy: 6 + Math.random() * 7, vz: (Math.random() - 0.5) * 7 }); }
     else if (e.k === 'hide') { w.chests[e.i] = e.c; this.setChests(); this.mapOld = true; }
     this.run.told(e, p);
@@ -269,6 +271,6 @@ export class View {
     g.imageSmoothingEnabled = true; g.drawImage(this.mapPic, 0, 0, S, S); g.lineCap = 'round';
     for (const t of w.chests) { const x = at(t.x), z = at(t.z), q = S * 0.022; g.strokeStyle = '#d8262c'; g.lineWidth = S * 0.016; g.beginPath(); g.moveTo(x - q, z - q); g.lineTo(x + q, z + q); g.moveTo(x + q, z - q); g.lineTo(x - q, z + q); g.stroke(); }
     if (this.flagged && !this.run) { const x = at(this.flagged.x), z = at(this.flagged.z), a = S * 0.03; g.fillStyle = '#ffd23e'; g.strokeStyle = '#1b2136'; g.lineWidth = S * 0.012; g.beginPath(); g.moveTo(x, z); g.lineTo(x, z - a * 3); g.lineTo(x + a * 2.2, z - a * 2); g.lineTo(x, z - a); g.stroke(); g.fill(); }
-    for (const p of w.players) if (p.lives > 0) { const c = this.cannons.get(p.id), x = at(c.x), z = at(c.z); if (p.id === mine) { g.strokeStyle = 'rgba(255,255,255,.85)'; g.lineWidth = S * 0.014; g.beginPath(); g.moveTo(x, z); g.lineTo(x + Math.sin(c.yaw) * S * 0.2, z + Math.cos(c.yaw) * S * 0.2); g.stroke(); } g.fillStyle = COLORS[p.color]; g.strokeStyle = '#fff'; g.lineWidth = S * 0.012; g.beginPath(); g.arc(x, z, S * 0.034, 0, 7); g.fill(); g.stroke(); }
+    for (const p of w.players) if (p.lives > 0 && p.hp > 0) { const c = this.cannons.get(p.id), x = at(c.x), z = at(c.z); if (p.id === mine) { g.strokeStyle = 'rgba(255,255,255,.85)'; g.lineWidth = S * 0.014; g.beginPath(); g.moveTo(x, z); g.lineTo(x + Math.sin(c.yaw) * S * 0.2, z + Math.cos(c.yaw) * S * 0.2); g.stroke(); } g.fillStyle = COLORS[p.color]; g.strokeStyle = '#fff'; g.lineWidth = S * 0.012; g.beginPath(); g.arc(x, z, S * 0.034, 0, 7); g.fill(); g.stroke(); }
   }
 }

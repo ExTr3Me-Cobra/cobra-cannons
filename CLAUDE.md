@@ -13,6 +13,7 @@ Read `README.md` first for what is where. The site is `docs/` on `main`: a push 
 ## Things that were decided
 * The wind has one direction in the world. The white arrow at the top right shows it as seen from the camera, and turns live with it (asked for; no blue arrows on the map or the ground).
 * Power is a slider; the dots follow aim and power, and leave out the wind.
+* Who loses a life is off the map (`p.down`) until the start of their own next turn.
 * No chat and no leaderboard. Cannon skins are for much later.
 
 ## The play log (diagnostics)

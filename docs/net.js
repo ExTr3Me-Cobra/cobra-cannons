@@ -1,9 +1,9 @@
 // Signing in, and links between phones. This game has a key of its own. Cobra Keys is on the same github.io address and so shares the browser's
 // storage: its name (who) is only read, as a suggestion, and its key (libKey) is never touched. The key is never on the page itself.
 // Phones find each other through small files in the game's own private library, on a branch of its own, and then talk directly.
-import { note } from './diag.js?v=2701010251';
+import { note } from './diag.js?v=2701010305';
 const REPO = 'ExTr3Me-Cobra/cobra-cannons-library', BRANCH = 'rooms', ROOM_AGE = 45 * 60000;
-export const VERSION = 2;
+export const VERSION = 3;
 const ICE = { iceServers: [{ urls: 'stun:stun.l.google.com:19302' }, { urls: 'stun:stun.cloudflare.com:3478' }] };
 const wait = ms => new Promise(ok => setTimeout(ok, ms)), box = (() => { try { localStorage.x_ = '1'; localStorage.removeItem('x_'); return localStorage; } catch (e) { return {}; } })();
 /** Online play needs the game's own site: elsewhere (a preview) nothing asks for the key. */
@@ -49,8 +49,8 @@ async function sweep(dir) { try { for (const f of (await list('rooms/' + dir)).f
 const roomOf = f => { const [code, host, at] = f.name.split('~'); return { dir: f.name, code, host, at: parseInt(at, 36) || 0 }; };
 /** Only rooms with a host: the host takes host.json away when leaving, and a room without it is a ghost, whatever else still lies in it. */
 async function allRooms(ghosts = false) {
-  const r = await gh('/git/trees/' + BRANCH + '?recursive=1', { ok: [404, 409] }), tree = r.ok ? (await r.json()).tree || [] : [], dirs = new Set(), hosts = new Set(); for (const f of tree) { const m = /^rooms\/([^/]+)\/(.+)$/.exec(f.path); if (m) { dirs.add(m[1]); if (m[2] === 'host.json') hosts.add(m[1]); } }
-  return [...dirs].filter(d => ghosts || hosts.has(d)).map(name => roomOf({ name }));
+  const r = await gh('/git/trees/' + BRANCH + '?recursive=1', { ok: [404, 409] }), tree = r.ok ? (await r.json()).tree || [] : [], dirs = new Map(), hosts = new Set(); for (const f of tree) { const m = /^rooms\/([^/]+)\/(.+)$/.exec(f.path); if (m) { const sign = /^(?:t|a-.*)-([0-9a-z]+)\.json$/.exec(m[2]); dirs.set(m[1], Math.max(dirs.get(m[1]) || 0, sign ? parseInt(sign[1], 36) : 0)); if (m[2] === 'host.json') hosts.add(m[1]); } }      // the host's last sign of life
+  return [...dirs].filter(([d]) => ghosts || hosts.has(d)).map(([name, sign]) => { const r = roomOf({ name }); r.at = Math.max(r.at, Math.min(sign, Date.now())); return r; });
 }
 /** A phone may close the game before its room is cleaned up. The room is remembered, and cleaned up when the game starts again. */
 export async function sweepLeft(except = '') { const dir = box.cannonRoom; if (!dir || dir === except || !signedIn()) return; note('room', 'cleaning up ' + dir); await sweep(dir); if (box.cannonRoom === dir) delete box.cannonRoom; }
@@ -81,7 +81,11 @@ export class HostRoom {
   /** For a page that loads again in the middle of a match: lets go of the room without closing it, and takes it up again afterwards. */
   leaveOpen() { this.shut = true; return { mark: this.mark, code: this.code, dir: this.dir, seen: [...this.seen] }; }
   reopen(c) { this.mark = c.mark && { sha: c.mark.sha }; this.code = c.code; this.dir = c.dir; this.seen = new Set(c.seen); this.#listen(); }
+  /** A sign of life now and then, as a room without one for ROOM_AGE is taken for left behind: no longer offered, and cleaned up by the next host. */
+  async #alive() { while (!this.shut) { await wait(HostRoom.sign); if (this.shut) return; try { await put('rooms/' + this.dir + '/t-' + Date.now().toString(36) + '.json', {}); } catch (e) { note('room', e); } } }
+  static sign = 12 * 60000;
   async #listen() {
+    this.#alive();
     let tag, bad = 0;
     while (!this.shut) {
       if (this.listening) try { const got = await list('rooms/' + this.dir, tag); bad = 0; if (got) { tag = got.tag; for (const f of got.files) if (/^o-/.test(f.name) && !this.seen.has(f.name)) { this.seen.add(f.name); this.#answer(f.name).catch(() => {}); } } } catch (e) { if (++bad === 3) this.on.trouble && this.on.trouble(e.message); }
@@ -101,7 +105,7 @@ export class HostRoom {
 }
 /** Joins the room with this code. on: { message, close }. say: tells the person how far it is. */
 export async function joinRoom(code, on, say = () => {}) {
-  code = code.trim().toUpperCase(); say('Looking for the room'); const room = (await openRooms()).find(r => r.code === code); if (!room) throw new Error('there is no open room ' + code);
+  code = code.trim().toUpperCase(); say('Looking for the room'); const room = (await allRooms()).find(r => r.code === code); if (!room) throw new Error('there is no open room ' + code);
   const id = slugOf(who()) + '-' + Date.now().toString(36) + '.json', base = 'rooms/' + room.dir + '/'; let ok, fail; const live = new Promise((a, b) => { ok = a; fail = b; }); live.catch(() => {});
   const link = new Link({ open: ok, message: on.message, close: l => { fail(new Error('could not reach the other phone')); if (l.live) on.close(); } }); link.wire(link.pc.createDataChannel('game'));
   try {
