@@ -1,15 +1,15 @@
 // The screens, the controls, and what each device does with what the host tells it.
-import { machine } from './slots.js?v=2701010503';
-import { WEAPONS, INSTANT, weapon, MAPS, MEDIUM, SKIES, COLORS, GUIDES, path, newMatch, unpack, MAX_PITCH, lowest, points } from './sim.js?v=2701010503';
-import { note, pic, vitals, send as sendLog, on as logOn, setOn as setLog, BUILD } from './diag.js?v=2701010503';
-import { keepAwake, awakeState } from './awake.js?v=2701010503';
-import { freshen, newer, fetched, moveTo, settled, carry, carried } from './update.js?v=2701010503';
-import { View } from './view.js?v=2701010503';
-import { Host } from './host.js?v=2701010503';
-import { isPrivate, roomName, opens, HostRoom, joinRoom, takeLink, openRooms, sweepLeft, signIn, signedIn, who, invite, hasKey, canOnline, device, VERSION } from './net.js?v=2701010503';
-import { skinStart } from './skin.js?v=2701010503';
-import { fill, inApp, ios, needsHome, addHome, keepInvite, keptInvite } from './home.js?v=2701010503';
-import { play as sound, wake, muted, setMuted, music, setMusic, theme, inMatch, tuneState } from './sound.js?v=2701010503';
+import { machine } from './slots.js?v=2701010516';
+import { WEAPONS, INSTANT, weapon, MAPS, MEDIUM, SKIES, COLORS, GUIDES, path, newMatch, unpack, MAX_PITCH, lowest, points } from './sim.js?v=2701010516';
+import { note, pic, vitals, send as sendLog, on as logOn, setOn as setLog, BUILD } from './diag.js?v=2701010516';
+import { keepAwake, awakeState } from './awake.js?v=2701010516';
+import { freshen, newer, fetched, moveTo, settled, carry, carried } from './update.js?v=2701010516';
+import { View } from './view.js?v=2701010516';
+import { Host } from './host.js?v=2701010516';
+import { isPrivate, roomName, opens, HostRoom, joinRoom, takeLink, openRooms, sweepLeft, signIn, signedIn, who, invite, hasKey, canOnline, device, VERSION } from './net.js?v=2701010516';
+import { skinStart } from './skin.js?v=2701010516';
+import { fill, inApp, ios, needsHome, addHome, keepInvite, keptInvite } from './home.js?v=2701010516';
+import { play as sound, wake, muted, setMuted, music, setMusic, theme, inMatch, tuneState } from './sound.js?v=2701010516';
 
 const $ = id => document.getElementById(id), el = (tag, text, cls) => { const e = document.createElement(tag); if (text != null) e.textContent = text; if (cls) e.className = cls; return e; };
 const SCREENS = ['home', 'menu', 'sign', 'online', 'list', 'lobby', 'hud', 'over', 'ask'], show = id => { for (const s of SCREENS) $(s).hidden = s !== id; $('arms').hidden = $('locked').hidden = true; };
@@ -120,15 +120,23 @@ let shownMap = '';
 /** The eye in the room: hides everything but itself, so the island can be seen. For the host and for guests, each on their own screen. */
 const peek = on => { $('lobby').classList.toggle('peek', on); $('eye').setAttribute('aria-pressed', on); $('eye').setAttribute('aria-label', on ? 'Show the room again' : 'Hide this and look at the island'); };
 $('eye').onclick = () => peek(!$('lobby').classList.contains('peek'));
+/** The maps, by size: three buttons that each open a list below them. Closed to begin with; the one the chosen map is in shows its name. */
+let size = '';
+const SIZES = [['small', 'Small', ([id]) => !MEDIUM[id]], ['medium', 'Medium', ([id]) => MEDIUM[id]], ['large', 'Large', () => false]];
+function sizes(r) {
+  $('oSizes').replaceChildren(...SIZES.map(([id, name, fits]) => { const maps = MAPS.filter(fits), on = maps.find(([m]) => m === r.map), b = el('button'); b.append(el('span', name + (maps.length ? size === id ? ' ▴' : ' ▾' : '')), el('small', on ? on[1] : maps.length ? maps.length + (maps.length > 1 ? ' maps' : ' map') : 'None yet')); b.setAttribute('aria-pressed', !!on); b.setAttribute('aria-expanded', size === id); b.setAttribute('aria-controls', 'oMap'); b.disabled = !maps.length; b.onclick = () => { size = size === id ? '' : id; sizes(r); }; return b; }));
+  const now = SIZES.find(([id]) => id === size); $('oMap').hidden = !now; if (now) picks('oMap', MAPS.filter(now[2]), r.map, v => { r.map = v; keep('cannonMap', v); size = ''; });
+}
+$('lobby').addEventListener('pointerdown', e => { if (size && room && !e.target.closest('#mapBox')) { size = ''; sizes(room); } });
 function lobby() {
-  const r = room; if ($('lobby').hidden) peek(false); show('lobby'); theme(r.map); $('lTitle').textContent = r.solo ? 'You against the computer' : r.host ? roomName(r.net.dir) : r.title || 'Waiting for the host'; $('codeBox').hidden = !isPrivate(r.code); $('code').textContent = r.code || '';
-  const seats = r.seats.map((s, i) => { const d = el('div', null, 'seat'), dot = el('i'); dot.style.background = COLORS[i]; d.append(dot, el('span', s.name + (s.id === r.me && s.name !== 'You' ? ' (you)' : s.bot ? ' (computer)' : '') + (r.teams && r.seats.length === MOST ? i % 2 ? ', blue side' : ', red side' : ''))); if (r.host && s.bot) { const x = el('button', '×'); x.setAttribute('aria-label', 'Remove ' + s.name); x.onclick = () => { r.seats.splice(r.seats.indexOf(s), 1); seatsNow(); lobby(); }; d.append(x); } return d; });
-  if (r.host && r.seats.length < MOST) { const d = el('div', null, 'seat add'), b = el('button', 'Add a computer'); b.onclick = () => { r.seats.push({ id: ['p1', 'p2', 'p3'].find(id => !r.seats.some(s => s.id === id)), name: NAMES.find(n => !r.seats.some(s => s.name === n)), bot: true }); r.seats.sort((a, b) => a.id < b.id ? -1 : 1); seatsNow(); lobby(); }; d.append(b); seats.push(d); }
-  $('seats').replaceChildren(...seats); picks('oMap', MAPS.map(([id, name]) => [id, MEDIUM[id] ? name + ' (medium)' : name]), r.map, v => { r.map = v; keep('cannonMap', v); }); picks('oSky', [['any', 'Any'], ...SKIES], r.sky, v => r.sky = v); $('teamBox').hidden = r.seats.length < MOST; picks('oTeams', [[false, 'Free for all'], [true, '2 against 2']], !!r.teams, v => r.teams = v); picks('oGuide', GUIDES, r.guide ?? 1, v => r.guide = v); picks('oLives', [[1, '1'], [2, '2'], [3, '3']], r.lives, v => r.lives = v); picks('oSkill', [[0, 'Easy'], [1, 'Normal'], [2, 'Hard']], r.skill, v => r.skill = v);
-  $('lStart').hidden = !r.host; $('lStart').disabled = r.seats.length < 2; $('lNote').textContent = r.host ? r.seats.length < 2 ? isPrivate(r.code) ? 'Give the code to your friends, or add a computer player.' : 'Your friends see this room in their list. Or add a computer player.' : '' : 'The match starts when the host presses Start.';
+  const r = room; if ($('lobby').hidden) { peek(false); size = ''; } show('lobby'); $('lobby').classList.toggle('guest', !r.host); $('wait').hidden = r.host; theme(r.map); $('lTitle').textContent = r.solo ? 'You against a bot' : r.host ? roomName(r.net.dir) : r.title || 'Waiting for the host'; $('codeBox').hidden = !isPrivate(r.code); $('code').textContent = r.code || '';
+  const seats = r.seats.map((s, i) => { const d = el('div', null, 'seat'), dot = el('i'); dot.style.background = COLORS[i]; d.append(dot, el('span', s.name + (s.id === r.me && s.name !== 'You' ? ' (you)' : s.bot ? ' (bot)' : '') + (r.teams && r.seats.length === MOST ? i % 2 ? ', blue side' : ', red side' : ''))); if (r.host && s.bot) { const x = el('button', '×'); x.setAttribute('aria-label', 'Remove ' + s.name); x.onclick = () => { r.seats.splice(r.seats.indexOf(s), 1); seatsNow(); lobby(); }; d.append(x); } return d; });
+  if (r.host && r.seats.length < MOST) { const d = el('div', null, 'seat add'), b = el('button', 'Add bot'); b.onclick = () => { r.seats.push({ id: ['p1', 'p2', 'p3'].find(id => !r.seats.some(s => s.id === id)), name: NAMES.find(n => !r.seats.some(s => s.name === n)), bot: true }); r.seats.sort((a, b) => a.id < b.id ? -1 : 1); seatsNow(); lobby(); }; d.append(b); seats.push(d); }
+  $('seats').replaceChildren(...seats); sizes(r); picks('oSky', [['any', 'Any'], ...SKIES], r.sky, v => r.sky = v); $('teamBox').hidden = r.seats.length < MOST; picks('oTeams', [[false, 'Free for all'], [true, '2 against 2']], !!r.teams, v => r.teams = v); picks('oGuide', GUIDES, r.guide ?? 1, v => r.guide = v); picks('oLives', [[1, '1'], [2, '2'], [3, '3']], r.lives, v => r.lives = v); $('skillBox').hidden = !r.seats.some(s => s.bot); picks('oSkill', [[0, 'Easy'], [1, 'Normal'], [2, 'Hard']], r.skill, v => r.skill = v);
+  $('lStart').hidden = !r.host; $('lStart').disabled = r.seats.length < 2; $('lNote').textContent = r.host ? r.seats.length < 2 ? isPrivate(r.code) ? 'Give the code to your friends, or add a bot.' : 'Your friends see this room in their list. Or add a bot.' : '' : 'The match starts when the host presses Start.';
   const sky = r.sky && r.sky !== 'any' ? r.sky : 'day'; if (shownMap !== r.map + sky) { shownMap = r.map + sky; view.open(newMatch(7, r.map, [], { sky })); } view.mode = 'spin'; view.focus = null;
 }
-$('lLeave').onclick = () => { leave(); menu(); };
+$('wLeave').onclick = $('lLeave').onclick = () => { leave(); menu(); };
 $('lStart').onclick = start;
 function start() { const r = room; if (r.engine) r.engine.stop(); r.seats = r.seats.filter(s => !s.away); r.engine = new Host(r.seats.map(({ id, name, bot }) => ({ id, name, bot: !!bot })), r, m => { if (r.net) r.net.send(m); hear(m); }); r.engine.hold = hold; r.engine.start(); }
 

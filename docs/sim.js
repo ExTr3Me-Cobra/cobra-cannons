@@ -130,7 +130,11 @@ export class World {
   /** Everyone who stands on the map right now. */
   up() { return this.players.filter(p => p.lives > 0 && !p.down); }
   /** Puts someone who lost a life back on the map, at the start of their own turn. */
-  spawn(p, r = Math.random) { const s = this.spot(r, 28); delete p.down; Object.assign(p, s, { hp: 100, y: this.at(s.x, s.z) }); return { x: p.x, y: round(p.y), z: p.z }; }
+  spawn(p, r = Math.random) { const s = this.hidden(r); delete p.down; Object.assign(p, s, { hp: 100, y: this.at(s.x, s.z) }); return { x: p.x, y: round(p.y), z: p.z }; }
+  /** Whether a cannon here and one there would see each other, over the ground as it is now. */
+  sees(a, b) { const y1 = this.at(a.x, a.z) + 1.8, y2 = this.at(b.x, b.z) + 1.8, d = Math.hypot(b.x - a.x, b.z - a.z), n = Math.ceil(d); for (let i = 1; i < n; i++) { const t = i / n; if (this.at(a.x + (b.x - a.x) * t, a.z + (b.z - a.z) * t) > y1 + (y2 - y1) * t) return false; } return true; }
+  /** A spot to come back at that nobody has in direct sight, or as few as possible. */
+  hidden(r = Math.random) { const all = this.up(); let best, least = Infinity; for (let n = 0; n < 60 && least; n++) { const s = this.spot(r, 28), seen = all.filter(p => p.x != null && this.sees(p, s)).length; if (seen < least) { least = seen; best = s; } } return best; }
   /** The sides still in it. Without teams everyone is a side of their own. */
   sides() { return [...new Set(this.alive().map(p => p.team))]; }
   /** Dry, fairly level ground with nobody near. */
