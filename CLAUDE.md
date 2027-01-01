@@ -10,6 +10,11 @@ Read `README.md` first for what is where. The site is `docs/` on `main`: a push 
 3. A match saved by the version before must still open: new fields in the world, players or room need a default. If old and new truly cannot
    play together, raise `VERSION` in `net.js`.
 
+## Things that were decided
+* The wind has one direction in the world. It is only ever shown in the world or on the map (which never turns), not relative to the camera.
+* Power is a slider; the dots follow aim and power, and leave out the wind.
+* No chat and no leaderboard. Cannon skins are for much later.
+
 ## The play log (diagnostics)
 When someone reports a problem, read the logs before guessing:
 `git clone --depth 1 -b diag https://github.com/ExTr3Me-Cobra/cobra-cannons-library <folder outside this repo>`, then `node tools/diag.mjs <folder>`

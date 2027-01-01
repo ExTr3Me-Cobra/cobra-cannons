@@ -1,5 +1,5 @@
 // Every sound but the song is made here, so there are no other sound files. Nothing plays before the first tap: browsers do not allow it.
-import { note } from './diag.js?v=2701010140';
+import { note } from './diag.js?v=2701010148';
 // The song (tools/song.js) is one file. It holds half a second of itself before and after one full round, so the jump back is never heard.
 const ROUND = 64 * 6 * 0.182, LEAD = 0.5;
 let heard = -1, heardAt = 0, song = null, ctx = null, tune = null, tuneOut = null, calm = false, making = false, out = null, hiss = null;

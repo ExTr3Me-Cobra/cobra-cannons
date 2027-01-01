@@ -26,7 +26,7 @@ const state = p => p.evaluate(() => { const { G } = game; if (!G) return null; l
 async function round(pages, arm) {
   let who; for (const from = Date.now(); !who; ) { assert.ok(Date.now() - from < 40000, 'nobody got a turn'); for (const p of pages) if ((await state(p) || {}).s === 'aim') who = p; if (!who) await pages[0].waitForTimeout(100); }
   await who.evaluate(arm => { game.G.arm = arm; }, arm); const count = await Promise.all(pages.map(p => p.evaluate(() => game.G.w.edits.length)));
-  await who.keyboard.down('ArrowLeft'); await who.waitForTimeout(200); await who.keyboard.up('ArrowLeft'); await who.keyboard.press('Space'); await who.waitForTimeout(450); await who.keyboard.press('Space');
+  await who.keyboard.down('ArrowLeft'); await who.waitForTimeout(200); await who.keyboard.up('ArrowLeft'); await who.keyboard.down('KeyQ'); await who.waitForTimeout(150); await who.keyboard.up('KeyQ'); await who.keyboard.press('Space');
   await Promise.all(pages.map(p => p.waitForFunction(() => game.view.run, null, { timeout: 8000 }))); await Promise.all(pages.map(p => p.evaluate(() => { game.view.run.t = 1e6; }))); await Promise.all(pages.map(p => p.waitForFunction(() => game.G && !game.view.run, null, { timeout: 8000 })));
   const all = await Promise.all(pages.map(state)), core = ({ players, chests, sum }) => ({ players: players.map(({ gold, ...p }) => p), chests, sum }); for (const o of all) assert.deepEqual(core(o), core(all[0]), 'the screens differ'); return who;
 }

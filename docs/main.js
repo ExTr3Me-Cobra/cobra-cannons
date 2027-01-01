@@ -1,13 +1,13 @@
 // The screens, the controls, and what each device does with what the host tells it.
-import { WEAPONS, INSTANT, weapon, MAPS, SKIES, COLORS, GUIDES, path, newMatch, unpack, MAX_PITCH, MIN_PITCH } from './sim.js?v=2701010140';
-import { note, pic, vitals, send as sendLog, on as logOn, setOn as setLog, BUILD } from './diag.js?v=2701010140';
-import { keepAwake, awakeState } from './awake.js?v=2701010140';
-import { freshen, newer, moveTo, carry, carried } from './update.js?v=2701010140';
-import { View } from './view.js?v=2701010140';
-import { Host } from './host.js?v=2701010140';
-import { HostRoom, joinRoom, openRooms, signIn, signedIn, who, invite, hasKey, canOnline, device, VERSION } from './net.js?v=2701010140';
-import { needsHome, addHome, keepInvite, keptInvite } from './home.js?v=2701010140';
-import { play as sound, wake, muted, setMuted, music, setMusic, inMatch, tuneState } from './sound.js?v=2701010140';
+import { WEAPONS, INSTANT, weapon, MAPS, SKIES, COLORS, GUIDES, path, newMatch, unpack, MAX_PITCH, MIN_PITCH } from './sim.js?v=2701010148';
+import { note, pic, vitals, send as sendLog, on as logOn, setOn as setLog, BUILD } from './diag.js?v=2701010148';
+import { keepAwake, awakeState } from './awake.js?v=2701010148';
+import { freshen, newer, moveTo, carry, carried } from './update.js?v=2701010148';
+import { View } from './view.js?v=2701010148';
+import { Host } from './host.js?v=2701010148';
+import { HostRoom, joinRoom, openRooms, signIn, signedIn, who, invite, hasKey, canOnline, device, VERSION } from './net.js?v=2701010148';
+import { needsHome, addHome, keepInvite, keptInvite } from './home.js?v=2701010148';
+import { play as sound, wake, muted, setMuted, music, setMusic, inMatch, tuneState } from './sound.js?v=2701010148';
 
 const $ = id => document.getElementById(id), el = (tag, text, cls) => { const e = document.createElement(tag); if (text != null) e.textContent = text; if (cls) e.className = cls; return e; };
 const SCREENS = ['home', 'menu', 'how', 'sign', 'online', 'lobby', 'hud', 'over', 'ask'], show = id => { for (const s of SCREENS) $(s).hidden = s !== id; $('arms').hidden = true; };
@@ -103,7 +103,7 @@ function start() { const r = room; if (r.engine) r.engine.stop(); r.seats = r.se
 // ---------------------------------------------------------------- a new version in the middle of a match
 let moving = false, fresh = '', mine = null;
 setInterval(async () => { if (G && room && room.host && !fresh && !document.hidden) fresh = await newer(); }, 45000);
-const carryOn = (build, o) => { moving = true; carry({ ...o, my: G && { last: G.last, lastDeg: G.lastDeg, arm: G.arm, flag: view.flagged } }); banner('New version! One moment'); setTimeout(() => moveTo(build), 500); };
+const carryOn = (build, o) => { moving = true; carry({ ...o, my: G && { power: G.power, last: G.last, lastDeg: G.lastDeg, arm: G.arm, flag: view.flagged } }); banner('New version! One moment'); setTimeout(() => moveTo(build), 500); };
 /** Asked by the match before every turn, on the host's device. true: the match is saved and this page is about to load again. */
 function hold() {
   if (!fresh) return false; const r = room, build = fresh; fresh = '';
@@ -143,7 +143,7 @@ function next() {
 /** The state of this screen in a few numbers. After the same shot they must be the same on every device. */
 function sum() { let t = 0; for (const y of G.w.h) t += y; return { ground: Math.round(t), edits: (G.w.edits || []).length, players: G.w.players.map(p => [p.id, Math.round(p.x * 10) / 10, Math.round(p.z * 10) / 10, p.hp, p.lives, p.gold]) }; }
 function settle(now) { if (!G) return; now.players.forEach((q, i) => Object.assign(G.w.players[i], q)); G.w.chests = now.chests; view.setChests(); for (const p of G.w.players) { const c = view.cannons.get(p.id); c.x = p.x; c.z = p.z; view.tag(p); } people(); }
-function begin(m) { G = { w: unpack(m.d), state: 'wait', arm: 'ball', turn: null, power: 0, last: null }; view.open(G.w); shownMap = ''; view.mode = 'aim'; view.focus = room.me; view.above = false; show('hud'); $('feed').replaceChildren(); banner(MAPS.find(x => x[0] === G.w.map)[1]); if (mine) { G.last = mine.last; G.lastDeg = mine.lastDeg; G.arm = mine.arm || 'ball'; view.flag(mine.flag); mine = null; } people(); controls(); inMatch(true); }
+function begin(m) { G = { w: unpack(m.d), state: 'wait', arm: 'ball', turn: null, power: 0.6, last: null }; view.open(G.w); shownMap = ''; view.mode = 'aim'; view.focus = room.me; view.above = false; show('hud'); $('feed').replaceChildren(); banner(MAPS.find(x => x[0] === G.w.map)[1]); if (mine) { G.power = mine.power ?? 0.6; G.last = mine.last; G.lastDeg = mine.lastDeg; G.arm = mine.arm || 'ball'; view.flag(mine.flag); mine = null; } people(); controls(); inMatch(true); }
 function told(e, p) {
   if (!G || !room) return;      // the person left while the shot was still being shown
   if (p && p.id === room.me && (e.k === 'move' || e.k === 'lost')) { view.flag(null); G.last = G.lastDeg = null; }      // from a new place the last shot says nothing
@@ -157,14 +157,21 @@ function people() {
   if (!G) return; $('who').replaceChildren(...G.w.players.map(p => { const s = room.seats.find(s => s.id === p.id), d = el('div', null, 'p plate' + (p.id === G.turn ? ' now' : '') + (p.lives <= 0 ? ' out' : '')), i = el('i'), hp = el('s'); i.style.background = COLORS[p.color]; hp.style.setProperty('--hp', p.hp + '%'); const hearts = el('u', '♥'.repeat(Math.max(0, p.lives))); hearts.setAttribute('aria-label', p.lives + ' lives'); d.append(i, el('b', p.name + (p.shield ? ' ◆' : '') + (s && s.away ? ' (away)' : '')), hearts, hp); return d; }));
   const me = G.w.players.find(p => p.id === room.me); $('gold').textContent = me ? me.gold : ''; $('arm').disabled = !me || me.lives <= 0;
 }
-function controls() { const a = weapon(G.arm), mine = G.state === 'aim' || G.state === 'power'; $('ctl').style.visibility = mine ? '' : 'hidden'; $('deg').hidden = !mine; $('arm').children[0].textContent = a.name; $('arm').children[1].textContent = a.cost ? a.cost + ' gold' : 'Free'; $('bar').style.visibility = INSTANT.has(a.kind) ? 'hidden' : ''; $('fire').textContent = G.state === 'power' ? 'Stop' : INSTANT.has(a.kind) ? 'Use' : 'Fire'; if (G.state === 'aim') $('fill').style.transform = 'scaleX(0)'; $('mark').hidden = G.last == null && !guideOn(); $('mark').style.left = (G.last ?? FIRST) * 100 + '%'; if (!mine) $('arms').hidden = true; }
+function controls() { const a = weapon(G.arm), mine = G.state === 'aim'; $('ctl').style.visibility = mine ? '' : 'hidden'; $('deg').hidden = !mine; $('arm').children[0].textContent = a.name; $('arm').children[1].textContent = a.cost ? a.cost + ' gold' : 'Free'; $('pow').style.visibility = INSTANT.has(a.kind) ? 'hidden' : ''; $('fire').textContent = INSTANT.has(a.kind) ? 'Use' : 'Fire'; $('mark').hidden = G.last == null; $('mark').style.left = (G.last ?? 0) * 100 + '%'; showPower(); if (!mine) $('arms').hidden = true; }
 function trigger() {
   if (!G || !$('arms').hidden || !$('ask').hidden) return; const a = weapon(G.arm);
-  if (G.state === 'aim') { view.above = false; if (INSTANT.has(a.kind)) return send(0); G.state = 'power'; G.since = performance.now(); controls(); } else if (G.state === 'power') { G.power = powerAt(performance.now()); G.last = G.power; send(G.power); }
+  if (G.state === 'aim') { view.above = false; if (INSTANT.has(a.kind)) return send(0); G.last = G.power; send(G.power); }
 }
-function send(power) { G.state = 'sent'; controls(); $('fill').style.transform = `scaleX(${power})`; tell({ t: 'fire', yaw: G.yaw, pitch: G.pitch, power, w: G.arm }); }
-const powerAt = now => { const f = ((now - G.since) / 1500) % 2; return f > 1 ? 2 - f : f; };
-$('fire').addEventListener('pointerdown', ev => { ev.preventDefault(); trigger(); }); $('fire').addEventListener('click', ev => { if (ev.detail === 0) trigger(); });
+function send(power) { G.state = 'sent'; controls(); tell({ t: 'fire', yaw: G.yaw, pitch: G.pitch, power, w: G.arm }); }
+/** The power is set by sliding on the bar, in steps of 1%, and stays where it was left. The dots follow it. */
+function setPower(p) { if (!G || G.state !== 'aim') return; G.power = Math.round(Math.max(0, Math.min(1, p)) * 100) / 100; showPower(); }
+function showPower() { const p = Math.round(G.power * 100); $('fill').style.transform = `scaleX(${G.power})`; $('knob').style.left = p + '%'; $('bar').setAttribute('aria-valuenow', p); }
+let slide = null; const slideTo = ev => { const b = $('bar').getBoundingClientRect(); setPower((ev.clientX - b.left - 14) / (b.width - 28)); };
+$('bar').addEventListener('pointerdown', ev => { if (slide != null) return; ev.preventDefault(); slide = ev.pointerId; try { $('bar').setPointerCapture(slide); } catch (e) {} slideTo(ev); }); $('bar').addEventListener('pointermove', ev => { if (ev.pointerId === slide) slideTo(ev); });
+for (const t of ['pointerup', 'pointercancel']) $('bar').addEventListener(t, ev => { if (ev.pointerId === slide) slide = null; });
+for (const [id, d] of [['less', -0.01], ['more', 0.01]]) { let t = 0; const stop = () => { clearInterval(t); t = 0; }; $(id).addEventListener('pointerdown', ev => { ev.preventDefault(); stop(); setPower(G.power + d); const from = Date.now(); t = setInterval(() => { if (Date.now() - from > 350) setPower(G.power + d); }, 60); }); for (const k of ['pointerup', 'pointercancel', 'pointerleave']) $(id).addEventListener(k, stop); $(id).addEventListener('click', ev => { if (ev.detail === 0) setPower(G.power + d); }); }
+$('sea').addEventListener('wheel', ev => { if (G && G.state === 'aim') setPower(G.power - Math.sign(ev.deltaY) * 0.01); }, { passive: true });
+$('fire').onclick = trigger;
 $('arm').onclick = () => { if (G.state !== 'aim') return; const me = G.w.players.find(p => p.id === room.me); $('armList').replaceChildren(...WEAPONS.map(a => { const b = el('button'); b.append(el('span', a.name), el('em', a.cost || 'Free'), el('small', a.tip)); b.setAttribute('aria-pressed', a.id === G.arm); b.disabled = a.cost > me.gold; b.onclick = () => { G.arm = a.id; $('arms').hidden = true; controls(); }; return b; })); $('arms').hidden = false; };
 $('arms').onclick = ev => { if (ev.target === $('arms')) $('arms').hidden = true; };
 $('map').onclick = () => { view.above = !view.above; };
@@ -178,8 +185,8 @@ function turnBy(dx, dy) { if (!G || G.state !== 'aim') return; G.yaw -= dx; G.pi
 sea.addEventListener('pointerdown', ev => { if (drag) return; drag = { id: ev.pointerId, x: ev.clientX, y: ev.clientY }; try { sea.setPointerCapture(ev.pointerId); } catch (e) {} });
 sea.addEventListener('pointermove', ev => { if (!drag || ev.pointerId !== drag.id) return; const dx = ev.clientX - drag.x, dy = ev.clientY - drag.y; drag.x = ev.clientX; drag.y = ev.clientY; turnBy(dx * 0.0042, -dy * 0.0036); });
 for (const t of ['pointerup', 'pointercancel']) sea.addEventListener(t, ev => { if (drag && ev.pointerId === drag.id) drag = null; });
-addEventListener('keydown', ev => { if (/^(INPUT|TEXTAREA)$/.test(ev.target.tagName) || !G || $('hud').hidden) return; if (/^Arrow/.test(ev.key)) { keys.add(ev.key); ev.preventDefault(); } keys[ev.shiftKey ? 'add' : 'delete']('Shift'); if (ev.code === 'Space' && !ev.repeat) { ev.preventDefault(); trigger(); } if (ev.key === 'Escape') $('arms').hidden = $('ask').hidden = true; if (ev.key === 'm') $('map').click(); if (ev.key === 'w') $('arm').click(); });
-addEventListener('keyup', ev => { keys.delete(ev.key); }); addEventListener('blur', () => keys.clear());
+addEventListener('keydown', ev => { if (/^(INPUT|TEXTAREA)$/.test(ev.target.tagName) || !G || $('hud').hidden) return; if (/^Arrow/.test(ev.key)) { keys.add(ev.key); ev.preventDefault(); } if (/^Key[QE]$/.test(ev.code)) keys.add(ev.code); keys[ev.shiftKey ? 'add' : 'delete']('Shift'); if (ev.code === 'Space' && !ev.repeat) { ev.preventDefault(); trigger(); } if (ev.key === 'Escape') $('arms').hidden = $('ask').hidden = true; if (ev.key === 'm') $('map').click(); if (ev.key === 'w') $('arm').click(); });
+addEventListener('keyup', ev => { keys.delete(ev.key); keys.delete(ev.code); }); addEventListener('blur', () => keys.clear());
 for (const t of ['gesturestart', 'contextmenu', 'dblclick']) document.addEventListener(t, ev => ev.preventDefault());
 
 function finish(team) {
@@ -190,24 +197,22 @@ function finish(team) {
 $('oAgain').onclick = () => { G = null; if (room.engine) { room.engine.stop(); room.engine = null; } room.seats = room.seats.filter(s => !s.away); if (room.net) { room.net.send({ t: 'lobby' }); room.net.send(plain(room)); } lobby(); };
 $('oOut').onclick = () => { leave(); menu(); };
 
-let clockWas = -1;
-/** The power the dots stand for before the first shot; afterwards it is that of the last one. The white line on the bar shows it. */
-const FIRST = 0.6, guideOn = () => room ? room.guide ?? 1 : 0;
-/** The dots in front of your own cannon. They follow the power while it moves, and leave out the wind: that part is yours to judge. */
-function guide(now) {
-  const on = guideOn(), a = weapon(G.arm), mine = G.state === 'aim' || G.state === 'power', me = mine && G.w.players.find(p => p.id === room.me);
-  view.dots(!on || !me || INSTANT.has(a.kind) ? [] : path(G.w, me, G.yaw, G.pitch, G.state === 'power' ? powerAt(now) : G.last ?? FIRST, G.arm, on === 2 ? 8 : 0.8));
+let clockWas = -1, stepped = 0;
+let degWas = ''; const guideOn = () => room ? room.guide ?? 1 : 0;
+/** The dots in front of your own cannon. They follow the aim and the power, and leave out the wind: that part is yours to judge. */
+function guide() {
+  const on = guideOn(), a = weapon(G.arm), mine = G.state === 'aim', me = mine && G.w.players.find(p => p.id === room.me);
+  view.dots(!on || !me || INSTANT.has(a.kind) ? [] : path(G.w, me, G.yaw, G.pitch, G.power, G.arm, on === 2 ? 8 : 0.8));
 }
 function frame(now) {
   requestAnimationFrame(frame); const dt = (now - screenAt) / 1000; screenAt = now;
   if (G && !$('hud').hidden) {
-    if (G.state === 'aim' && keys.size) { const s = (keys.has('Shift') ? 0.12 : 0.75) * Math.min(dt, 0.05); turnBy((keys.has('ArrowRight') - keys.has('ArrowLeft')) * s, (keys.has('ArrowUp') - keys.has('ArrowDown')) * s); }
+    if (G.state === 'aim' && keys.size) { const s = (keys.has('Shift') ? 0.12 : 0.75) * Math.min(dt, 0.05); turnBy((keys.has('ArrowRight') - keys.has('ArrowLeft')) * s, (keys.has('ArrowUp') - keys.has('ArrowDown')) * s); } const more = keys.has('KeyE') - keys.has('KeyQ'); if (G.state === 'aim' && more && now - stepped > (keys.has('Shift') ? 160 : 40)) { stepped = now; setPower(G.power + more * 0.01); }
     if (G.state === 'aim' && now - sentAim > 130) { const as = G.yaw.toFixed(3) + G.pitch.toFixed(3); if (as !== sentAs) { sentAs = as; sentAim = now; tell({ t: 'aim', yaw: G.yaw, pitch: G.pitch }); } }
-    if (G.state === 'power') $('fill').style.transform = `scaleX(${powerAt(now)})`;
-    if (G.state === 'aim') $('deg').textContent = Math.round(G.pitch * 57.3) + '° up' + (G.lastDeg != null ? ', last ' + G.lastDeg + '°' : '') + (guideOn() && !INSTANT.has(weapon(G.arm).kind) ? ', dots ' + Math.round((G.last ?? FIRST) * 100) + '%' : '');
-    guide(now);
-    const left = G.turn ? Math.max(0, Math.ceil((G.ends - Date.now()) / 1000)) : -1; if (left !== clockWas) { clockWas = left; $('clock').textContent = left + ' s'; $('clock').style.visibility = left < 0 ? 'hidden' : ''; $('clock').style.color = left < 11 ? '#ff9a8a' : ''; if (G.state === 'aim' && left < 6 && left > 0) sound.tick(); if (left === 0 && (G.state === 'aim' || G.state === 'power')) { G.state = 'wait'; controls(); banner('Too slow!'); } }
-    const { x, z } = G.w.wind, d = view.look.clone().sub(view.eye); $('wind').children[1].textContent = Math.round(Math.hypot(x, z) * 10); $('arrow').setAttribute('transform', `rotate(${(Math.atan2(d.x, d.z) - Math.atan2(x, z)) * 57.3})`); view.drawMap($('map').firstChild, G.turn);
+    if (G.state === 'aim') { const t = Math.round(G.pitch * 57.3) + '° up' + (INSTANT.has(weapon(G.arm).kind) ? '' : ', ' + Math.round(G.power * 100) + '% power') + (G.lastDeg != null ? '\nlast shot ' + G.lastDeg + '°, ' + Math.round(G.last * 100) + '%' : ''); if (t !== degWas) $('deg').textContent = degWas = t; }
+    guide();
+    const left = G.turn ? Math.max(0, Math.ceil((G.ends - Date.now()) / 1000)) : -1; if (left !== clockWas) { clockWas = left; $('clock').textContent = left + ' s'; $('clock').style.visibility = left < 0 ? 'hidden' : ''; $('clock').style.color = left < 11 ? '#ff9a8a' : ''; if (G.state === 'aim' && left < 6 && left > 0) sound.tick(); if (left === 0 && G.state === 'aim') { G.state = 'wait'; controls(); banner('Too slow!'); } }
+    const { x, z } = G.w.wind; $('wind').textContent = 'Wind ' + Math.round(Math.hypot(x, z) * 10); view.drawMap($('map').firstChild, G.turn);
   }
   view.frame(dt);
 }
