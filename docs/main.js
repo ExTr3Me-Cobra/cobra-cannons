@@ -1,13 +1,13 @@
 // The screens, the controls, and what each device does with what the host tells it.
-import { WEAPONS, INSTANT, weapon, MAPS, SKIES, COLORS, GUIDES, path, newMatch, unpack, MAX_PITCH, MIN_PITCH } from './sim.js?v=2701010346';
-import { note, pic, vitals, send as sendLog, on as logOn, setOn as setLog, BUILD } from './diag.js?v=2701010346';
-import { keepAwake, awakeState } from './awake.js?v=2701010346';
-import { freshen, newer, fetched, moveTo, settled, carry, carried } from './update.js?v=2701010346';
-import { View } from './view.js?v=2701010346';
-import { Host } from './host.js?v=2701010346';
-import { isPrivate, roomName, opens, HostRoom, joinRoom, takeLink, openRooms, sweepLeft, signIn, signedIn, who, invite, hasKey, canOnline, device, VERSION } from './net.js?v=2701010346';
-import { inApp, ios, needsHome, addHome, keepInvite, keptInvite } from './home.js?v=2701010346';
-import { play as sound, wake, muted, setMuted, music, setMusic, theme, inMatch, tuneState } from './sound.js?v=2701010346';
+import { WEAPONS, INSTANT, weapon, MAPS, SKIES, COLORS, GUIDES, path, newMatch, unpack, MAX_PITCH, MIN_PITCH } from './sim.js?v=2701010351';
+import { note, pic, vitals, send as sendLog, on as logOn, setOn as setLog, BUILD } from './diag.js?v=2701010351';
+import { keepAwake, awakeState } from './awake.js?v=2701010351';
+import { freshen, newer, fetched, moveTo, settled, carry, carried } from './update.js?v=2701010351';
+import { View } from './view.js?v=2701010351';
+import { Host } from './host.js?v=2701010351';
+import { isPrivate, roomName, opens, HostRoom, joinRoom, takeLink, openRooms, sweepLeft, signIn, signedIn, who, invite, hasKey, canOnline, device, VERSION } from './net.js?v=2701010351';
+import { inApp, ios, needsHome, addHome, keepInvite, keptInvite } from './home.js?v=2701010351';
+import { play as sound, wake, muted, setMuted, music, setMusic, theme, inMatch, tuneState } from './sound.js?v=2701010351';
 
 const $ = id => document.getElementById(id), el = (tag, text, cls) => { const e = document.createElement(tag); if (text != null) e.textContent = text; if (cls) e.className = cls; return e; };
 const SCREENS = ['home', 'menu', 'sign', 'online', 'list', 'lobby', 'hud', 'over', 'ask'], show = id => { for (const s of SCREENS) $(s).hidden = s !== id; $('arms').hidden = $('locked').hidden = true; };
@@ -215,6 +215,7 @@ $('fire').onclick = trigger;
 $('arm').onclick = () => { if (G.state !== 'aim') return; const me = G.w.players.find(p => p.id === room.me); $('armList').replaceChildren(...WEAPONS.map(a => { const b = el('button'); b.append(el('span', a.name), el('em', a.cost || 'Free'), el('small', a.tip)); b.setAttribute('aria-pressed', a.id === G.arm); b.disabled = a.cost > me.gold; b.onclick = () => { G.arm = a.id; $('arms').hidden = true; controls(); }; return b; })); $('arms').hidden = false; };
 $('arms').onclick = ev => { if (ev.target === $('arms')) $('arms').hidden = true; };
 $('map').onclick = () => { view.above = !view.above; };
+let sights = false; $('sights').onclick = () => { sights = !sights; view.above = false; $('sights').setAttribute('aria-pressed', sights); };      // looking along the barrel, on your own turn
 const muteText = () => { $('mute').textContent = muted ? 'Sound off' : 'Sound on'; }; muteText(); $('mute').onclick = () => { setMuted(!muted); muteText(); };
 $('quit').onclick = () => { $('askNote').textContent = room.solo ? 'This match will be over.' : room.host ? 'You are the host, so it ends for everyone.' : 'You can join again with the same code while it is going.'; $('ask').hidden = false; };
 $('askNo').onclick = () => { $('ask').hidden = true; }; $('askYes').onclick = () => { leave(); menu(); };
@@ -223,9 +224,9 @@ $('askNo').onclick = () => { $('ask').hidden = true; }; $('askYes').onclick = ()
 let drag = null; const sea = $('sea'), keys = new Set(); let sentAim = 0, sentAs = '';
 function turnBy(dx, dy) { if (!G || G.state !== 'aim') return; G.yaw -= dx; G.pitch = Math.max(MIN_PITCH, Math.min(MAX_PITCH, G.pitch + dy)); view.aim(room.me, G.yaw, G.pitch); }
 sea.addEventListener('pointerdown', ev => { if (drag) return; drag = { id: ev.pointerId, x: ev.clientX, y: ev.clientY }; try { sea.setPointerCapture(ev.pointerId); } catch (e) {} });
-sea.addEventListener('pointermove', ev => { if (!drag || ev.pointerId !== drag.id) return; const dx = ev.clientX - drag.x, dy = ev.clientY - drag.y; drag.x = ev.clientX; drag.y = ev.clientY; turnBy(dx * 0.0042, -dy * 0.0036); });
+sea.addEventListener('pointermove', ev => { if (!drag || ev.pointerId !== drag.id) return; const dx = ev.clientX - drag.x, dy = ev.clientY - drag.y; drag.x = ev.clientX; drag.y = ev.clientY; const fine = view.sights ? 0.6 : 1; turnBy(dx * 0.0042 * fine, -dy * 0.0036 * fine); });
 for (const t of ['pointerup', 'pointercancel']) sea.addEventListener(t, ev => { if (drag && ev.pointerId === drag.id) drag = null; });
-addEventListener('keydown', ev => { if (/^(INPUT|TEXTAREA)$/.test(ev.target.tagName) || !G || $('hud').hidden) return; if (/^Arrow/.test(ev.key)) { keys.add(ev.key); ev.preventDefault(); } if (/^Key[QE]$/.test(ev.code)) keys.add(ev.code); keys[ev.shiftKey ? 'add' : 'delete']('Shift'); if (ev.code === 'Space' && !ev.repeat) { ev.preventDefault(); trigger(); } if (ev.key === 'Escape') $('arms').hidden = $('ask').hidden = true; if (ev.key === 'm') $('map').click(); if (ev.key === 'w') $('arm').click(); });
+addEventListener('keydown', ev => { if (/^(INPUT|TEXTAREA)$/.test(ev.target.tagName) || !G || $('hud').hidden) return; if (/^Arrow/.test(ev.key)) { keys.add(ev.key); ev.preventDefault(); } if (/^Key[QE]$/.test(ev.code)) keys.add(ev.code); keys[ev.shiftKey ? 'add' : 'delete']('Shift'); if (ev.code === 'Space' && !ev.repeat) { ev.preventDefault(); trigger(); } if (ev.key === 'Escape') $('arms').hidden = $('ask').hidden = true; if (ev.key === 'm') $('map').click(); if (ev.key === 'v') $('sights').click(); if (ev.key === 'w') $('arm').click(); });
 addEventListener('keyup', ev => { keys.delete(ev.key); keys.delete(ev.code); }); addEventListener('blur', () => keys.clear());
 for (const t of ['gesturestart', 'contextmenu', 'dblclick']) document.addEventListener(t, ev => ev.preventDefault());
 
@@ -248,6 +249,7 @@ function guide() {
 function frame(now) {
   requestAnimationFrame(frame); const dt = (now - screenAt) / 1000; screenAt = now;
   if (G && !$('hud').hidden) {
+    { const on = sights && G.state === 'aim' && !view.above; if (on !== view.sights) { view.sights = on; $('sight').hidden = !on; } }
     if (G.state === 'aim' && keys.size) { const s = (keys.has('Shift') ? 0.12 : 0.75) * Math.min(dt, 0.05); turnBy((keys.has('ArrowRight') - keys.has('ArrowLeft')) * s, (keys.has('ArrowUp') - keys.has('ArrowDown')) * s); } const more = keys.has('KeyE') - keys.has('KeyQ'); if (G.state === 'aim' && more && now - stepped > (keys.has('Shift') ? 160 : 40)) { stepped = now; setPower(G.power + more * 0.01); }
     if (G.state === 'aim' && now - sentAim > 130) { const as = G.yaw.toFixed(3) + G.pitch.toFixed(3); if (as !== sentAs) { sentAs = as; sentAim = now; tell({ t: 'aim', yaw: G.yaw, pitch: G.pitch }); } }
     if (G.state === 'aim') { const t = Math.round(G.pitch * 57.3) + '° up' + (INSTANT.has(weapon(G.arm).kind) ? '' : ', ' + Math.round(G.power * 100) + '% power') + (G.lastDeg != null ? '\nlast shot ' + G.lastDeg + '°, ' + Math.round(G.last * 100) + '%' : ''); if (t !== degWas) $('deg').textContent = degWas = t; }

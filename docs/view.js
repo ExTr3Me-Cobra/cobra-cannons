@@ -1,7 +1,7 @@
 // Draws the island, the sea, the cannons and the explosions, and shows the list of events the host sends (see sim.js).
 import * as T from './lib/three.js?h=865732442';
-import { N, SIZE, CELL, HALF, COLORS, heading, rng, INSTANT, weapon, kill, KILL_S } from './sim.js?v=2701010346';
-import { play as sound } from './sound.js?v=2701010346';
+import { N, SIZE, CELL, HALF, COLORS, heading, rng, INSTANT, weapon, kill, KILL_S } from './sim.js?v=2701010351';
+import { play as sound } from './sound.js?v=2701010351';
 
 // The three kinds of weather: the sky from top to horizon, the three layers of a cloud, the haze, the light, and the sea (shallow, deep).
 const LOOKS = {
@@ -17,13 +17,13 @@ export class View {
     this.canvas = canvas; this.gl = new T.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
     this.gl.shadowMap.enabled = true; this.gl.shadowMap.type = T.PCFShadowMap; this.sharp = Math.min(devicePixelRatio || 1, 2);
     this.scene = new T.Scene(); this.scene.fog = new T.Fog(0xbfd8ea, 130, 420); this.cam = new T.PerspectiveCamera(60, 1, 0.3, 900);
-    this.time = 0; this.shake = 0; this.eye = V(0, 40, 80); this.look = V(0, 0, 0); this.mode = 'spin'; this.focus = null; this.bits = []; this.cannons = new Map(); this.balls = []; this.slow = 0;
+    this.time = 0; this.shake = 0; this.sights = false; this.zoom = 1; this.eye = V(0, 40, 80); this.look = V(0, 0, 0); this.mode = 'spin'; this.focus = null; this.bits = []; this.cannons = new Map(); this.balls = []; this.slow = 0;
     this.scene.add(this.air = new T.HemisphereLight(0xdcecff, 0x6f7f52, 1.7));
     const sun = this.sun = new T.DirectionalLight(0xfff0d0, 2.6); sun.position.set(60, 85, 35); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048);
     Object.assign(sun.shadow.camera, { left: -72, right: 72, top: 72, bottom: -72, near: 10, far: 230 }); sun.shadow.bias = -0.0006; sun.shadow.normalBias = 0.5; this.scene.add(sun);
     this.#sky(); this.#sea(); this.#puffs(); this.#life(); this.weather('day'); this.fit(); addEventListener('resize', () => this.fit());
   }
-  fit() { const w = innerWidth, h = innerHeight; this.gl.setPixelRatio(this.sharp); this.gl.setSize(w, h, false); this.cam.aspect = w / h; this.cam.fov = w < h ? 72 : 55; this.cam.updateProjectionMatrix(); }
+  fit() { const w = innerWidth, h = innerHeight; this.gl.setPixelRatio(this.sharp); this.gl.setSize(w, h, false); this.cam.aspect = w / h; this.wide = w < h ? 72 : 55; this.cam.fov = this.wide * this.zoom; this.cam.updateProjectionMatrix(); }
   #sky() {
     this.skies = {}; this.sky = new T.Mesh(new T.SphereGeometry(700, 40, 24), new T.MeshBasicMaterial({ color: 0xffffff, side: T.BackSide, fog: false, depthWrite: false })); this.sky.renderOrder = -2; this.scene.add(this.sky);
     const far = new T.MeshLambertMaterial({ color: 0x5d8fa8 });
@@ -249,7 +249,7 @@ export class View {
     if (this.w) for (const p of this.w.players) {
       const c = this.cannons.get(p.id); if (c.toYaw != null) { c.yaw = turnTo(c.yaw, c.toYaw, Math.min(1, dt * 14)); c.pitch = mix(c.pitch, c.toPitch, Math.min(1, dt * 14)); }
       if (c.y > p.y + 0.02) { c.fall = (c.fall || 0) + 22 * dt; c.y = Math.max(p.y, c.y - c.fall * dt); } else { c.fall = 0; c.y = mix(c.y, p.y, Math.min(1, dt * 8)); } c.kick = Math.max(0, c.kick - dt * 3); c.g.visible = !c.gone; if (p.lives > 0 && p.hp > 0) c.gone = false;
-      const n = this.w.normal(c.x, c.z); c.g.position.set(c.x, c.y, c.z); c.g.rotation.set(Math.atan2(n.z, n.y) * 0.7, 0, -Math.atan2(n.x, n.y) * 0.7); c.base.rotation.y = c.yaw; c.arm.rotation.x = -c.pitch; c.arm.position.z = -0.55 * c.kick * c.kick; c.tag.visible = !(this.mode === 'aim' && this.focus === p.id); if (c.tag.visible) this.#fade(c, dt);
+      const n = this.w.normal(c.x, c.z); c.g.position.set(c.x, c.y, c.z); c.g.rotation.set(Math.atan2(n.z, n.y) * 0.7, 0, -Math.atan2(n.x, n.y) * 0.7); if (this.sights && this.focus === p.id) c.g.rotation.set(0, 0, 0); /* upright, so that the barrel points exactly where the shot goes */ c.base.rotation.y = c.yaw; c.arm.rotation.x = -c.pitch; c.arm.position.z = -0.55 * c.kick * c.kick; c.tag.visible = !(this.mode === 'aim' && this.focus === p.id); if (c.tag.visible) this.#fade(c, dt);
     }
     for (const b of this.bits) { b.age += dt; const f = b.age / b.life, s = b.s; if (f >= 1) { s.visible = false; continue; } b.vy -= b.g * dt; if (!b.g) { const k = 1 - 1.8 * dt; b.vx *= k; b.vy *= k; b.vz *= k; } s.position.x += b.vx * dt; s.position.y += b.vy * dt; s.position.z += b.vz * dt; s.scale.setScalar(mix(b.a, b.b, Math.sqrt(f))); s.material.opacity = (b.g ? Math.min(1, 3 - 3 * f) : 1 - f * f) * Math.max(0, Math.min(1, (s.position.distanceTo(this.eye) - s.scale.x * 0.6) / 7));      // thin right at the camera, so smoke never fills the screen
       if (b.c2 !== b.c) s.material.color.set(b.c).lerp((this.tint ||= new T.Color()).set(b.c2), Math.min(1, f * 1.6)); }
@@ -290,7 +290,13 @@ export class View {
     if (r.f >= 1) this.rise = null;
   }
   #camera(dt) {
-    let eye, look, pace = 4; const c = this.focus && this.cannons.get(this.focus);
+    let eye, look, pace = 4; const c = this.focus && this.cannons.get(this.focus), down = this.sights && c && !this.run && !this.above && this.mode === 'aim', zoom = down ? 0.72 : 1;
+    if (this.zoom !== zoom) { this.zoom = Math.abs(this.zoom - zoom) < 0.004 ? zoom : mix(this.zoom, zoom, 1 - Math.exp(-9 * dt)); this.cam.fov = this.wide * this.zoom; this.cam.updateProjectionMatrix(); }
+    if (down) {      // iron sights: just over the barrel, looking the way it points; nearer when the ground is in the way
+      const d = heading(c.yaw, c.pitch), u = heading(c.yaw, c.pitch + Math.PI / 2), at = b => V(c.x - d.x * b + u.x * 0.95, c.y + 1.3 - d.y * b + u.y * 0.95, c.z - d.z * b + u.z * 0.95); let back = 2.6; eye = at(back);
+      while (back > 0.7 && eye.y < this.w.at(eye.x, eye.z) + 0.35) eye = at(back -= 0.2);
+      const k = 1 - Math.exp(-20 * dt); this.eye.lerp(eye, k); this.look.lerp(V(eye.x + d.x * 40, eye.y + d.y * 40, eye.z + d.z * 40), k); this.cam.position.copy(this.eye); this.cam.lookAt(this.look); return;
+    }
     if (this.above && this.w) { const y = c ? c.yaw : 0, x = c ? c.x * 0.35 : 0, z = c ? c.z * 0.35 : 0, far = innerWidth < innerHeight ? 95 : 72; eye = V(x - Math.sin(y) * far * 0.62, far, z - Math.cos(y) * far * 0.62); look = V(x, 0, z); }
     else if (this.run && this.watch) { const q = this.cannons.get(this.watch), a = q.yaw + 2.3, y = this.w.at(q.x, q.z); eye = V(q.x + Math.sin(a) * 15, y + 5, q.z + Math.cos(a) * 15); look = V(q.x, q.y - 0.5, q.z); pace = 5; }
     else if (this.run && this.lead) { const { p, d } = this.lead, [a, b] = this.way; eye = V(p.x - a * 9, p.y + 3.5, p.z - b * 9); look = V(p.x + a * 7, p.y + (d.y < 0 ? -4 : -0.5), p.z + b * 7); pace = 5; }      // keeps the heading of the shot, so the wind is seen pushing the ball

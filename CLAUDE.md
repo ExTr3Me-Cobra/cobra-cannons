@@ -39,3 +39,4 @@ Keep it that way when adding something:
 * Each room has a pirate name that follows from its folder (`roomName` in `net.js`).
 * Name and health are over each cannon, and fade to almost nothing while the middle of the screen is on them (`#fade` in `view.js`).
 * Lava: if the wall of the crater is lower than the lava after a shot, `World.spill` gives the spots it runs over (host only), sent as a `flow` event and kept as a `lava` edit: it stays on the ground (`molten`), shots go through it (also in the crater) and hit the ground below, singes the ground around, and the crater has less. The crater is a shaft of lava down to below the sea, so it only sinks to the lowest gap in its wall. Waves on the water are only a picture (`ripple` in `view.js`).
+* Sights (experimental): the button or V looks along the barrel on your own turn (`view.sights`); the middle of the screen is the way the shot leaves.
