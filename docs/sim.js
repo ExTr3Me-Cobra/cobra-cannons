@@ -385,35 +385,52 @@ export function fire(w, id, yaw, pitch, power, weaponId, r = Math.random, dry = 
   return { by: id, w: arm.id, ev, end: round(Math.max(last, ...ev.map(e => e.k === 'ball' ? e.t + e.pts.length / 90 : e.t)) + (INSTANT.has(arm.kind) ? 1.9 : 0.8) + fell) };
 }
 
-/** The computer's turn: looks for a shot that lands on someone, then misses a little, less every time. skill 0 to 2. */
+/** How the three computers differ. off: how far a shot goes astray at first, learn: how fast that gets less, arms: how often it takes something better than a
+ *  cannonball, wall: how often it throws up a hill when someone has it in plain sight, lazy: how often it just lets a turn go by. */
+export const BOTS = [{ off: 0.34, learn: 0.1, arms: 0.08, wall: 0.08, lazy: 0.1 }, { off: 0.16, learn: 0.5, arms: 0.35, wall: 0.12, lazy: 0 }, { off: 0.08, learn: 0.5, arms: 0.35, wall: 0.2, lazy: 0 }];
+/** The computer's turn. It looks for a shot that lands on someone, and then misses a little, less every time. It may also heal, build a hill in
+ *  front of itself, get out of the cave, go for treasure, or pass with a shot at nothing when no shot is any good. skill 0 to 2. */
 export function think(w, id, skill = 1, tries = 0, r = Math.random) {
-  const me = w.players.find(p => p.id === id), foes = w.up().filter(p => p.team !== me.team), within = p => w.inside(p.x, p.z, p.y); if (!foes.length) return null;
-  if (me.hp < 45 && me.gold >= 250 && r() < 0.6) return { yaw: me.yaw, pitch: me.pitch, power: 0, w: 'rum' };
-  const near = foes.slice().sort((a, b) => Math.hypot(a.x - me.x, a.z - me.z) - Math.hypot(b.x - me.x, b.z - me.z)), picked = r() < 0.7 ? near[0] : near[Math.floor(r() * near.length)]; let foe = picked;
-  const rich = WEAPONS.filter(a => ['cross', 'bounce', 'keg', 'rocket', 'drill', 'broad'].includes(a.id) && a.cost <= me.gold), arm0 = rich.length && r() < 0.35 ? rich[Math.floor(r() * rich.length)] : WEAPONS[0], drill = WEAPONS.find(a => a.id === 'drill'), arm = within(foe) && !within(me) && me.gold >= drill.cost ? drill : arm0;      // a drill goes through the roof of the cave
-  let best = null; if (within(foe) && !within(me) && arm.kind !== 'drill') { const c = w.chests.filter(c => !w.slab(c.x, c.z)).sort((a, b) => Math.hypot(a.x - me.x, a.z - me.z) - Math.hypot(b.x - me.x, b.z - me.z)).find(c => Math.hypot(c.x - me.x, c.z - me.z) > 8); if (c) foe = c; }      // gold for a drill first
-  if (within(me)) {      // from inside the cave: straight at someone, or out of one of the ways; if nothing comes near, away from here
-    const at = Math.atan2(foe.x - me.x, foe.z - me.z), d = w.den, out = d.ways.map(a => Math.atan2(d.x + Math.sin(a) * 50 - me.x, d.z + Math.cos(a) * 50 - me.z));
-    for (const yaw of [at, ...out, ...out.map(a => a - 0.06), ...out.map(a => a + 0.06)]) for (const pitch of [0, 0.06, 0.13, 0.2]) for (const power of [0.3, 0.5, 0.7, 0.85, 1]) { const a = aimFor(w, me, yaw, pitch), q = fire(w, id, a.yaw, a.pitch, power, arm.id, r, true); if (!q) continue; const miss = Math.hypot(q.x - foe.x, q.z - foe.z); if (!best || miss < best.miss) best = { ...a, power, miss }; }
-    if ((!best || best.miss > 14) && me.gold >= weapon('hop').cost) return { yaw: me.yaw, pitch: me.pitch, power: 0, w: 'hop' };
-    if (!best || best.miss > 14) {      // no gold to get away: the treasure in here
-      const gold = w.chests.filter(c => w.inside(c.x, c.z, w.at(c.x, c.z))).sort((a, b) => Math.hypot(a.x - me.x, a.z - me.z) - Math.hypot(b.x - me.x, b.z - me.z)).find(c => Math.hypot(c.x - me.x, c.z - me.z) > 5);
-      if (gold) for (const pitch of [-0.2, -0.05, 0.1, 0.25]) for (let power = 0; power < 0.5; power += 0.05) { const a = aimFor(w, me, Math.atan2(gold.x - me.x, gold.z - me.z), pitch), q = fire(w, id, a.yaw, a.pitch, power, WEAPONS[0].id, r, true); if (!q) continue; const miss = Math.hypot(q.x - gold.x, q.z - gold.z); if (miss < 3 && (!best || best.miss > miss)) best = { ...a, power, miss }; }
+  const me = w.players.find(p => p.id === id), up = w.up(), foes = up.filter(p => p.team !== me.team), bot = BOTS[skill], within = p => w.inside(p.x, p.z, p.y), far = (a, b = me) => Math.hypot(a.x - b.x, a.z - b.z), to = (a, b = me) => Math.atan2(a.x - b.x, a.z - b.z); if (!foes.length) return null;
+  const aim = (yaw, pitch, power, arm) => { const a = aimFor(w, me, yaw, pitch), q = fire(w, id, a.yaw, a.pitch, power, arm.id, r, true); return q && { yaw: a.yaw, pitch: a.pitch, power, x: q.x, y: q.y, z: q.z }; }, does = (a, arm) => ({ yaw: round(a.yaw), pitch: round(a.pitch), power: Math.round((a.power || 0) * 1000) / 1000, w: arm });
+  const has = id => me.gold >= weapon(id).cost, BALL = WEAPONS[0], near = foes.slice().sort((a, b) => far(a) - far(b)), caved = within(me);
+  /** Whether a shot that lands there would hurt its own side more than it is worth. */
+  const own = (q, arm) => up.some(p => p.team === me.team && Math.hypot(p.x - q.x, p.y - q.y, p.z - q.z) < (arm.blast || 4) + 1);
+  /** Lets the turn go by: a cannonball to where nobody is. */
+  const pass = () => { let best = null, room = -1; for (let n = 0; n < 14; n++) { const a = aim(r() * 6.283, 0.2 + r() * 0.8, 0.2 + r() * 0.8, BALL); if (!a) continue; const d = Math.min(...up.map(p => Math.hypot(p.x - a.x, p.z - a.z))); if (d > room) { room = d; best = a; } } return best && room > 6 ? does(best, 'ball') : null; };
+  if (me.hp < 45 && has('rum') && r() < (skill ? 0.6 : 0.25)) return does(me, 'rum');
+  if (r() < bot.lazy) { const a = pass(); if (a) return a; }
+  // Someone has it in plain sight: a hill in between, close by.
+  const eye = near.find(p => w.sees(p, me)); if (eye && far(eye) > 24 && has('mound') && r() < bot.wall * (me.hp < 60 ? 2.5 : 1)) { let best = null; for (const pitch of [-0.3, -0.15, 0, 0.9, 1.2, 1.35]) for (const power of [0, 0.08, 0.16]) { const a = aim(to(eye), pitch, power, weapon('mound')); if (!a) continue; const off = Math.abs(far(a) - 10); if (w.liquid(a.x, a.z) == null && off < 3 && (!best || off < best.off)) best = { ...a, off }; } if (best) return does(best, 'mound'); }
+  let foe = r() < 0.7 ? near[0] : near[Math.floor(r() * near.length)];
+  const rich = WEAPONS.filter(a => ['cross', 'bounce', 'keg', 'rocket', 'drill', 'broad'].includes(a.id) && a.cost <= me.gold), apart = within(foe) && !caved; let arm = rich.length && r() < bot.arms ? rich[Math.floor(r() * rich.length)] : BALL, best = null; const good = 14, goal = foe;
+  if (apart && has('drill')) arm = weapon('drill');      // goes through the roof of the cave
+  else if (apart) { const c = w.chests.filter(c => !w.slab(c.x, c.z) && far(c) > 8).sort((a, b) => far(a) - far(b))[0]; if (c) foe = c; arm = BALL; }      // gold for a drill first
+  const keep = a => { if (!a || own(a, arm)) return; const miss = far(a, foe); if (!best || miss < best.miss) best = { ...a, miss }; };
+  if (caved) {      // straight at someone, or out of one of the ways. If nothing comes near: away from here
+    const d = w.den, out = d.ways.map(a => to({ x: d.x + Math.sin(a) * 50, z: d.z + Math.cos(a) * 50 }));
+    for (const yaw of [to(foe), ...out, ...out.map(a => a - 0.06), ...out.map(a => a + 0.06)]) for (const pitch of [0, 0.06, 0.13, 0.2]) for (const power of [0.3, 0.5, 0.7, 0.85, 1]) keep(aim(yaw, pitch, power, arm));
+    if (!best || best.miss > good) {
+      if (has('warp') && (!has('hop') || r() < 0.7)) {      // rides its own ball out of the cave, the way that ends nearest to someone
+        let way = null; for (const yaw of out) for (const pitch of [0.03, 0.09, 0.15, 0.21]) for (const power of [0.5, 0.65, 0.8, 1]) { const a = aim(yaw, pitch, power, weapon('warp')); if (!a || w.slab(a.x, a.z) || w.liquid(a.x, a.z) != null || w.at(a.x, a.z) < 1.5 || w.normal(a.x, a.z).y < 0.75 || far(a) < 30) continue; const n = Math.abs(far(a, goal) - 40); if (!way || n < way.n) way = { ...a, n }; } if (way) return does(way, 'warp');
+      }
+      if (has('hop')) return does(me, 'hop');
+      const gold = w.chests.filter(c => w.inside(c.x, c.z, w.at(c.x, c.z)) && far(c) > 5).sort((a, b) => far(a) - far(b))[0]; best = null; arm = BALL;      // no gold to get away: the treasure in here
+      if (gold) { foe = gold; for (const pitch of [-0.2, -0.05, 0.1, 0.25]) for (let power = 0; power < 0.5; power += 0.05) keep(aim(to(gold), pitch, power, arm)); }
     }
-  } else
-  for (const pitch of arm.kind === 'rocket' ? [0.15, 0.35, 0.6] : [0.75, 1, 0.5, 1.2]) {
-    let yaw = Math.atan2(foe.x - me.x, foe.z - me.z), power = 0.5, step = 0.25; const want = Math.hypot(foe.x - me.x, foe.z - me.z);
-    for (let n = 0; n < 14; n++) {
-      const a = aimFor(w, me, yaw, pitch), d = fire(w, id, a.yaw, a.pitch, power, arm.id, r, true); if (!d) break;
-      const miss = Math.hypot(d.x - foe.x, d.z - foe.z); if (!best || miss < best.miss) best = { ...a, power, miss };
-      yaw += Math.atan2(Math.sin(Math.atan2(foe.x - me.x, foe.z - me.z) - Math.atan2(d.x - me.x, d.z - me.z)), Math.cos(Math.atan2(foe.x - me.x, foe.z - me.z) - Math.atan2(d.x - me.x, d.z - me.z)));
-      power = Math.max(0, Math.min(1, power + (Math.hypot(d.x - me.x, d.z - me.z) < want ? step : -step))); step *= 0.62;
-    }
+  } else for (const pitch of arm.kind === 'rocket' ? [0.15, 0.35, 0.6] : [0.75, 1, 0.5, 1.2]) {
+    let yaw = to(foe), power = 0.5, step = 0.25; const want = far(foe);
+    for (let n = 0; n < 14; n++) { const a = aim(yaw, pitch, power, arm); if (!a) break; keep(a); const turn = to(foe) - to(a); yaw += Math.atan2(Math.sin(turn), Math.cos(turn)); power = Math.max(0, Math.min(1, power + (far(a) < want ? step : -step))); step *= 0.62; }
     if (best && best.miss < 2) break;
   }
-  if (!best) return null;
-  const off = [0.16, 0.08, 0.03][skill] / (1 + tries * 0.5), g = () => (r() + r() + r() - 1.5) / 1.5;
-  return { yaw: round(best.yaw + g() * off), pitch: round(best.pitch), power: Math.round(Math.max(0, Math.min(1, best.power + g() * off * 0.7)) * 1000) / 1000, w: arm.id };
+  if (!caved && (!best || best.miss > good)) {      // a mountain in between: to somewhere better, or the nearest treasure to pay for that
+    if (has('warp') && (!has('hop') || r() < 0.5)) { let way = null; for (let n = 0; n < 30; n++) { const a = aim(r() * 6.283, 0.3 + r() * 0.7, 0.4 + r() * 0.6, weapon('warp')); if (!a || w.slab(a.x, a.z) || w.liquid(a.x, a.z) != null || w.at(a.x, a.z) < 1.5 || w.normal(a.x, a.z).y < 0.75 || far(a) < 20 || Math.abs(a.x) > w.HALF - 8 || Math.abs(a.z) > w.HALF - 8) continue; const d = Math.abs(far(a, goal) - 45) + (w.sees({ x: a.x, z: a.z, y: w.at(a.x, a.z) }, goal) ? 0 : 20); if (!way || d < way.d) way = { ...a, d }; } if (way) return does(way, 'warp'); }
+    if (has('hop')) return does(me, 'hop');
+    best = null; arm = BALL; for (const c of w.chests.filter(c => !w.slab(c.x, c.z) && far(c) > 8).sort((a, b) => far(a) - far(b)).slice(0, 2)) { foe = c; for (const pitch of [0.4, 0.8]) for (let power = 0; power < 0.9; power += 0.06) keep(aim(to(c), pitch, power, arm)); if (best && best.miss < 3) break; best = null; }
+  }
+  if (!best || best.miss > good) { const a = pass(); if (a) return a; if (!best) return null; }      // nothing comes near anyone: better to keep the gold
+  const off = bot.off / (1 + tries * bot.learn), g = () => (r() + r() + r() - 1.5) / 1.5;
+  return does({ yaw: best.yaw + g() * off, pitch: best.pitch, power: Math.max(0, Math.min(1, best.power + g() * off * 0.7)) }, arm.id);
 }
 
 // The slot machine for whoever is watching, played with the gold of the match.
