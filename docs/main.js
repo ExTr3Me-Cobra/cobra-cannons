@@ -1,14 +1,15 @@
 // The screens, the controls, and what each device does with what the host tells it.
-import { machine } from './slots.js?v=2701010459';
-import { WEAPONS, INSTANT, weapon, MAPS, MEDIUM, SKIES, COLORS, GUIDES, path, newMatch, unpack, MAX_PITCH, lowest, points } from './sim.js?v=2701010459';
-import { note, pic, vitals, send as sendLog, on as logOn, setOn as setLog, BUILD } from './diag.js?v=2701010459';
-import { keepAwake, awakeState } from './awake.js?v=2701010459';
-import { freshen, newer, fetched, moveTo, settled, carry, carried } from './update.js?v=2701010459';
-import { View } from './view.js?v=2701010459';
-import { Host } from './host.js?v=2701010459';
-import { isPrivate, roomName, opens, HostRoom, joinRoom, takeLink, openRooms, sweepLeft, signIn, signedIn, who, invite, hasKey, canOnline, device, VERSION } from './net.js?v=2701010459';
-import { fill, inApp, ios, needsHome, addHome, keepInvite, keptInvite } from './home.js?v=2701010459';
-import { play as sound, wake, muted, setMuted, music, setMusic, theme, inMatch, tuneState } from './sound.js?v=2701010459';
+import { machine } from './slots.js?v=2701010503';
+import { WEAPONS, INSTANT, weapon, MAPS, MEDIUM, SKIES, COLORS, GUIDES, path, newMatch, unpack, MAX_PITCH, lowest, points } from './sim.js?v=2701010503';
+import { note, pic, vitals, send as sendLog, on as logOn, setOn as setLog, BUILD } from './diag.js?v=2701010503';
+import { keepAwake, awakeState } from './awake.js?v=2701010503';
+import { freshen, newer, fetched, moveTo, settled, carry, carried } from './update.js?v=2701010503';
+import { View } from './view.js?v=2701010503';
+import { Host } from './host.js?v=2701010503';
+import { isPrivate, roomName, opens, HostRoom, joinRoom, takeLink, openRooms, sweepLeft, signIn, signedIn, who, invite, hasKey, canOnline, device, VERSION } from './net.js?v=2701010503';
+import { skinStart } from './skin.js?v=2701010503';
+import { fill, inApp, ios, needsHome, addHome, keepInvite, keptInvite } from './home.js?v=2701010503';
+import { play as sound, wake, muted, setMuted, music, setMusic, theme, inMatch, tuneState } from './sound.js?v=2701010503';
 
 const $ = id => document.getElementById(id), el = (tag, text, cls) => { const e = document.createElement(tag); if (text != null) e.textContent = text; if (cls) e.className = cls; return e; };
 const SCREENS = ['home', 'menu', 'sign', 'online', 'list', 'lobby', 'hud', 'over', 'ask'], show = id => { for (const s of SCREENS) $(s).hidden = s !== id; $('arms').hidden = $('locked').hidden = true; };
@@ -281,7 +282,7 @@ function frame(now) {
     if (G.state === 'aim') { const t = (d => Math.abs(d) + (d < 0 ? '° down' : '° up'))(degOf(G.yaw, G.pitch)) + (INSTANT.has(weapon(G.arm).kind) ? '' : ', ' + Math.round(G.power * 100) + '% power') + (G.lastDeg != null ? '\nlast shot ' + G.lastDeg + '°, ' + Math.round(G.last * 100) + '%' : ''); if (t !== degWas) $('deg').textContent = degWas = t; }
     guide();
     const left = G.turn ? Math.max(0, Math.ceil((G.ends - Date.now()) / 1000)) : -1; if (left !== clockWas) { clockWas = left; $('clock').textContent = left + ' s'; $('clock').style.visibility = left < 0 ? 'hidden' : ''; $('clock').style.color = left < 11 ? '#ff9a8a' : ''; if (G.state === 'aim' && left < 6 && left > 0) sound.tick(); if (left === 0 && G.state === 'aim') { G.state = 'wait'; controls(); banner('Too slow!'); } }
-    const { x, z } = G.w.wind; $('wind').lastElementChild.textContent = Math.round(Math.hypot(x, z) * 10); view.drawMap($('map').firstChild, G.turn);
+    const { x, z } = G.w.wind; $('wind').querySelector('span').textContent = Math.round(Math.hypot(x, z) * 10); view.drawMap($('map').firstChild, G.turn);
   }
   const live = !!G && !!room && !$('hud').hidden; slots.frame(live && (G.state === 'wait' && !!G.turn && G.turn !== room.me || G.state === 'show' && G.by !== room.me), live); { const on = live && slots.open && G.state === 'aim'; if ($('yours').hidden === on) $('yours').hidden = !on; }
   view.magnify = G && G.state === 'aim' && !view.sights ? pinched : 1;
@@ -291,7 +292,7 @@ addEventListener('pagehide', () => { if (!moving && room && room.net) room.net.c
 document.fonts && document.fonts.load('30px "Lilita One"').then(() => { if (G) G.w.players.forEach(p => view.tag(p)); }).catch(() => {});
 
 const whole = () => { const d = fill(); if (d !== (view.more || 0)) { view.more = d; view.fit(); note('phone', 'the page is ' + d + ' shorter than the screen'); } }; whole(); for (const t of ['resize', 'pageshow', 'orientationchange']) addEventListener(t, whole);
-shownMap = 'coveday'; view.open(newMatch(7, 'cove', [])); requestAnimationFrame(frame);
+skinStart(); shownMap = 'coveday'; view.open(newMatch(7, 'cove', [])); requestAnimationFrame(frame);
 if (/^(localhost|127\.)/.test(location.hostname)) window.game = { view, slots, solo, prepare, get G() { return G; }, get room() { return room; }, tuneState };      // for the tests
 if (inApp() && !ios) wake();      // on Android a game on the Home Screen may play at once; an iPhone wants a tap first
 const left = carried(); note('ready', BUILD); sweepLeft(left && left.net ? left.net.dir : '').catch(e => note('room', e)); let quiet = 0, quietSaid = false; vitals(() => { const g = G, k = g && g.state; if (g && !$('hud').hidden && (k === 'wait' || k === 'show' || k === 'sent')) { if ((quiet += 5) >= 70 && !quietSaid) { quietSaid = true; note('stuck', 'nothing to do for ' + quiet + ' s in state ' + k); } } else { quiet = 0; quietSaid = false; } return { state: k, turn: g && g.turn, cam: view.mode, run: view.run && Math.round(view.run.t * 10) / 10, queue: queue.length, calls: view.gl.info.render.calls, sharp: view.sharp, shadow: view.sun.castShadow, awake: awakeState(), sound: tuneState(), muted, music, room: room && room.code }; });
