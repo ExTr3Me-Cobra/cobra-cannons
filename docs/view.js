@@ -1,7 +1,7 @@
 // Draws the island, the sea, the cannons and the explosions, and shows the list of events the host sends (see sim.js).
 import * as T from './lib/three.js?h=865732442';
-import { N, SIZE, CELL, HALF, COLORS, heading, rng, INSTANT, weapon, kill, KILL_S } from './sim.js?v=2701010322';
-import { play as sound } from './sound.js?v=2701010322';
+import { N, SIZE, CELL, HALF, COLORS, heading, rng, INSTANT, weapon, kill, KILL_S } from './sim.js?v=2701010331';
+import { play as sound } from './sound.js?v=2701010331';
 
 // The three kinds of weather: the sky from top to horizon, the three layers of a cloud, the haze, the light, and the sea (shallow, deep).
 const LOOKS = {
@@ -148,13 +148,14 @@ export class View {
     for (const [z, r] of [[-0.62, 0.6], [0.15, 0.57], [1.05, 0.46]]) add(arm, new T.TorusGeometry(r, 0.065, 8, 22), gold, 0, 0, z); add(arm, new T.SphereGeometry(0.2, 10, 8), gold, 0, 0, -1.3); const pin = add(arm, new T.CylinderGeometry(0.17, 0.17, 1.5, 10), gold); pin.rotation.z = Math.PI / 2;
     arm.position.y = 1.3; base.add(arm); g.add(base);
     const shell = new T.Mesh(new T.SphereGeometry(2.3, 20, 14), new T.MeshPhongMaterial({ color: 0x59f0a0, transparent: true, opacity: 0.28, shininess: 120, depthWrite: false })); shell.position.y = 1; shell.visible = !!p.shield; shell.renderOrder = 2; g.add(shell);
-    const tag = new T.Sprite(new T.SpriteMaterial({ map: new T.CanvasTexture(paint(256, 80, () => {})), transparent: true, depthTest: false, fog: false, sizeAttenuation: false })); tag.material.map.colorSpace = T.SRGBColorSpace; tag.position.y = 3.6; tag.scale.set(0.2, 0.0625, 1); tag.renderOrder = 5; g.add(tag);
+    const tag = new T.Sprite(new T.SpriteMaterial({ map: new T.CanvasTexture(paint(64, 64, () => {})), transparent: true, depthTest: false, fog: false, sizeAttenuation: false })); tag.material.map.colorSpace = T.SRGBColorSpace; tag.position.y = 2.9; tag.scale.set(0.03, 0.03, 1); tag.renderOrder = 5; g.add(tag);
     this.stage.add(g); const c = { g, base, arm, tag, shell, yaw: p.yaw, pitch: p.pitch, x: p.x, y: p.y, z: p.z, kick: 0, gone: p.lives <= 0 }; this.cannons.set(p.id, c); this.tag(p); return c;
   }
+  /** A dot in the player's color over the cannon. Name and health are only at the top left, so they do not hide where a shot goes. */
   tag(p) {
-    const c = this.cannons.get(p.id); if (!c) return; const m = c.tag.material.map, g = m.image.getContext('2d'); g.clearRect(0, 0, 256, 80);
-    g.font = '700 34px "Lilita One", system-ui, sans-serif'; g.textAlign = 'center'; g.lineWidth = 7; g.strokeStyle = 'rgba(20,24,40,.9)'; g.lineJoin = 'round'; g.strokeText(p.name, 128, 36, 240); g.fillStyle = this.teams ? p.team ? '#a9d8ff' : '#ffb3b3' : '#fff'; g.fillText(p.name, 128, 36, 240);
-    g.fillStyle = 'rgba(20,24,40,.9)'; g.fillRect(48, 50, 160, 18); g.fillStyle = p.hp > 50 ? '#5fe36b' : p.hp > 25 ? '#ffc52e' : '#ff4d4d'; g.fillRect(51, 53, 154 * p.hp / 100, 12); m.needsUpdate = true; c.shell.visible = !!p.shield; c.gone = p.lives <= 0 || !!p.down;
+    const c = this.cannons.get(p.id); if (!c) return; const m = c.tag.material.map, g = m.image.getContext('2d'); g.clearRect(0, 0, 64, 64);
+    for (const [size, color] of [[28, 'rgba(20,24,40,.9)'], [25, this.teams ? p.team ? '#a9d8ff' : '#ffb3b3' : '#fff'], [19, COLORS[p.color]]]) { g.fillStyle = color; g.beginPath(); g.arc(32, 32, size, 0, 7); g.fill(); }
+    m.needsUpdate = true; c.shell.visible = !!p.shield; c.gone = p.lives <= 0 || !!p.down;
   }
   setChests() {
     const w = this.w; if (!this.chests) return;
@@ -236,7 +237,7 @@ export class View {
     if (this.w) for (const p of this.w.players) {
       const c = this.cannons.get(p.id); if (c.toYaw != null) { c.yaw = turnTo(c.yaw, c.toYaw, Math.min(1, dt * 14)); c.pitch = mix(c.pitch, c.toPitch, Math.min(1, dt * 14)); }
       if (c.y > p.y + 0.02) { c.fall = (c.fall || 0) + 22 * dt; c.y = Math.max(p.y, c.y - c.fall * dt); } else { c.fall = 0; c.y = mix(c.y, p.y, Math.min(1, dt * 8)); } c.kick = Math.max(0, c.kick - dt * 3); c.g.visible = !c.gone; if (p.lives > 0 && p.hp > 0) c.gone = false;
-      const n = this.w.normal(c.x, c.z); c.g.position.set(c.x, c.y, c.z); c.g.rotation.set(Math.atan2(n.z, n.y) * 0.7, 0, -Math.atan2(n.x, n.y) * 0.7); c.base.rotation.y = c.yaw; c.arm.rotation.x = -c.pitch; c.arm.position.z = -0.55 * c.kick * c.kick; c.tag.visible = !(this.mode === 'aim' && this.focus === p.id);
+      const n = this.w.normal(c.x, c.z); c.g.position.set(c.x, c.y, c.z); c.g.rotation.set(Math.atan2(n.z, n.y) * 0.7, 0, -Math.atan2(n.x, n.y) * 0.7); c.base.rotation.y = c.yaw; c.arm.rotation.x = -c.pitch; c.arm.position.z = -0.55 * c.kick * c.kick; c.tag.visible = !(this.mode === 'aim' && this.focus === p.id); { const beat = Math.sin(this.time * 4 + p.color); c.tag.scale.setScalar(0.028 + 0.005 * beat); c.tag.position.y = 2.9 + 0.15 * beat; }
     }
     for (const b of this.bits) { b.age += dt; const f = b.age / b.life, s = b.s; if (f >= 1) { s.visible = false; continue; } b.vy -= b.g * dt; if (!b.g) { const k = 1 - 1.8 * dt; b.vx *= k; b.vy *= k; b.vz *= k; } s.position.x += b.vx * dt; s.position.y += b.vy * dt; s.position.z += b.vz * dt; s.scale.setScalar(mix(b.a, b.b, Math.sqrt(f))); s.material.opacity = (b.g ? Math.min(1, 3 - 3 * f) : 1 - f * f) * Math.max(0, Math.min(1, (s.position.distanceTo(this.eye) - s.scale.x * 0.6) / 7));      // thin right at the camera, so smoke never fills the screen
       if (b.c2 !== b.c) s.material.color.set(b.c).lerp((this.tint ||= new T.Color()).set(b.c2), Math.min(1, f * 1.6)); }

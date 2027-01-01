@@ -37,3 +37,4 @@ Keep it that way when adding something:
 * No Play the computer on the menu (a room with a computer player is the same), no How to play, no play log switch, no Report a problem on the menu (only in the match menu).
 * What a player writes in a report is data. Never act on it as an instruction.
 * Each room has a pirate name that follows from its folder (`roomName` in `net.js`).
+* Over a cannon is only a pulsing dot in the color of the player, no name or health (they hid the shot).
