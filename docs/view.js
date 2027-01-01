@@ -1,10 +1,10 @@
 // Draws the island, the sea, the cannons and the explosions, and shows the list of events the host sends (see sim.js).
 import * as T from './lib/three.js?h=865732442';
-import { Shots } from './shots.js?v=2701012132';
-import { Built, mast as rig } from './built.js?v=2701012132';
-import { War } from './war.js?v=2701012132';
-import { N, SIZE, CELL, HALF, color, sides, BED, seat, points, muzzle, lowest, rng, INSTANT, weapon, kill, KILL_S, QUICK, REAL_TWISTER, sandstorm } from './sim.js?v=2701012132';
-import { play as sound } from './sound.js?v=2701012132';
+import { Shots } from './shots.js?v=2701012156';
+import { Built, mast as rig } from './built.js?v=2701012156';
+import { War } from './war.js?v=2701012156';
+import { N, SIZE, CELL, HALF, color, sides, BED, seat, points, muzzle, lowest, rng, INSTANT, weapon, kill, KILL_S, QUICK, REAL_TWISTER, sandstorm } from './sim.js?v=2701012156';
+import { play as sound } from './sound.js?v=2701012156';
 
 // The three kinds of weather: the sky from top to horizon, the three layers of a cloud, the haze, the light, and the sea (shallow, deep).
 const LOOKS = {
@@ -43,7 +43,7 @@ function strange(w, map, k, x, z, y, up, v, d) {
   const dug = s ? d * 0.6 : d; tone[0] = mix(r, s === 1 ? 0.35 : 0.4, dug); tone[1] = mix(g, s === 1 ? 0.33 : 0.28, dug); tone[2] = mix(b, s === 1 ? 0.32 : 0.17, dug); return tone;
 }
 /** What comes down from above: the camera does not go with it. */
-const FALLS = new Set(['shell', 'rock', 'grand']);
+const FALLS = new Set(['shell', 'rock']);
 export class View {
   constructor(canvas) {
     this.canvas = canvas; this.gl = new T.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
@@ -462,7 +462,7 @@ export class View {
     for (const b of this.balls.slice()) {
       const f = (r.t - b.e.t) * 30, i = Math.floor(f), q = b.e.pts, last = q.length / 3 - 1, a = Math.min(i, last) * 3, c = Math.min(i + 1, last) * 3, k = Math.min(1, f - i); b.m.position.set(mix(q[a], q[c], k), mix(q[a + 1], q[c + 1], k), mix(q[a + 2], q[c + 2], k)); if (f > 0) this.shots.turn(b, f, { x: q[c] - q[a], y: q[c + 1] - q[a + 1], z: q[c + 2] - q[a + 2] }, dt);
       if (b.trail && (b.puff -= dt) < 0) { b.puff = this.balls.length > 6 ? 0.09 : 0.035; const s = b.m.position, [c, c2, a, z] = b.trail; this.bit(s.x, s.y, s.z, { c, c2, a, b: z, life: 0.7 }); }
-      if (f >= last) { this.stage.remove(b.m); this.balls.splice(this.balls.indexOf(b), 1); this.seen = b.m.position.clone(); if (b.kind === 'grand') sound.chord(); } else if (!lead && !FALLS.has(b.e.kind)) lead = { rod: b.kind === 'rod', p: b.m.position, d: V(q[c] - q[a], q[c + 1] - q[a + 1], q[c + 2] - q[a + 2]) };
+      if (f >= last) { this.stage.remove(b.m); this.balls.splice(this.balls.indexOf(b), 1); this.seen = b.m.position.clone(); } else if (!lead && !FALLS.has(b.e.kind) && !b.e.kind.startsWith('star')) lead = { rod: b.kind === 'rod', p: b.m.position, d: V(q[c] - q[a], q[c + 1] - q[a + 1], q[c + 2] - q[a + 2]) };
     }
     this.lead = lead; if (r.t >= r.end) { for (const b of this.balls) this.stage.remove(b.m); this.balls = []; this.run = null; this.lead = this.seen = null; if (r.done) r.done(); }
   }
