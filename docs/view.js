@@ -1,8 +1,8 @@
 // Draws the island, the sea, the cannons and the explosions, and shows the list of events the host sends (see sim.js).
 import * as T from './lib/three.js?h=865732442';
-import { Built, mast as rig } from './built.js?v=2701011846';
-import { N, SIZE, CELL, HALF, color, sides, BED, seat, points, muzzle, lowest, rng, INSTANT, weapon, kill, KILL_S, QUICK, REAL_TWISTER, sandstorm } from './sim.js?v=2701011846';
-import { play as sound } from './sound.js?v=2701011846';
+import { Built, mast as rig } from './built.js?v=2701011908';
+import { N, SIZE, CELL, HALF, color, sides, BED, seat, points, muzzle, lowest, rng, INSTANT, weapon, kill, KILL_S, QUICK, REAL_TWISTER, sandstorm } from './sim.js?v=2701011908';
+import { play as sound } from './sound.js?v=2701011908';
 
 // The three kinds of weather: the sky from top to horizon, the three layers of a cloud, the haze, the light, and the sea (shallow, deep).
 const LOOKS = {
@@ -16,7 +16,7 @@ const turnTo = (a, b, f) => a + Math.atan2(Math.sin(b - a), Math.cos(b - a)) * f
 
 const ODD = new Set(['tide', 'wreck', 'fort', 'twister']);
 /** The colors of the snowy map: snow, bluer in the low places, grey rock where it is too steep for it, shingle by the sea. And of the cave in it. */
-const LAYER = [0.04, -0.04, 0, -0.07], tone = [0, 0, 0];
+const paint3 = [0, 0, 0], LAYER = [0.04, -0.04, 0, -0.07], tone = [0, 0, 0];
 function snowy(y, up, v, d) {
   const shore = clamp((y - 0.5 - v * 0.5) / 0.9, 0, 1), cold = clamp((y - 1) / 9, 0, 1), steep = clamp((0.73 + v * 0.05 - up) / 0.09, 0, 1), layer = LAYER[((Math.floor(y * 0.8 + v) % 4) + 4) % 4];
   tone[0] = mix(mix(mix(0.52, mix(0.84, 0.97, cold), shore), 0.40 + layer, steep), 0.45, d); tone[1] = mix(mix(mix(0.56, mix(0.91, 0.98, cold), shore), 0.43 + layer, steep), 0.36, d); tone[2] = mix(mix(mix(0.62, 1, shore), 0.52 + layer, steep), 0.33, d); return tone;
@@ -189,7 +189,7 @@ export class View {
     for (const [name, a, n] of [['position', at, 3], ['normal', new Float32Array(N * N * 3), 3], ['color', new Float32Array(N * N * 3), 3], ['uv', uv, 2]]) geo.setAttribute(name, new T.BufferAttribute(a, n));
     const grain = new T.CanvasTexture(paint(128, 128, g => { const r = rng(4); g.fillStyle = '#e9e9e9'; g.fillRect(0, 0, 128, 128); for (let i = 0; i < 1500; i++) { const v = 200 + r() * 55 | 0; g.fillStyle = `rgb(${v},${v},${v})`; g.fillRect(r() * 128, r() * 128, 1 + r() * 3, 1 + r() * 5); } })); grain.wrapS = grain.wrapT = T.RepeatWrapping; grain.repeat.set(26 * SIZE / 128, 26 * SIZE / 128); grain.colorSpace = T.SRGBColorSpace;
     // In square pieces that share the same points, so what is out of sight is not drawn: the biggest map has 350,000 triangles.
-    const skinOf = new T.MeshLambertMaterial({ vertexColors: true, map: grain }), PART = 60; this.land = new T.Group(); this.stage.add(this.land);
+    const skinOf = new T.MeshLambertMaterial({ vertexColors: true, map: grain }), both = this.both = new T.MeshLambertMaterial({ vertexColors: true, map: grain, side: T.DoubleSide }), PART = 60; this.land = new T.Group(); this.stage.add(this.land);
     for (let z = 0; z < N - 1; z += PART) for (let x = 0; x < N - 1; x += PART) {
       const w1 = Math.min(PART, N - 1 - x), h1 = Math.min(PART, N - 1 - z), list = new Uint32Array(w1 * h1 * 6); let q = 0; for (let j = z; j < z + h1; j++) for (let i = x; i < x + w1; i++) { const a = j * N + i, b = a + N; list[q++] = a; list[q++] = b; list[q++] = a + 1; list[q++] = b; list[q++] = b + 1; list[q++] = a + 1; }
       const g = new T.BufferGeometry(); for (const name of ['position', 'normal', 'color', 'uv']) g.setAttribute(name, geo.attributes[name]); g.setIndex(new T.BufferAttribute(list, 1)); g.boundingSphere = { center: V((x + w1 / 2) * CELL - SIZE / 2, 18, (z + h1 / 2) * CELL - SIZE / 2), radius: Math.hypot(PART * CELL * 0.71, 55) }; const m = new T.Mesh(g, skinOf); m.receiveShadow = m.castShadow = true; this.land.add(m);
@@ -241,17 +241,10 @@ export class View {
   setKegs() { const o = new T.Object3D(), w = this.w; if (!this.kegs) return; w.kegs.forEach((k, i) => { const y = w.at(k.x, k.z); o.position.set(k.x, y + 0.85, k.z); o.rotation.y = i * 2.1; o.scale.setScalar(k.up && y > -0.5 ? 1 : 0); o.updateMatrix(); for (const m of this.kegs) m.setMatrixAt(i, o.matrix); }); for (const m of this.kegs) m.instanceMatrix.needsUpdate = true; }
 
   /** What had nothing left to stand on comes down: splinters, or rock and snow. */
-  #crash(fell) { sound.rumble(); for (let i = 0; i < Math.min(60, fell.length * 2); i++) { const f = fell[Math.random() * fell.length | 0], k = i % 3; this.bit(f.x + Math.random() - 0.5, f.y - Math.random() * 0.6, f.z + Math.random() - 0.5, { c: f.wood ? ['#8a6240', '#5f4029', '#b58a5c'][k] : ['#8b97a5', '#eef6ff', '#6d7884'][k], look: k ? 'hard' : 'soft', a: 0.35 + Math.random() * 0.5, b: k ? 0.3 : 1.8, life: 1.2, g: 14, vx: (Math.random() - 0.5) * 4, vy: Math.random() * 2, vz: (Math.random() - 0.5) * 4 }); } }
-  /** The ground as it is now. e: only what this change to it touched. */
-  ground(e) {
-    const part = e && e.r && !this.rise && this.w.N > 161; this.rise = null;
-    const w = this.w, { N, parts, from } = w, kind = (parts || [{ map: w.map, x: 0, z: 0 }]).map(p => ({ ...p, desert: p.map === 'desert', frost: p.map === 'frost', odd: ODD.has(p.map) })), pos = this.geo.attributes.position, nor = this.geo.attributes.normal, col = this.geo.attributes.color, h = w.h;
-    const lo = v => part ? Math.max(0, Math.floor((v - e.r + w.HALF) / CELL) - 4) : 0, hi = v => part ? Math.min(N, Math.ceil((v + e.r + w.HALF) / CELL) + 5) : N, j0 = lo(part && e.z), j1 = hi(part && e.z), i0 = lo(part && e.x), i1 = hi(part && e.x);
-    const roof = w.roof, seen = w.deck ? this.built.under(h) : null;      /* under a whole ship: the sea floor, as the ship itself is made of boards */
-    for (let j = j0; j < j1; j++) for (let i = i0; i < i1; i++) {
-      const k = j * N + i, y = seen ? seen(k) : h[k]; pos.array[k * 3 + 1] = y;
-      const inn = roof && roof[k], tall = roof && !inn ? n => roof[n] && y > w.under[n] - 1 ? w.over[n] : h[n] : seen || (n => h[n]); const nx = tall(i ? k - 1 : k) - tall(i < N - 1 ? k + 1 : k), nz = tall(j ? k - N : k) - tall(j < N - 1 ? k + N : k), l = 1 / Math.sqrt(nx * nx + nz * nz + 4 * CELL * CELL), up = 2 * CELL * l; nor.array[k * 3] = nx * l; nor.array[k * 3 + 1] = up; nor.array[k * 3 + 2] = nz * l;
-      const v = ((i * 7919 + j * 104729) % 13) / 13, grass = clamp((y - 1 - v * 0.5) / 0.7, 0, 1), rock = clamp((0.8 - up) / 0.12, 0, 1), high = clamp((y - 6) / 8, 0, 1), d = w.dirt[k], own = kind[parts ? from[k] : 0];
+  #crash(fell) { sound.rumble(); for (let i = 0; i < Math.min(60, fell.length * 2); i++) { const f = fell[Math.random() * fell.length | 0], k = i % 3; this.bit(f.x + Math.random() - 0.5, f.y - Math.random() * 0.6, f.z + Math.random() - 0.5, { c: f.wood ? ['#8a6240', '#5f4029', '#b58a5c'][k] : (f.stone || this.w.map === 'frost' ? ['#8b97a5', '#eef6ff', '#6d7884'] : ['#7a5334', '#b99a72', '#5c3d25'])[k], look: k ? 'hard' : 'soft', a: 0.35 + Math.random() * 0.5, b: k ? 0.3 : 1.8, life: 1.2, g: 14, vx: (Math.random() - 0.5) * 4, vy: Math.random() * 2, vz: (Math.random() - 0.5) * 4 }); } }
+  /** The color of the land at spot k, at height y, up: how level it is there; inn: in the cave; d: how much it is dug up. */
+  #tone(own, k, i, j, y, up, inn, d) {
+    const w = this.w, v = ((i * 7919 + j * 104729) % 13) / 13, grass = clamp((y - 1 - v * 0.5) / 0.7, 0, 1), rock = clamp((0.8 - up) / 0.12, 0, 1), high = clamp((y - 6) / 8, 0, 1);
       let r = mix(0.93, mix(0.30, 0.52, high) + v * 0.05, grass), g = mix(0.78, mix(0.62, 0.66, high) + v * 0.05, grass), b = mix(0.47, mix(0.14, 0.2, high), grass);
       if (own.desert && !inn) {      // sand, darker up the dunes, green only by the water, and red rock in layers
         const x = i * CELL - w.HALF - own.x, z = j * CELL - w.HALF - own.z, green = clamp((26 - Math.sqrt(x * x + z * z) + v * 3) / 5, 0, 1) * clamp((y - 0.5) / 0.4, 0, 1), dune = clamp((y - 1.5) / 6, 0, 1), mesa = clamp((y - 9.5) / 2, 0, 1), layer = [0.06, -0.05, 0.02, -0.09][((Math.floor(y * 1.15 + v * 0.35) % 4) + 4) % 4], steep = clamp((0.74 - up) / 0.12, 0, 1);
@@ -261,13 +254,26 @@ export class View {
         [r, g, b] = inn ? cave(y, v, d) : snowy(y, up, v, d);
         if (w.ice[k] && !inn) { const x = i * CELL, z = j * CELL, crack = Math.min(Math.abs(Math.sin(x * 0.31 + Math.sin(z * 0.23) * 1.7)), Math.abs(Math.sin(z * 0.27 + Math.sin(x * 0.19 + 2) * 2))) < 0.07, hole = clamp((0.6 - y) / 0.5, 0, 1); r = mix(crack ? 0.9 : 0.55 + v * 0.05, 0.25, hole); g = mix(crack ? 0.97 : 0.82 + v * 0.03, 0.55, hole); b = mix(crack ? 1 : 0.94, 0.75, hole); }
       } else if (own.odd) { [r, g, b] = strange(w, own.map, k, i * CELL - w.HALF - own.x, j * CELL - w.HALF - own.z, y + w.sunk, up, v, d); } else { r = mix(r, 0.50 + v * 0.05, rock); g = mix(g, 0.42 + v * 0.04, rock); b = mix(b, 0.34, rock); r = mix(r, 0.42, d); g = mix(g, 0.27, d); b = mix(b, 0.15, d); } if (w.ash[k]) { const a = Math.min(1, w.ash[k]); r = mix(r, 0.2 + v * 0.07, a); g = mix(g, 0.17 + v * 0.05, a); b = mix(b, 0.18 + v * 0.05, a); }
+    paint3[0] = r; paint3[1] = g; paint3[2] = b; return paint3;
+  }
+  /** The ground as it is now. e: only what this change to it touched. */
+  ground(e) {
+    const part = e && e.r && !this.rise && this.w.N > 161; this.rise = null;
+    const w = this.w, { N, parts, from } = w, kind = (parts || [{ map: w.map, x: 0, z: 0 }]).map(p => ({ ...p, desert: p.map === 'desert', frost: p.map === 'frost', odd: ODD.has(p.map) })), pos = this.geo.attributes.position, nor = this.geo.attributes.normal, col = this.geo.attributes.color, h = w.h;
+    const lo = v => part ? Math.max(0, Math.floor((v - e.r + w.HALF) / CELL) - 4) : 0, hi = v => part ? Math.min(N, Math.ceil((v + e.r + w.HALF) / CELL) + 5) : N, j0 = lo(part && e.z), j1 = hi(part && e.z), i0 = lo(part && e.x), i1 = hi(part && e.x);
+    const roof = w.roof, seen = w.deck ? this.built.under(h) : null;      /* under a whole ship: the sea floor, as the ship itself is made of boards */
+    for (let j = j0; j < j1; j++) for (let i = i0; i < i1; i++) {
+      const k = j * N + i, y = seen ? seen(k) : h[k]; pos.array[k * 3 + 1] = y;
+      const inn = roof && roof[k] === 1, tall = roof && !roof[k] ? n => roof[n] && y > w.under[n] - 1 ? w.over[n] : h[n] : seen || (n => h[n]); const nx = tall(i ? k - 1 : k) - tall(i < N - 1 ? k + 1 : k), nz = tall(j ? k - N : k) - tall(j < N - 1 ? k + N : k), l = 1 / Math.sqrt(nx * nx + nz * nz + 4 * CELL * CELL), up = 2 * CELL * l; nor.array[k * 3] = nx * l; nor.array[k * 3 + 1] = up; nor.array[k * 3 + 2] = nz * l;
+      const d = w.dirt[k], own = kind[parts ? from[k] : 0];
+      let [r, g, b] = this.#tone(own, k, i, j, y, up, inn, d);
       if (w.mask) { const line = i % 5 === 0 || j % 5 === 0 ? 1 : 0, lit = 0.06 + clamp(y / 22, 0, 0.3); r = mix(0.03, 0.12, line); g = mix(lit + 0.08, 0.75, line); b = mix(0.06, 0.3, line); }      // what a guest sees of it in the room
       if (parts) {      // The Glitch: the seams between the pieces glow
         const n = from[k], seam = !inn && i && j && i < N - 1 && j < N - 1 && (from[k + 1] !== n || from[k + N] !== n), f = seam ? 0.75 : 0; r = mix(r * 0.9, 0.12, f); g = mix(g * 0.95, 1, f); b = mix(b * 0.9, 0.32, f);
       }
       col.array[k * 3] = r * r; col.array[k * 3 + 1] = g * g; col.array[k * 3 + 2] = b * b;
     }
-    const frame = this.gl.info.render.frame; if (!part) this.whole = frame; for (const a of [pos, nor, col]) { if (!part) a.clearUpdateRanges(); else if (this.whole !== frame) a.addUpdateRange(j0 * N * 3, (j1 - j0) * N * 3); a.needsUpdate = true; } this.deep.image.data.set(h); this.deep.needsUpdate = true; if (parts) this.#ocean(); this.#pools(); this.setPalms(); this.setKegs(); if (this.built) this.built.set(e); this.mapOld = true; this.setChests(); this.#roof(e);
+    const frame = this.gl.info.render.frame; if (!part) this.whole = frame; for (const a of [pos, nor, col]) { if (!part) a.clearUpdateRanges(); else if (this.whole !== frame) a.addUpdateRange(j0 * N * 3, (j1 - j0) * N * 3); a.needsUpdate = true; } this.deep.image.data.set(h); this.deep.needsUpdate = true; if (parts) this.#ocean(); this.#pools(); this.setPalms(); this.setKegs(); if (this.built) this.built.set(e); this.mapOld = true; this.setChests(); this.#roof(e); this.#shelf();
   }
   /** The mountain over the cave: its top, its under side, and the edge where it ends in the open. Made anew when a change touches it. */
   #roof(e) {
@@ -276,7 +282,7 @@ export class View {
     const put = (n, y, up, nx, ny, nz) => { const [x, z] = at(n), i = n % N, j = (n - i) / N, v = ((i * 7919 + j * 104729) % 13) / 13, c = up ? snowy(y, ny, v, w.dirt[n] && y < over[n] + 0.1 && roof[n] === 1 && w.dirt[n] > 0 ? w.dirt[n] * 0.5 : 0) : cave(y, v, 0); if (!up) { c[0] *= 1.25; c[1] *= 1.02; c[2] *= 1.5; }      /* the light from below is greenish */ P.push(x, y, z); Q.push(nx, ny, nz); C.push(c[0] * c[0], c[1] * c[1], c[2] * c[2]); U.push((x + HALF) * uv, -(z + HALF) * uv + y * 0.07); };
     const face = (n, y, up, f) => { const a = f(n - 1) - f(n + 1), b = f(n - N) - f(n + N), l = 1 / Math.sqrt(a * a + b * b + 4 * CELL * CELL) * (up ? 1 : -1); put(n, y, up, a * l, 2 * CELL * l, b * l); }, edge = new Map();
     for (let j = lo(den.z); j < hi(den.z); j++) for (let i = lo(den.x); i < hi(den.x); i++) {
-      const k = j * N + i; if (!roof[k] && !roof[k + 1] && !roof[k + N] && !roof[k + N + 1]) continue; const q = w.lid(k), c = [k, k + 1, k + N, k + N + 1]; if (!q) continue;
+      const k = j * N + i; if (roof[k] !== 1 && roof[k + 1] !== 1 && roof[k + N] !== 1 && roof[k + N + 1] !== 1) continue; const q = w.lid(k), c = [k, k + 1, k + N, k + N + 1]; if (!q) continue;
       for (const n of [0, 2, 1, 2, 3, 1]) face(c[n], q[n + 4], true, top); const low = n => roof[n] ? w.under[n] : Math.min(...q.slice(0, 4)); for (const n of [0, 1, 2, 2, 1, 3]) face(c[n], q[n], false, low);
       for (const [a, b] of [[0, 1], [1, 3], [3, 2], [2, 0]]) { const s = c[a] < c[b] ? c[a] + '_' + c[b] : c[b] + '_' + c[a]; if (edge.has(s)) edge.delete(s); else edge.set(s, [c[a], c[b], q[a], q[b], q[a + 4], q[b + 4]]); }
     }
@@ -285,6 +291,33 @@ export class View {
     const m = this.lid = new T.Mesh(g, this.crust ||= new T.MeshLambertMaterial({ vertexColors: true, side: T.DoubleSide })); m.castShadow = m.receiveShadow = true; this.stage.add(m);
     if (!this.ices || this.ices.parent !== this.stage) this.#crystals(); else this.#icesAt();
   }
+  /** What stands over the gaps that were shot into the land: its top in the colors of the land, earth and stone on its sides and below. */
+  #shelf() {
+    const w = this.w, { N, HALF, h, roof, under, over, stuff, top, from, parts } = w; if (this.ledge) { this.stage.remove(this.ledge); this.ledge.geometry.dispose(); this.ledge = null; } if (!w.roofs || (w.den && !roof.includes(2))) return;
+    const P = [], Q = [], C = [], U = [], kind = (parts || [{ map: w.map, x: 0, z: 0 }]).map(p => ({ ...p, desert: p.map === 'desert', frost: p.map === 'frost', odd: ODD.has(p.map) })), crown = n => roof[n] ? over[n] : h[n], edge = new Map(), built = n => stuff && roof[n] && stuff[n];
+    const put = (n, y, side, nx, ny, nz) => { const i = n % N, j = (n - i) / N; let r, g, b; if (side) { const v = ((i * 7919 + j * 104729) % 13) / 13, l = LAYER[((Math.floor(y * 1.1 + v) % 4) + 4) % 4] * 1.2, own = kind[parts ? from[n] : 0], f = side === 2 ? 0.72 : 1; [r, g, b] = own.desert ? [0.72, 0.46, 0.28] : own.frost ? [0.47, 0.46, 0.5] : [0.46, 0.33, 0.21]; r = (r + l) * f; g = (g + l) * f; b = (b + l * 0.8) * f; } else [r, g, b] = this.#tone(kind[parts ? from[n] : 0], n, i, j, y, ny, false, roof[n] ? top[n] : w.dirt[n]);
+      P.push(i * CELL - HALF, y, j * CELL - HALF); Q.push(nx, ny, nz); C.push(r * r, g * g, b * b); U.push(side === 1 ? (i + j) / (N - 1) : i / (N - 1), side === 1 ? y / CELL / (N - 1) : 1 - j / (N - 1)); };
+    const face = (n, y, side, f) => { const a = f(n - 1) - f(n + 1), b = f(n - N) - f(n + N), l = 1 / Math.sqrt(a * a + b * b + 4 * CELL * CELL) * (side ? -1 : 1); put(n, y, side, a * l, 2 * CELL * l, b * l); };
+    for (let j = 1; j < N - 2; j++) for (let i = 1, k = j * N + 1; i < N - 2; i++, k++) {
+      if (!roof[k] && !roof[k + 1] && !roof[k + N] && !roof[k + N + 1]) continue; const c = [k, k + 1, k + N, k + N + 1]; if (c.some(n => roof[n] === 1 || built(n))) continue; const q = w.lid(k); if (!q) continue; const low = Math.min(q[0], q[1], q[2], q[3]), below = n => roof[n] ? under[n] : low;
+      for (const n of [0, 2, 1, 2, 3, 1]) face(c[n], q[n + 4], 0, crown); for (const n of [0, 1, 2, 2, 1, 3]) face(c[n], q[n], 2, below);
+      for (const [a, b] of [[0, 1], [1, 3], [3, 2], [2, 0]]) { const s = Math.min(c[a], c[b]) * 2 + (Math.abs(c[a] - c[b]) === 1 ? 0 : 1); if (edge.has(s)) edge.delete(s); else edge.set(s, [c[a], c[b], q[a], q[b], q[a + 4], q[b + 4]]); }
+    }
+    for (const [a, b, ua, ub, oa, ob] of edge.values()) if (oa - ua > 0.05 || ob - ub > 0.05) { const along = Math.abs(a - b) === 1, s = b > a ? 1 : -1, nx = along ? 0 : s, nz = along ? -s : 0; for (const [n, y] of [[a, oa], [b, ob], [a, ua], [a, ua], [b, ob], [b, ub]]) put(n, y, 1, nx, 0.2, nz); }
+    this.ledge = this.#solidOf(P, Q, C, U, this.both); this.stage.add(this.ledge);
+  }
+  #solidOf(P, Q, C, U, look) { const g = new T.BufferGeometry(); for (const [name, a, n] of [['position', P, 3], ['normal', Q, 3], ['color', C, 3], ['uv', U, 2]]) g.setAttribute(name, new T.BufferAttribute(new Float32Array(a), n)); const m = new T.Mesh(g, look); m.castShadow = m.receiveShadow = true; m.frustumCulled = false; return m; }
+  /** What was cut off falls, whole, and is part of the ground where it lands. Until then the ground is drawn as it is below. */
+  #topple(fell, wide) {
+    const w = this.w, { N, HALF, stuff } = w, set = new Map(fell.map(f => [f.k, f])), P = [], Q = [], C = [], U = [], own = (w.parts || [{ map: w.map, x: 0, z: 0 }]).map(p => ({ ...p, desert: p.map === 'desert', frost: p.map === 'frost', odd: ODD.has(p.map) }));
+    const quad = (pts, n, c) => { for (const i of [0, 1, 2, 0, 2, 3]) { P.push(...pts[i]); Q.push(...n); C.push(c[0] * c[0], c[1] * c[1], c[2] * c[2]); U.push((pts[i][0] + pts[i][1] + HALF) / w.SIZE, (pts[i][2] + pts[i][1] + HALF) / w.SIZE); } };
+    for (const f of fell) { const i = f.k % N, j = (f.k - i) / N, v = ((i * 7919 + j * 104729) % 13) / 13, side = f.wood ? [0.36 + v * 0.1, 0.24 + v * 0.06, 0.14] : f.stone ? [0.56 + v * 0.1, 0.53 + v * 0.1, 0.48 + v * 0.1] : [0.44 + v * 0.06, 0.32 + v * 0.04, 0.21], up = f.wood ? [0.52 + v * 0.1, 0.38 + v * 0.07, 0.24] : f.stone ? [0.68, 0.65, 0.6] : [...this.#tone(own[w.parts ? w.from[f.k] : 0], f.k, i, j, f.o, 1, false, 0)], e = 0.4, { x, z, u, o } = f;
+      quad([[x - e, o, z - e], [x - e, o, z + e], [x + e, o, z + e], [x + e, o, z - e]], [0, 1, 0], up); quad([[x - e, u, z - e], [x + e, u, z - e], [x + e, u, z + e], [x - e, u, z + e]], [0, -1, 0], side.map(c => c * 0.6));
+      for (const [d, nx, nz, a, b] of [[1, 1, 0, [e, -e], [e, e]], [-1, -1, 0, [-e, e], [-e, -e]], [N, 0, 1, [e, e], [-e, e]], [-N, 0, -1, [-e, -e], [e, -e]]]) { const q = set.get(f.k + d); if (q && q.u < u + 0.3 && q.o > o - 0.3) continue; quad([[x + a[0], u, z + a[1]], [x + a[0], o, z + a[1]], [x + b[0], o, z + b[1]], [x + b[0], u, z + b[1]]], [nx, 0, nz], side); } }
+    const m = this.#solidOf(P, Q, C, U, this.both); this.stage.add(m); const way = fell.map(f => f.way).sort((a, b) => a - b)[fell.length >> 1]; (this.slides ||= []).push({ m, t: 0, way, fell, wide, w }); sound.rumble();
+  }
+  /** Lets it fall, and ends it with dust. */
+  #slide(dt) { for (const s of this.slides || []) { s.t += dt; const y = Math.min(s.way, 9 * s.t * s.t); s.m.position.y = -y; if (y < s.way && s.t < 3) continue; s.done = true; this.stage.remove(s.m); s.m.geometry.dispose(); if (s.w !== this.w) continue; this.ground(s.wide); this.shake = Math.max(this.shake, Math.min(1, 0.25 + s.fell.length / 120)); this.#crash(s.fell.map(f => ({ ...f, y: this.w.at(f.x, f.z) + 0.6 }))); } if (this.slides) this.slides = this.slides.filter(s => !s.done); }
   /** Clusters of ice crystals that glow along the walls of the cave. Only for the eye. */
   #crystals() {
     const { den } = this.w, r = rng(this.w.seed ^ 991), list = []; for (let n = 0; n < 400 && list.length < 90; n++) { const a = r() * 6.283, d = n < 260 ? den.r - 3.2 + r() * 2.4 : 20 + r() * 20, x = den.x + Math.sin(a) * d, z = den.z + Math.cos(a) * d; if (!this.w.inside(x, z, den.y + 1)) continue; if (d > den.r && !den.ways.some(q => { const off = Math.abs(Math.sin(a - q) * d); return Math.cos(a - q) > 0 && off > 3.6 && off < 5; })) continue; for (let i = 0; i < 3; i++) list.push([x + (r() - 0.5) * 1.4, z + (r() - 0.5) * 1.4, 0.6 + r() * 1.5, r() * 6.283, (r() - 0.5) * 0.7]); }
@@ -373,7 +406,7 @@ export class View {
     } else if (e.k === 'splash') { const hot = e.y > 0; if (hot) sound.sizzle(); else { sound.splash(); this.ripple(e.x, e.z); } this.seen = V(e.x, e.y, e.z); for (let i = 0; i < 26; i++) this.bit(e.x, e.y + 0.1, e.z, { c: hot ? i % 3 ? '#ffb02e' : '#ff5a1f' : i % 3 ? '#eafcff' : '#8fdcf0', a: 0.4, b: 0.9, life: 1.1, g: 16, vx: (Math.random() - 0.5) * 5, vy: 5 + Math.random() * 8, vz: (Math.random() - 0.5) * 5 }); }
     else if (e.k === 'puff') { sound.puff(); for (let i = 0; i < 14; i++) this.bit(e.x, e.y + 1, e.z, { c: i % 2 ? '#e9dcff' : '#ffffff', a: 0.6, b: 2.4, life: 0.8, vx: (Math.random() - 0.5) * 7, vy: Math.random() * 4, vz: (Math.random() - 0.5) * 7 }); }
     else if (e.k === 'edit') { const old = e.e.k === 'column' && w.h.slice(), was = old && w.players.map(p => w.at(p.x, p.z, p.y)); if (e.e.k === 'tide') { w.edit(e.e); for (const q of w.players) { q.y += e.e.d; const a = this.cannons.get(q.id); a.y += e.e.d; } this.ground(); this.swell = -e.e.d; this.stage.position.y = this.swell; this.run.told(e, p); return; }
-      const dry = e.e.k === 'hole' && w.at(e.e.x, e.e.z) > 0; w.edit(e.e); const wide = w.fell.length ? { ...e.e, r: Math.max(e.e.r, ...w.fell.map(f => Math.hypot(f.x - e.e.x, f.z - e.e.z) + 1)) } : e.e; this.ground(wide); if (w.fell.length) this.#crash(w.fell); if ((e.e.k === 'rock' || e.e.k === 'lava') && this.flow) this.flow.cool = 0;
+      const dry = e.e.k === 'hole' && w.at(e.e.x, e.e.z) > 0; w.edit(e.e); const wide = w.fell.length ? { ...e.e, r: Math.max(e.e.r, ...w.fell.map(f => Math.hypot(f.x - e.e.x, f.z - e.e.z) + 1)) } : e.e; const cut = w.fell.filter(f => f.way > 0.3), now = cut.map(f => w.h[f.k]); cut.forEach(f => { w.h[f.k] = f.from; }); this.ground(wide); cut.forEach((f, i) => { w.h[f.k] = now[i]; }); if (cut.length) this.#topple(cut, wide); else if (w.fell.length > 2) this.#crash(w.fell); if ((e.e.k === 'rock' || e.e.k === 'lava') && this.flow) this.flow.cool = 0;
       if (dry && w.at(e.e.x, e.e.z) < 0) { this.ripple(e.e.x, e.e.z); for (let i = 0; i < 16; i++) { const a = i * 0.39, r = e.e.r * 0.8; this.bit(e.e.x + Math.sin(a) * r, 0.2, e.e.z + Math.cos(a) * r, { c: i % 2 ? '#eafcff' : '#8fdcf0', a: 0.5, b: 1.1, life: 0.9, g: 9, vx: -Math.sin(a) * 4, vy: 3 + Math.random() * 2, vz: -Math.cos(a) * 4 }); } }      // the sea rushes in
       if (old) { sound.rumble(); this.rise = { f: 0, at: e.e, spots: [], gain: w.players.map((p, i) => w.at(p.x, p.z, p.y) - was[i]) }; for (let k = 0; k < old.length; k++) if (old[k] !== w.h[k]) this.rise.spots.push([k, old[k]]); this.#grow(0); } }
     else if (e.k === 'tide') { sound.rumble(); sound.splash(); }
@@ -428,7 +461,7 @@ export class View {
    
     // A phone that cannot keep up gets a less sharp picture, then no shadows.
     this.slow = raw > 0.03 && raw < 0.5 ? this.slow + 1 : Math.max(0, this.slow - 2); if (this.slow > 60) { this.slow = 0; if (this.sharp > 1) { this.sharp = Math.max(1, this.sharp - 0.4); this.fit(); } else if (this.sun.castShadow) this.sun.castShadow = false; }
-    this.#storm(dt); if (this.swell) { const v = 0.62 * dt * (1 + 0.5 * Math.sin(this.time * 2)); this.swell = Math.abs(this.swell) <= v ? 0 : this.swell - Math.sign(this.swell) * v; this.stage.position.y = this.swell; } { const d = (this.w ? this.w.sunk : 0) - this.swell; this.bed.position.y = -d; this.water.material.uniforms.floor_.value = d - BED; }      /* on High Tide the bottom of the sea sinks with the land */ if (this.funnel) this.#whirl(dt);
+    this.#slide(dt); this.#storm(dt); if (this.swell) { const v = 0.62 * dt * (1 + 0.5 * Math.sin(this.time * 2)); this.swell = Math.abs(this.swell) <= v ? 0 : this.swell - Math.sign(this.swell) * v; this.stage.position.y = this.swell; } { const d = (this.w ? this.w.sunk : 0) - this.swell; this.bed.position.y = -d; this.water.material.uniforms.floor_.value = d - BED; }      /* on High Tide the bottom of the sea sinks with the land */ if (this.funnel) this.#whirl(dt);
     if (this.rise) this.#grow(Math.min(raw, 0.25)); if (this.flow) this.#flowing(Math.min(raw, 0.25) * pace); if (this.sheet) this.#glow(dt); if (this.w && this.w.parts && this.mere && this.mere.live.length) this.#seep(dt);
     if (this.w) for (const p of this.w.players) {
       const c = this.cannons.get(p.id); if (c.toYaw != null) { c.yaw = turnTo(c.yaw, c.toYaw, Math.min(1, dt * 14)); c.pitch = mix(c.pitch, c.toPitch, Math.min(1, dt * 14)); }
@@ -489,7 +522,7 @@ export class View {
   /** Whether nothing of the mountain is between two spots. */
   #open(a, b) { const n = Math.ceil(a.distanceTo(b) / 1.2); for (let i = 1; i < n; i++) { const f = i / n; if (this.w.solid(mix(a.x, b.x, f), mix(a.y, b.y, f), mix(a.z, b.z, f))) return false; } return true; }
   /** In the cave the camera comes as close to what it looks at as the walls make it. */
-  #clearWay(from, eye) { const w = this.w; if (!w.den || !w.inside(from.x, from.z, from.y)) return; const d = Math.hypot(eye.x - from.x, eye.y - from.y, eye.z - from.z); let good = 0.5; for (let s = 1; s <= d; s += 0.5) { const f = s / d; if (w.solid(mix(from.x, eye.x, f), mix(from.y, eye.y, f), mix(from.z, eye.z, f), 0.6)) break; good = s; } if (good + 0.5 < d) { const f = good / d; eye.set(mix(from.x, eye.x, f), mix(from.y, eye.y, f), mix(from.z, eye.z, f)); } }
+  #clearWay(from, eye) { const w = this.w; if (!w.roofs || !w.inside(from.x, from.z, from.y)) return; const d = Math.hypot(eye.x - from.x, eye.y - from.y, eye.z - from.z); let good = 0.5; for (let s = 1; s <= d; s += 0.5) { const f = s / d; if (w.solid(mix(from.x, eye.x, f), mix(from.y, eye.y, f), mix(from.z, eye.z, f), 0.6)) break; good = s; } if (good + 0.5 < d) { const f = good / d; eye.set(mix(from.x, eye.x, f), mix(from.y, eye.y, f), mix(from.z, eye.z, f)); } }
   /** From where the camera is to behind the next cannon, in one move: over the hills between, turning the short way round. */
   #glide(dt, eye, look) {
     let g = this.going; const turn = (a, b) => { const x = b.x - a.x, y = b.y - a.y, z = b.z - a.z, l = Math.hypot(x, y, z) || 1; return { yaw: Math.atan2(x, z), up: Math.asin(y / l) }; };
@@ -516,12 +549,12 @@ export class View {
     else if (run && this.seen) { const [a, b] = this.way || [0, 1]; eye = V(this.seen.x - a * 17, Math.max(this.seen.y, 0) + 10, this.seen.z - b * 17); look = this.seen; pace = 2.5; this.#clearWay(V(this.seen.x, this.seen.y + 1, this.seen.z), eye); }
     else if (c && this.mode !== 'spin') {       // behind the cannon, and as tilted as the ground it stands on: the cannon is always straight on the screen, and the world leans
       const d = points(this.w, c, c.yaw, 0), u = head = seat(this.w, c.x, c.z, c.y), rise = c.tilt ?? c.pitch, high = 1 + rise * (rise > 0 ? 5 : 9); eye = this.#behind(c, d, u, away); look = V(c.x + d.x * 18 + u.x * high, c.y + d.y * 18 + u.y * high, c.z + d.z * 18 + u.z * high); pace = 7;
-      if (this.going || (fresh && !this.above && this.eye.distanceTo(eye) > 3 && !(this.w.den && (this.w.inside(eye.x, eye.z, eye.y) || this.w.inside(this.eye.x, this.eye.z, this.eye.y))))) { const f = this.#glide(dt, eye, look); head = { x: u.x * f, y: mix(1, u.y, f), z: u.z * f }; pace = 1e4; } }
+      if (this.going || (fresh && !this.above && this.eye.distanceTo(eye) > 3 && !(this.w.roofs && (this.w.inside(eye.x, eye.z, eye.y) || this.w.inside(this.eye.x, this.eye.z, this.eye.y))))) { const f = this.#glide(dt, eye, look); head = { x: u.x * f, y: mix(1, u.y, f), z: u.z * f }; pace = 1e4; } }
     else if (this.mode === 'shot') { eye = this.eye.clone(); look = this.look.clone(); }      // between two turns: stays where the shot came down
     else { const a = this.time * 0.07; const q = this.big || 1; eye = V(Math.sin(a) * 84 * q, 30 * q, Math.cos(a) * 84 * q); look = V(0, 2, 0); pace = 2; }
     if (this.w) { const g = this.w.ground(eye.x, eye.z, eye.y); eye.y = Math.max(Math.min(eye.y, (g.c ?? Infinity) - 0.7), g.y + 1.8, 1.6); }
     const kc = run && run.kill; if (kc && kc.f != null) { this.#killCamera(kc, dt); eye = this.eye.clone(); look = this.look.clone(); }
-    if (this.w && this.w.den && (this.w.inside(eye.x, eye.z, eye.y) || this.w.inside(this.eye.x, this.eye.z, this.eye.y)) && !this.#open(this.eye, eye)) { this.eye.copy(eye); this.look.copy(look); }      // into the cave or out of it, not through the rock
+    if (this.w && this.w.roofs && (this.w.inside(eye.x, eye.z, eye.y) || this.w.inside(this.eye.x, this.eye.z, this.eye.y)) && !this.#open(this.eye, eye)) { this.eye.copy(eye); this.look.copy(look); }      // into the cave or out of it, not through the rock
     const k = 1 - Math.exp(-pace * dt); this.eye.lerp(eye, k); this.look.lerp(look, k); if (this.w) { const g = this.w.ground(this.eye.x, this.eye.z, this.eye.y); this.eye.y = Math.max(Math.min(this.eye.y, (g.c ?? Infinity) - 0.6), g.y + 1.2); }
     this.shake = Math.max(0, this.shake - dt * 1.6); const s = this.shake * 0.5; this.cam.up.lerp(head ? V(head.x, head.y, head.z) : V(0, 1, 0), 1 - Math.exp(-9 * dt)).normalize(); this.cam.position.copy(this.eye).add(V((Math.random() - 0.5) * s, (Math.random() - 0.5) * s, (Math.random() - 0.5) * s)); this.cam.lookAt(this.look);
   }
