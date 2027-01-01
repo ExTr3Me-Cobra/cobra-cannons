@@ -1,6 +1,6 @@
 // Runs a match: whose turn it is, what a shot does, who has won. It runs on one device, the host's (also when playing alone against
 // the computer), and tells every device, its own included, through [tell].
-import { kill, KILL_S, newMatch, unpack, pack, standing, fire, think, weapon, SKIES, TURN_MS, MAX_PITCH, MIN_PITCH } from './sim.js?v=2701010351';
+import { kill, KILL_S, newMatch, unpack, pack, standing, fire, think, weapon, SKIES, TURN_MS, MAX_PITCH, MIN_PITCH } from './sim.js?v=2701010353';
 const num = (v, a, b) => typeof v === 'number' && Number.isFinite(v) ? Math.max(a, Math.min(b, v)) : null;
 export class Host {
   constructor(seats, { map, lives, skill = 1, teams = false, sky = 'any' }, tell, from = null) { this.tell = tell; this.skill = skill; this.w = from ? unpack(from.d) : newMatch(Math.random() * 4294967296 >>> 0, map, seats, { lives, teams: teams && seats.length === 4, sky: sky === 'any' ? SKIES[Math.random() * SKIES.length | 0][0] : sky }); this.away = new Set(); this.tries = {}; this.n = from ? from.n : 0; if (from) { this.last = from.last; this.tries = from.tries; } this.turn = null; this.timers = new Set(); }
@@ -26,7 +26,7 @@ export class Host {
     this.tries[p.id] = (this.tries[p.id] || 0) + 1; const a = think(this.w, p.id, this.skill, this.tries[p.id]); if (!a) return this.next();
     this.tell({ t: 'aim', p: p.id, yaw: a.yaw, pitch: a.pitch }); this.after(1500, () => this.shoot(p.id, a));
   }
-  aim(id, m) { if (id !== this.turn) return; const yaw = num(m.yaw, -1e4, 1e4), pitch = num(m.pitch, MIN_PITCH, MAX_PITCH); if (yaw != null && pitch != null) { const p = this.w.players.find(p => p.id === id); p.yaw = yaw; p.pitch = pitch; /* the barrel can be hit where it points now */ this.tell({ t: 'aim', p: id, yaw, pitch }); } }
+  aim(id, m) { if (id !== this.turn) return; const yaw = num(m.yaw, -1e4, 1e4), pitch = num(m.pitch, MIN_PITCH, MAX_PITCH); if (yaw != null && pitch != null) { const p = this.w.players.find(p => p.id === id); p.yaw = yaw; p.pitch = pitch; /* the barrel can be hit where it points now */ this.tell({ t: 'aim', p: id, yaw, pitch, s: m.s === true }); } }
   shoot(id, m) {
     if (id !== this.turn || this.over) return; const yaw = num(m.yaw, -1e4, 1e4), pitch = num(m.pitch, MIN_PITCH, MAX_PITCH), power = num(m.power, 0, 1), arm = weapon(m.w), p = this.w.players.find(p => p.id === id);
     if (yaw == null || pitch == null || power == null || arm.cost > p.gold) return;
