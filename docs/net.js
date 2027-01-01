@@ -1,6 +1,7 @@
 // Signing in, and links between phones. This game has a key of its own. Cobra Keys is on the same github.io address and so shares the browser's
 // storage: its name (who) is only read, as a suggestion, and its key (libKey) is never touched. The key is never on the page itself.
 // Phones find each other through small files in the game's own private library, on a branch of its own, and then talk directly.
+import { note } from './diag.js?v=2701010229';
 const REPO = 'ExTr3Me-Cobra/cobra-cannons-library', BRANCH = 'rooms', ROOM_AGE = 45 * 60000;
 export const VERSION = 2;
 const ICE = { iceServers: [{ urls: 'stun:stun.l.google.com:19302' }, { urls: 'stun:stun.cloudflare.com:3478' }] };
@@ -38,7 +39,7 @@ async function makeBranch() {
 }
 async function put(path, doc) {
   for (let n = 0; ; n++) {
-    const r = await gh('/contents/' + path, { method: 'PUT', ok: [404, 409, 422], body: { message: 'Cannons: room', branch: BRANCH, content: enc(doc) } }); if (r.ok) return;
+    const r = await gh('/contents/' + path, { method: 'PUT', ok: [404, 409, 422], body: { message: 'Cannons: room', branch: BRANCH, content: enc(doc) } }); if (r.ok) return (await r.json().catch(() => ({}))).content;
     if (r.status === 404) { if (n > 1) throw new Error('the key cannot write to the library'); await makeBranch(); } else if (n > 6) throw new Error('the library is busy, try again'); else await wait((300 + 300 * n) * (0.5 + Math.random()));
   }
 }
@@ -46,7 +47,13 @@ const list = async (path, tag) => { const r = await gh('/contents/' + path + '?r
 const read = async path => { const r = await gh('/contents/' + path + '?ref=' + BRANCH, { raw: true, ok: [404] }); return r.ok ? r.json() : null; };
 async function sweep(dir) { try { for (const f of (await list('rooms/' + dir)).files) for (let n = 0; n < 4; n++) { const r = await gh('/contents/' + f.path, { method: 'DELETE', ok: [404, 409, 422], body: { message: 'Cannons: room closed', branch: BRANCH, sha: f.sha } }); if (r.status !== 409) break; await wait(300 + Math.random() * 500); } } catch (e) {} }
 const roomOf = f => { const [code, host, at] = f.name.split('~'); return { dir: f.name, code, host, at: parseInt(at, 36) || 0 }; };
-const allRooms = async () => (await list('rooms')).files.filter(f => f.type === 'dir').map(roomOf);
+/** Only rooms with a host: the host takes host.json away when leaving, and a room without it is a ghost, whatever else still lies in it. */
+async function allRooms(ghosts = false) {
+  const r = await gh('/git/trees/' + BRANCH + '?recursive=1', { ok: [404, 409] }), tree = r.ok ? (await r.json()).tree || [] : [], dirs = new Set(), hosts = new Set(); for (const f of tree) { const m = /^rooms\/([^/]+)\/(.+)$/.exec(f.path); if (m) { dirs.add(m[1]); if (m[2] === 'host.json') hosts.add(m[1]); } }
+  return [...dirs].filter(d => ghosts || hosts.has(d)).map(name => roomOf({ name }));
+}
+/** A phone may close the game before its room is cleaned up. The room is remembered, and cleaned up when the game starts again. */
+export async function sweepLeft(except = '') { const dir = box.cannonRoom; if (!dir || dir === except || !signedIn()) return; note('room', 'cleaning up ' + dir); await sweep(dir); if (box.cannonRoom === dir) delete box.cannonRoom; }
 /** Rooms waiting for players, newest first. */
 export const openRooms = async () => (await allRooms()).filter(r => Date.now() - r.at < ROOM_AGE).sort((a, b) => b.at - a.at);
 
@@ -66,14 +73,14 @@ class Link {
 export class HostRoom {
   constructor(on) { this.on = on; this.links = new Set(); this.seen = new Set(); this.listening = true; }
   async open() {
-    const mine = slugOf(who()), old = await allRooms().catch(e => { if (e.status) throw e; throw e; }); const used = new Set(old.map(r => r.code)), abc = 'ABCDEFGHJKLMNPQRSTUVWXYZ';
+    const mine = slugOf(who()), old = await allRooms(true).catch(e => { if (e.status) throw e; throw e; }); const used = new Set(old.map(r => r.code)), abc = 'ABCDEFGHJKLMNPQRSTUVWXYZ';
     do this.code = Array.from({ length: 4 }, () => abc[Math.random() * abc.length | 0]).join(''); while (used.has(this.code));
-    this.dir = this.code + '~' + mine + '~' + Date.now().toString(36); await put('rooms/' + this.dir + '/host.json', { name: who(), v: VERSION }); this.#listen();
+    this.dir = this.code + '~' + mine + '~' + Date.now().toString(36); this.mark = await put('rooms/' + this.dir + '/host.json', { name: who(), v: VERSION }); box.cannonRoom = this.dir; this.#listen();
     (async () => { for (const r of old) if (Date.now() - r.at > ROOM_AGE) await sweep(r.dir); })(); return this.code;
   }
   /** For a page that loads again in the middle of a match: lets go of the room without closing it, and takes it up again afterwards. */
-  leaveOpen() { this.shut = true; return { code: this.code, dir: this.dir, seen: [...this.seen] }; }
-  reopen(c) { this.code = c.code; this.dir = c.dir; this.seen = new Set(c.seen); this.#listen(); }
+  leaveOpen() { this.shut = true; return { mark: this.mark, code: this.code, dir: this.dir, seen: [...this.seen] }; }
+  reopen(c) { this.mark = c.mark && { sha: c.mark.sha }; this.code = c.code; this.dir = c.dir; this.seen = new Set(c.seen); this.#listen(); }
   async #listen() {
     let tag, bad = 0;
     while (!this.shut) {
@@ -87,7 +94,10 @@ export class HostRoom {
     await put('rooms/' + this.dir + '/a-' + name.slice(2), { sdp: link.pc.localDescription.sdp }); setTimeout(() => { if (!link.live) link.close(); }, 40000);
   }
   send(m) { const s = JSON.stringify(m); for (const l of this.links) l.send(s); }
-  close() { if (this.shut) return; this.shut = true; this.send({ t: 'bye' }); const links = [...this.links]; this.links.clear(); setTimeout(() => links.forEach(l => l.close()), 300); if (this.dir) sweep(this.dir); }
+  close() { if (this.shut) return; this.shut = true; this.send({ t: 'bye' }); const links = [...this.links]; this.links.clear(); setTimeout(() => links.forEach(l => l.close()), 300); if (this.dir) {
+      // First the one file that makes it a room, in a way that still gets through while the page is closing.
+      if (this.mark && this.mark.sha) gh('/contents/rooms/' + this.dir + '/host.json', { method: 'DELETE', keepalive: true, ok: [404, 409, 422], body: { message: 'Cannons: room closed', branch: BRANCH, sha: this.mark.sha } }).catch(() => {});
+      const dir = this.dir; setTimeout(() => sweep(dir).then(() => { if (box.cannonRoom === dir) delete box.cannonRoom; }), 1200); } }
 }
 /** Joins the room with this code. on: { message, close }. say: tells the person how far it is. */
 export async function joinRoom(code, on, say = () => {}) {
