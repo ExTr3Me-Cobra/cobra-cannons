@@ -1,13 +1,13 @@
 // The screens, the controls, and what each device does with what the host tells it.
-import { WEAPONS, INSTANT, weapon, MAPS, SKIES, COLORS, GUIDES, path, newMatch, unpack, MAX_PITCH, MIN_PITCH } from './sim.js?v=2701010229';
-import { note, pic, vitals, send as sendLog, on as logOn, setOn as setLog, BUILD } from './diag.js?v=2701010229';
-import { keepAwake, awakeState } from './awake.js?v=2701010229';
-import { freshen, newer, moveTo, carry, carried } from './update.js?v=2701010229';
-import { View } from './view.js?v=2701010229';
-import { Host } from './host.js?v=2701010229';
-import { HostRoom, joinRoom, openRooms, sweepLeft, signIn, signedIn, who, invite, hasKey, canOnline, device, VERSION } from './net.js?v=2701010229';
-import { needsHome, addHome, keepInvite, keptInvite } from './home.js?v=2701010229';
-import { play as sound, wake, muted, setMuted, music, setMusic, inMatch, tuneState } from './sound.js?v=2701010229';
+import { WEAPONS, INSTANT, weapon, MAPS, SKIES, COLORS, GUIDES, path, newMatch, unpack, MAX_PITCH, MIN_PITCH } from './sim.js?v=2701010239';
+import { note, pic, vitals, send as sendLog, on as logOn, setOn as setLog, BUILD } from './diag.js?v=2701010239';
+import { keepAwake, awakeState } from './awake.js?v=2701010239';
+import { freshen, newer, moveTo, carry, carried } from './update.js?v=2701010239';
+import { View } from './view.js?v=2701010239';
+import { Host } from './host.js?v=2701010239';
+import { HostRoom, joinRoom, openRooms, sweepLeft, signIn, signedIn, who, invite, hasKey, canOnline, device, VERSION } from './net.js?v=2701010239';
+import { needsHome, addHome, keepInvite, keptInvite } from './home.js?v=2701010239';
+import { play as sound, wake, muted, setMuted, music, setMusic, inMatch, tuneState } from './sound.js?v=2701010239';
 
 const $ = id => document.getElementById(id), el = (tag, text, cls) => { const e = document.createElement(tag); if (text != null) e.textContent = text; if (cls) e.className = cls; return e; };
 const SCREENS = ['home', 'menu', 'how', 'sign', 'online', 'lobby', 'hud', 'over', 'ask'], show = id => { for (const s of SCREENS) $(s).hidden = s !== id; $('arms').hidden = true; };
@@ -224,9 +224,9 @@ function frame(now) {
     if (G.state === 'aim') { const t = Math.round(G.pitch * 57.3) + '° up' + (INSTANT.has(weapon(G.arm).kind) ? '' : ', ' + Math.round(G.power * 100) + '% power') + (G.lastDeg != null ? '\nlast shot ' + G.lastDeg + '°, ' + Math.round(G.last * 100) + '%' : ''); if (t !== degWas) $('deg').textContent = degWas = t; }
     guide();
     const left = G.turn ? Math.max(0, Math.ceil((G.ends - Date.now()) / 1000)) : -1; if (left !== clockWas) { clockWas = left; $('clock').textContent = left + ' s'; $('clock').style.visibility = left < 0 ? 'hidden' : ''; $('clock').style.color = left < 11 ? '#ff9a8a' : ''; if (G.state === 'aim' && left < 6 && left > 0) sound.tick(); if (left === 0 && G.state === 'aim') { G.state = 'wait'; controls(); banner('Too slow!'); } }
-    const { x, z } = G.w.wind; $('wind').textContent = 'Wind ' + Math.round(Math.hypot(x, z) * 10); view.drawMap($('map').firstChild, G.turn);
+    const { x, z } = G.w.wind; $('wind').lastElementChild.textContent = Math.round(Math.hypot(x, z) * 10); view.drawMap($('map').firstChild, G.turn);
   }
-  view.frame(dt); if (view.frozen !== cine) { cine = view.frozen; $('hud').classList.toggle('cine', cine); note('kill', cine ? 'time stops' : 'time goes on'); }
+  view.frame(dt); if (G && !$('hud').hidden) { $('arrow').style.visibility = Math.hypot(G.w.wind.x, G.w.wind.z) < 0.05 ? 'hidden' : ''; $('arrow').setAttribute('transform', `rotate(${(view.windTurn() * 57.3).toFixed(1)})`); } if (view.frozen !== cine) { cine = view.frozen; $('hud').classList.toggle('cine', cine); note('kill', cine ? 'time stops' : 'time goes on'); }
 }
 addEventListener('pagehide', () => { if (!moving && room && room.net) room.net.close(); });
 document.fonts && document.fonts.load('30px "Lilita One"').then(() => { if (G) G.w.players.forEach(p => view.tag(p)); }).catch(() => {});

@@ -5,13 +5,13 @@ Read `README.md` first for what is where. The site is `docs/` on `main`: a push 
 ## Before every push
 1. `sh tools/stamp.sh`. Phones notice a new version only by this number. On the menu they load it at once; in a match the host's device does it
    between two turns and everyone comes back to the same match (`update.js`, `hold` and `takeUp` in `main.js`, `save` and `resume` in `host.js`).
-2. All tests: `node --test tests/sim.test.mjs`; with `NODE_PATH=$(npm root -g)`: `tests/online.mjs duel|four|back|update`, `tests/solo.mjs <folder>`,
+2. `sh tools/check.sh quick` (rules and the pages, for a change to looks) or `sh tools/check.sh` (everything, for a change to rules, rooms, updates or sound). What they run: `node --test tests/sim.test.mjs`; with `NODE_PATH=$(npm root -g)`: `tests/online.mjs duel|four|back|update`, `tests/solo.mjs <folder>`,
    `tests/phone.mjs <folder>` (things an iPhone does differently, imitated), `tests/diag.mjs`. Look at the pictures.
 3. A match saved by the version before must still open: new fields in the world, players or room need a default. If old and new truly cannot
    play together, raise `VERSION` in `net.js`.
 
 ## Things that were decided
-* The wind has one direction in the world. It is only ever shown in the world or on the map (which never turns), not relative to the camera.
+* The wind has one direction in the world. The white arrow at the top right shows it as seen from the camera, and turns live with it (asked for; no blue arrows on the map or the ground).
 * Power is a slider; the dots follow aim and power, and leave out the wind.
 * No chat and no leaderboard. Cannon skins are for much later.
 
