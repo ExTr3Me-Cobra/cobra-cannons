@@ -1,16 +1,16 @@
 // The screens, the controls, and what each device does with what the host tells it.
-import { machine, party } from './slots.js?v=2701012207';
-import { cost, reach, PUSH, WORLD, resettle, WEAPONS, INSTANT, weapon, MAPS, MEDIUM, LARGE, SKIES, COLORS, color, PUFFY, PUFFY_GOLD, path, newMatch, decoy, unpack, MAX_PITCH, lowest, points, sandstorm } from './sim.js?v=2701012207';
-import { note, pic, vitals, send as sendLog, on as logOn, setOn as setLog, BUILD } from './diag.js?v=2701012207';
-import { keepAwake, awakeState } from './awake.js?v=2701012207';
-import { freshen, newer, fetched, moveTo, settled, carry, carried } from './update.js?v=2701012207';
-import { View } from './view.js?v=2701012207';
-import { Host } from './host.js?v=2701012207';
-import { isPrivate, roomName, opens, HostRoom, joinRoom, takeLink, openRooms, sweepLeft, signIn, signedIn, who, invite, hasKey, canOnline, device, VERSION } from './net.js?v=2701012207';
-import { bells, enlist, people as crewOf, send as sendInvite, allow } from './invite.js?v=2701012207';
-import { skinStart } from './skin.js?v=2701012207';
-import { fill, inApp, ios, needsHome, addHome, keepInvite, keptInvite, tall } from './home.js?v=2701012207';
-import { play as sound, wake, muted, setMuted, music, setMusic, theme, inMatch, tuneState } from './sound.js?v=2701012207';
+import { machine, party } from './slots.js?v=2701012212';
+import { cost, reach, PUSH, WORLD, resettle, WEAPONS, INSTANT, weapon, MAPS, MEDIUM, LARGE, SKIES, COLORS, color, PUFFY, PUFFY_GOLD, path, newMatch, decoy, unpack, MAX_PITCH, lowest, points, sandstorm } from './sim.js?v=2701012212';
+import { note, pic, vitals, send as sendLog, on as logOn, setOn as setLog, BUILD } from './diag.js?v=2701012212';
+import { keepAwake, awakeState } from './awake.js?v=2701012212';
+import { freshen, newer, fetched, moveTo, settled, carry, carried } from './update.js?v=2701012212';
+import { View } from './view.js?v=2701012212';
+import { Host } from './host.js?v=2701012212';
+import { isPrivate, roomName, opens, HostRoom, joinRoom, takeLink, openRooms, sweepLeft, signIn, signedIn, who, invite, hasKey, canOnline, device, VERSION } from './net.js?v=2701012212';
+import { bells, enlist, people as crewOf, send as sendInvite, allow } from './invite.js?v=2701012212';
+import { skinStart } from './skin.js?v=2701012212';
+import { fill, inApp, ios, needsHome, addHome, keepInvite, keptInvite, tall } from './home.js?v=2701012212';
+import { play as sound, wake, muted, setMuted, music, setMusic, theme, inMatch, tuneState } from './sound.js?v=2701012212';
 
 const $ = id => document.getElementById(id), el = (tag, text, cls) => { const e = document.createElement(tag); if (text != null) e.textContent = text; if (cls) e.className = cls; return e; };
 const SCREENS = ['home', 'menu', 'sign', 'online', 'list', 'lobby', 'hud', 'over', 'ask'], show = id => { for (const s of SCREENS) $(s).hidden = s !== id; $('arms').hidden = $('locked').hidden = $('alms').hidden = $('guests').hidden = $('bell').hidden = true; };
@@ -233,6 +233,7 @@ function luck(m) {
   const p = G.w.players.find(p => p.id === m.p); gild(p, m.r ? m.win - m.bet + (m.gift || 0) : 0);
   const big = m.win > 2000 && m.win >= m.bet, g = G; if (big && m.p !== room.me) setTimeout(() => { if (G === g) jackpot(p.name, m); }, 2800);      // once the reels of whoever won have stopped
   if (big && m.p === room.me && m.r[0] === PUFFY) setTimeout(() => { if (G === g) jackpot(p.name, m); }, 2950);
+  if (m.p !== room.me && m.r && m.win) { const h = G.hold ||= {}; h[p.id] = (h[p.id] || 0) + m.win; setTimeout(() => { h[p.id] -= m.win; if (G === g) people(); }, 2800); }
   if (m.p === room.me) { G.unseen = (m.win || 0) + (m.gift || 0); slots.result(m); } else if (!big && m.r && m.win >= m.bet * 8) feed(p.name + ' wins ' + m.win + ' gold at the slots!'); people();
 }
 const slots = machine({ gold: () => { const p = G && G.w.players.find(p => p.id === room.me); return p ? Math.max(0, p.gold - (G.unseen || 0)) : 0; }, bet: n => tell({ t: 'bet', n }), deal: () => tell({ t: 'deal' }), dealt: () => {}, shown: (m, seen) => { if (!G) return; G.unseen = 0; people(); const me = G.w.players.find(p => p.id === room.me); if (me && cost(G.w, weapon(G.arm)) > me.gold) { G.arm = 'ball'; controls(); } if (m && m.win > 2000 && m.win >= m.bet) { if (m.r[0] !== PUFFY) jackpot('You', m); } else if (m && !seen) feed('Slots: ' + (m.win ? '+' + m.win : '-' + m.bet) + ' gold'); } });
@@ -260,12 +261,12 @@ function next() {
         G.env = 0; controls(); people(); view.above = false; const t = m.o.ev.find(e => e.k === 'tide'), z = m.o.ev.find(e => e.k === 'blizzard'), y = m.o.ev.find(e => e.k === 'twister'); banner(m.o.env === 'raid' ? 'Bombers overhead!' : y ? y.on ? 'The twister is back!' : 'The twister dies down' : z ? (z.on ? z.on === 'sand' : sandstorm(G.w)) ? z.on ? 'A sandstorm blows in!' : 'The sandstorm clears' : z.on ? 'A blizzard blows in!' : 'The blizzard clears' : 'The tide rises');
         view.show(m.o, told, m.quick); view.run.done = () => { if (!G) return; G.shown = null; settle(m.now); note('sum', sum()); next(); }; continue;
       }
-      const by = G.w.players.find(p => p.id === m.o.by), c = view.cannons.get(by.id); view.aim(by.id, m.yaw, m.pitch); c.yaw = m.yaw; c.pitch = m.pitch; by.gold -= cost(G.w, weapon(m.o.w)); controls(); if (m.o.w !== 'ball') feed(by.name + (by.name === 'You' ? ' use ' : ' uses ') + weapon(m.o.w).name);
+      const by = G.w.players.find(p => p.id === m.o.by), c = view.cannons.get(by.id); view.aim(by.id, m.yaw, m.pitch); c.yaw = m.yaw; c.pitch = m.pitch; by.gold -= cost(G.w, weapon(m.o.w)); people(); controls(); if (m.o.w !== 'ball') feed(by.name + (by.name === 'You' ? ' use ' : ' uses ') + weapon(m.o.w).name);
       view.above = false; if (by.id === room.me) { const b = m.o.ev.find(e => e.k === 'ball'); if (b) { const q = b.pts, n = q.length; view.flag({ x: q[n - 3], y: q[n - 2], z: q[n - 1] }); G.lastDeg = degOf(m.yaw, m.pitch); } } view.show(m.o, told, m.quick); view.photo(180, d => pic('shot ' + m.o.w, d), 1); view.run.done = () => { if (!G) return; G.shown = null; settle(m.now); note('sum', sum()); next(); };
     } else if (m.t === 'beam') {      // the Terrain Laser: a step of it, or its end
       if (m.off) { G.lit = 0; view.burn(m.o, told); settle(m.now); view.shots.dark(); G.turn = null; if (G.state === 'aim') G.state = 'wait'; note('sum', sum()); controls(); people(); continue; }
-      const first = !lit(); if (first) { feed(p.name + ' fires up the laser'); G.steps = 0; } G.lit = Date.now(); G.w.ways.clear(); if (m.o.tanks && G.w.props) for (const [i, x, z, a] of m.o.tanks) Object.assign(G.w.props[i], { x, z, a }); view.burn(m.o, told);
-      if (first || G.steps++ % 4 === 3 || m.o.ev.some(e => e.k !== 'beam' && e.k !== 'edit')) settle(m.now); else { p.gold = m.now.players.find(q => q.id === p.id).gold; if (p.id === room.me) $('gold').lastChild.textContent = p.gold - (G.unseen || 0); } if (first) controls();      // (all the names and bars only now and then)
+      const first = !lit(); if (first) { feed(p.name + (p.name === 'You' ? ' fire up the laser' : ' fires up the laser')); G.steps = 0; } G.lit = Date.now(); G.w.ways.clear(); if (m.o.tanks && G.w.props) for (const [i, x, z, a] of m.o.tanks) Object.assign(G.w.props[i], { x, z, a }); view.burn(m.o, told);
+      if (first || G.steps++ % 4 === 3 || m.o.ev.some(e => e.k !== 'beam' && e.k !== 'edit')) settle(m.now); else { p.gold = m.now.players.find(q => q.id === p.id).gold; const g = $('who').querySelector(`[data-p="${CSS.escape(p.id)}"] span`); if (g) g.textContent = purse(p); if (p.id === room.me) $('gold').lastChild.textContent = p.gold - (G.unseen || 0); } if (first) controls();      // (all the names and bars only now and then)
     } else if (m.t === 'pause') {
       if (G.turn !== m.p) continue; G.paused = m.on; if (m.on) { if (m.p !== room.me) banner(p.name + ' stepped away. The match waits'); } else { G.ends = Date.now() + m.left; if (m.p === room.me && G.state === 'wait') { G.state = 'aim'; controls(); } banner(m.p === room.me ? 'Your turn' : p.name + ' is back'); }
     } else if (m.t === 'risen') { Object.assign(p, { lives: 1, hp: 0, down: true, shield: false }); G.call = 0; news(p.name + ' made a deal with the devil', 'devil'); sound.broadside(); sound.howl(); people(); }
@@ -283,7 +284,7 @@ function told(e, p) {
   if (!G || !room) return;      // the person left while the shot was still being shown
   if (p && p.id === room.me && (e.k === 'move' || e.k === 'lost')) { view.flag(null); G.last = G.lastDeg = null; }      // from a new place the last shot says nothing
   if (e.k === 'gold') { if (p.id === room.me) feed('+' + e.gold + ' gold' + (e.why === 'treasure' ? ', treasure!' : '')); people(); } else if (e.k === 'hurt') { if (e.n > 4 || G.w.blizzard) feed(p.name + ' -' + e.n); people(); }
-  else if (e.k === 'heal') { feed(p.name + ' drinks up'); people(); } else if (e.k === 'shield') { feed(e.on ? p.name + ' wears a snakeskin' : p.name + '\'s snakeskin took the hit'); people(); }
+  else if (e.k === 'heal') { feed(p.name + (p.name === 'You' ? ' drink up' : ' drinks up')); people(); } else if (e.k === 'shield') { feed(e.on ? p.name + (p.name === 'You' ? ' wear a snakeskin' : ' wears a snakeskin') : (p.name === 'You' ? 'Your' : p.name + '\'s') + ' snakeskin took the hit'); people(); }
   else if (e.k === 'nuke') banner('The Big One!');
   else if (e.k === 'flow') banner(G.w.lava ? 'The volcano breaks open!' : 'Lava!'); else if (e.k === 'quake') banner('Earthquake!');
   else if (e.k === 'lost') { feed(e.why === 'sea' ? p.name + ' fell into the sea!' : e.why === 'tide' ? p.name + ' was swept away by the tide!' : e.why === 'lava' ? p.name + ' fell into the lava!' : e.why === 'sand' ? p.name + ' was buried by the sandstorm!' : e.why === 'crush' ? p.name + ' was crushed against the ceiling!' : e.why === 'burn' ? p.name + ' was caught by the lava!' : G.shown && G.shown.o.env === 'raid' ? p.name + ' was bombed!' : p.name + ' was blown up!'); if (!e.lives) banner(p.name + ' is out'); else if (p.id === room.me) feed('You come back on your next turn'); people(); }
@@ -300,8 +301,10 @@ function omen() {
   else if (!w.tide) return []; else { const up = w.swell(); if (!up) return []; text = 'Tide rises' + when; if (here && me.y - up < 0.1) { bad = true; text += '. Get higher!'; } }
   const d = el('div', text, 'plate omen' + (bad ? ' bad' : '')); return [d];
 }
+/** The gold of everyone, under their name. What somebody has just won at the slots waits until their reels have stopped. */
+const purse = p => String(Math.max(0, p.gold - (p.id === room.me ? G.unseen || 0 : (G.hold && G.hold[p.id]) || 0)));
 function people() {
-  if (!G) return; $('who').replaceChildren(...G.w.players.map(p => { const s = room.seats.find(s => s.id === p.id), d = el('div', null, 'p plate' + (p.id === G.turn ? ' now' : '') + (p.lives <= 0 ? ' out' : '')), i = el('i'), hp = el('s'); hp.append(el('em')); i.style.background = color(p, G.w.players); hp.style.setProperty('--hp', p.hp + '%'); const hearts = el('u', G.w.endless ? '∞' : '♥'.repeat(Math.max(0, p.lives))); hearts.setAttribute('aria-label', p.lives + ' lives'); d.append(i, el('b', p.name + (p.shield ? ' ◆' : '') + (s && s.away ? ' (away)' : '')), hearts, hp); return d; }), ...omen());
+  if (!G) return; $('who').replaceChildren(...G.w.players.map(p => { const s = room.seats.find(s => s.id === p.id), d = el('div', null, 'p plate' + (p.id === G.turn ? ' now' : '') + (p.lives <= 0 ? ' out' : '')), i = el('i'), hp = el('s'); hp.append(el('em')); i.style.background = color(p, G.w.players); hp.style.setProperty('--hp', p.hp + '%'); const hearts = el('u', G.w.endless ? '∞' : '♥'.repeat(Math.max(0, p.lives))); hearts.setAttribute('aria-label', p.lives + ' lives'); d.append(i, el('b', p.name + (p.shield ? ' ◆' : '') + (s && s.away ? ' (away)' : '')), hearts, hp); const g = el('small'); g.append(el('i'), el('span', purse(p))); g.setAttribute('aria-label', purse(p) + ' gold'); g.dataset.p = p.id; d.append(g); return d; }), ...omen());
   const me = G.w.players.find(p => p.id === room.me); $('gold').replaceChildren(el('i'), String(me ? me.gold - (G.unseen || 0) : '')); $('arm').disabled = !me || me.lives <= 0; heirs();
 }
 /** The host's switch in Creative Mode: whether the camera goes with every attack, on all screens. Without it they are over sooner (QUICK). */
