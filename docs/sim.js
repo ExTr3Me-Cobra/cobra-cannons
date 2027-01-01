@@ -678,7 +678,7 @@ export function fire(w, id, yaw, pitch, power, weaponId, r = Math.random, dry = 
     if (b.kind === 'vulcan') {
       end(); say('grow', { x, y, z }); change({ k: 'cone', x, y, z, r: 15, d: 13 }); for (const p of w.up()) if (!p.lost && Math.hypot(p.x - x, p.z - z) < 4) lose(p, 'lava'); const Y = round(w.at(x, z) + 5);
       later.push({ at: t + 1.5, run() { say('erupt', { x, y: Y, z }); } }); for (let i = 0; i < 7; i++) { const a = r() * 6.283, v = 7 + r() * 9; later.push({ at: t + 1.5 + i * 0.12, b: { kind: 'rock', x, y: Y, z, vx: Math.sin(a) * v, vy: 17 + r() * 6, vz: Math.cos(a) * v } }); } return true; }
-    if (b.kind === 'thor') { end(); say('mark', { x, y, z }); later.push({ at: t + 1.2, b: { kind: 'rod', x, y: y + 95, z, vx: 0, vy: -100, vz: 0 } }); return true; }
+    if (b.kind === 'thor') { end(); say('mark', { x, y, z }); later.push({ at: t + 1.2, b: { kind: 'rod', x, y: y + 270, z, vx: 0, vy: -105, vz: 0, free: 1e9 /* no twister holds it */ } }); return true; }
     if (b.kind === 'rod') {
       end(); say('rod', { x, y, z }); blast(x, y, z, arm, hit); change({ k: 'hole', x, y: w.at(x, z, y), z, r: 4.5, d: 14 }); change({ k: 'rod', x, y, z, r: 2 });
       for (const p of near(x, y, z, 20)) { const d = Math.hypot(p.x - x, p.z - z) || 1, go = 14 - d * 0.5; shove(p, 'toss', p.x + (p.x - x) / d * go, p.z + (p.z - z) / d * go, 1.2, 10); } return true; }
