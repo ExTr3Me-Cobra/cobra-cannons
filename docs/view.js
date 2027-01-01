@@ -1,8 +1,8 @@
 // Draws the island, the sea, the cannons and the explosions, and shows the list of events the host sends (see sim.js).
 import * as T from './lib/three.js?h=865732442';
-import { Built, mast as rig } from './built.js?v=2701011456';
-import { N, SIZE, CELL, HALF, COLORS, BED, seat, points, muzzle, lowest, rng, INSTANT, weapon, kill, KILL_S, REAL_TWISTER } from './sim.js?v=2701011456';
-import { play as sound } from './sound.js?v=2701011456';
+import { Built, mast as rig } from './built.js?v=2701011513';
+import { N, SIZE, CELL, HALF, COLORS, BED, seat, points, muzzle, lowest, rng, INSTANT, weapon, kill, KILL_S, REAL_TWISTER } from './sim.js?v=2701011513';
+import { play as sound } from './sound.js?v=2701011513';
 
 // The three kinds of weather: the sky from top to horizon, the three layers of a cloud, the haze, the light, and the sea (shallow, deep).
 const LOOKS = {
@@ -45,7 +45,7 @@ export class View {
     Object.assign(sun.shadow.camera, { left: -72, right: 72, top: 72, bottom: -72, near: 10, far: 230 }); sun.shadow.bias = -0.0006; sun.shadow.normalBias = 0.5; this.scene.add(sun);
     this.#sky(); this.#sea(); this.#puffs(); this.#life(); this.weather('day'); this.fit(); addEventListener('resize', () => this.fit());
   }
-  fit() { const w = innerWidth, h = innerHeight + (this.more || 0); this.gl.setPixelRatio(this.sharp); this.gl.setSize(w, h, false); this.cam.aspect = w / h; this.wide = w < h ? 72 : 55; this.cam.fov = this.wide * this.zoom; this.cam.updateProjectionMatrix(); }
+  fit() { const w = innerWidth, h = this.high = this.canvas.clientHeight || innerHeight; this.gl.setPixelRatio(this.sharp); this.gl.setSize(w, h, false); this.cam.aspect = w / h; this.wide = w < h ? 72 : 55; this.cam.fov = this.wide * this.zoom; this.cam.updateProjectionMatrix(); }
   #sky() {
     this.skies = {}; this.sky = new T.Mesh(new T.SphereGeometry(700, 40, 24), new T.MeshBasicMaterial({ color: 0xffffff, side: T.BackSide, fog: false, depthWrite: false })); this.sky.renderOrder = -2; this.scene.add(this.sky);
     const far = new T.MeshLambertMaterial({ color: 0x5d8fa8 });

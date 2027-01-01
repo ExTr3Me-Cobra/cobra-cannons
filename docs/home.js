@@ -4,9 +4,12 @@ const $ = id => document.getElementById(id), ua = navigator.userAgent, SITE = lo
 export const ios = /iPhone|iPad|iPod/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1);
 export const inApp = () => navigator.standalone === true || ['standalone', 'fullscreen', 'minimal-ui'].some(m => matchMedia(`(display-mode: ${m})`).matches);
 /** From the Home Screen an iPhone (iOS 26 and later) says the page is shorter than the screen by the height of its status bar, and leaves a bar empty at
- *  the bottom (WebKit bug 313800). This is how much is missing: everything is made that much longer (--gap). It also blurs what is right under the status bar, so there the top starts lower (--down). */
-export function missing() { if (!ios || !inApp() || innerWidth > innerHeight) return 0; const d = Math.max(screen.width, screen.height) - innerHeight; return d > 15 && d < 80 ? d : 0; }
-export const fill = () => { const d = missing(), s = document.documentElement.style; s.setProperty('--gap', d + 'px'); s.setProperty('--down', d ? '20px' : '0px'); return d; };
+ *  the bottom (WebKit bug 313800). This is how much is missing: everything is made that much longer (--gap). It also blurs what is right under the status bar, so there the top starts lower (--down).
+ *  A moment later the phone may make the page as long as the screen after all, without a word (no resize), so this is measured again and again, and on a real element: innerHeight is not always what the page gets. */
+const rod = document.createElement('div'); rod.style.cssText = 'position:fixed;top:0;bottom:0;left:0;width:0;visibility:hidden;pointer-events:none'; document.body.append(rod);
+export const tall = () => rod.offsetHeight;
+export function missing() { if (!ios || !inApp() || innerWidth > innerHeight) return 0; const d = Math.max(screen.width, screen.height) - tall(); return d > 15 && d < 80 ? d : 0; }
+export const fill = () => { const d = missing(), s = document.documentElement.style; s.setProperty('--gap', d + 'px'); if (d) s.setProperty('--full', Math.max(screen.width, screen.height) + 'px');      /* this stays: it is what makes the phone give the page its full length */ s.setProperty('--down', d ? '20px' : '0px'); return d; };
 const get = (box, k) => { try { return box[k] || ''; } catch (e) { return ''; } }, set = (box, k, v) => { try { if (v) box[k] = v; else box.removeItem(k); } catch (e) {} };
 let ask = null;      // the browser's own question, where it has one
 addEventListener('beforeinstallprompt', ev => { if (!/Android/.test(ua)) return; ev.preventDefault(); ask = ev; $('hNow').hidden = false; });

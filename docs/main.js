@@ -1,15 +1,15 @@
 // The screens, the controls, and what each device does with what the host tells it.
-import { machine } from './slots.js?v=2701011456';
-import { cost, WEAPONS, INSTANT, weapon, MAPS, MEDIUM, LARGE, SKIES, COLORS, GUIDES, path, newMatch, unpack, MAX_PITCH, lowest, points } from './sim.js?v=2701011456';
-import { note, pic, vitals, send as sendLog, on as logOn, setOn as setLog, BUILD } from './diag.js?v=2701011456';
-import { keepAwake, awakeState } from './awake.js?v=2701011456';
-import { freshen, newer, fetched, moveTo, settled, carry, carried } from './update.js?v=2701011456';
-import { View } from './view.js?v=2701011456';
-import { Host } from './host.js?v=2701011456';
-import { isPrivate, roomName, opens, HostRoom, joinRoom, takeLink, openRooms, sweepLeft, signIn, signedIn, who, invite, hasKey, canOnline, device, VERSION } from './net.js?v=2701011456';
-import { skinStart } from './skin.js?v=2701011456';
-import { fill, inApp, ios, needsHome, addHome, keepInvite, keptInvite } from './home.js?v=2701011456';
-import { play as sound, wake, muted, setMuted, music, setMusic, theme, inMatch, tuneState } from './sound.js?v=2701011456';
+import { machine } from './slots.js?v=2701011513';
+import { cost, WEAPONS, INSTANT, weapon, MAPS, MEDIUM, LARGE, SKIES, COLORS, GUIDES, path, newMatch, unpack, MAX_PITCH, lowest, points } from './sim.js?v=2701011513';
+import { note, pic, vitals, send as sendLog, on as logOn, setOn as setLog, BUILD } from './diag.js?v=2701011513';
+import { keepAwake, awakeState } from './awake.js?v=2701011513';
+import { freshen, newer, fetched, moveTo, settled, carry, carried } from './update.js?v=2701011513';
+import { View } from './view.js?v=2701011513';
+import { Host } from './host.js?v=2701011513';
+import { isPrivate, roomName, opens, HostRoom, joinRoom, takeLink, openRooms, sweepLeft, signIn, signedIn, who, invite, hasKey, canOnline, device, VERSION } from './net.js?v=2701011513';
+import { skinStart } from './skin.js?v=2701011513';
+import { fill, inApp, ios, needsHome, addHome, keepInvite, keptInvite, tall } from './home.js?v=2701011513';
+import { play as sound, wake, muted, setMuted, music, setMusic, theme, inMatch, tuneState } from './sound.js?v=2701011513';
 
 const $ = id => document.getElementById(id), el = (tag, text, cls) => { const e = document.createElement(tag); if (text != null) e.textContent = text; if (cls) e.className = cls; return e; };
 const SCREENS = ['home', 'menu', 'sign', 'online', 'list', 'lobby', 'hud', 'over', 'ask'], show = id => { for (const s of SCREENS) $(s).hidden = s !== id; $('arms').hidden = $('locked').hidden = true; };
@@ -329,7 +329,7 @@ function frame(now) {
 addEventListener('pagehide', () => { if (!moving && room && room.net) room.net.close(); });
 document.fonts && document.fonts.load('30px "Lilita One"').then(() => { if (G) G.w.players.forEach(p => view.tag(p)); }).catch(() => {});
 
-const whole = () => { const d = fill(); if (d !== (view.more || 0)) { view.more = d; view.fit(); note('phone', 'the page is ' + d + ' shorter than the screen'); } }; whole(); for (const t of ['resize', 'pageshow', 'orientationchange']) addEventListener(t, whole);
+const whole = () => { const d = fill(); if (d !== (view.more || 0)) { view.more = d; note('phone', 'the page is ' + d + ' shorter than the screen (' + [innerHeight, tall(), screen.height] + ')'); dispatchEvent(new Event('resize')); } if (view.high !== $('sea').clientHeight) view.fit(); }; setInterval(whole, 400); whole(); for (const t of ['resize', 'pageshow', 'orientationchange']) addEventListener(t, whole);
 skinStart(); shownMap = 'coveday'; view.open(newMatch(7, 'cove', [])); requestAnimationFrame(frame);
 if (/^(localhost|127\.)/.test(location.hostname)) window.game = { view, slots, solo, prepare, get G() { return G; }, get room() { return room; }, tuneState };      // for the tests
 if (inApp() && !ios) wake();      // on Android a game on the Home Screen may play at once; an iPhone wants a tap first
