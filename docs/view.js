@@ -1,8 +1,8 @@
 // Draws the island, the sea, the cannons and the explosions, and shows the list of events the host sends (see sim.js).
 import * as T from './lib/three.js?h=865732442';
-import { Built, mast as rig } from './built.js?v=2701011553';
-import { N, SIZE, CELL, HALF, COLORS, BED, seat, points, muzzle, lowest, rng, INSTANT, weapon, kill, KILL_S, REAL_TWISTER } from './sim.js?v=2701011553';
-import { play as sound } from './sound.js?v=2701011553';
+import { Built, mast as rig } from './built.js?v=2701011557';
+import { N, SIZE, CELL, HALF, COLORS, BED, seat, points, muzzle, lowest, rng, INSTANT, weapon, kill, KILL_S, REAL_TWISTER } from './sim.js?v=2701011557';
+import { play as sound } from './sound.js?v=2701011557';
 
 // The three kinds of weather: the sky from top to horizon, the three layers of a cloud, the haze, the light, and the sea (shallow, deep).
 const LOOKS = {
@@ -138,15 +138,15 @@ export class View {
   }
   #sea() {
     this.deep = new T.DataTexture(new Float32Array(N * N), N, N, T.RedFormat, T.FloatType); this.deep.minFilter = this.deep.magFilter = T.NearestFilter;
-    this.water = new T.Mesh(new T.PlaneGeometry(1500, 1500).rotateX(-Math.PI / 2), new T.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: { cells: { value: N }, half_: { value: HALF }, time: { value: 0 }, deep: { value: this.deep }, eye: { value: V(0, 0, 0) }, near: { value: V(0, 0, 0) }, off: { value: V(0, 0, 0) }, haze: { value: V(0, 0, 0) }, veil: { value: 0 }, grid: { value: 0 }, pale: { value: V(0.75, 0.8, 0.85) }, rings: { value: this.rings = Array.from({ length: 4 }, () => V(0, 0, -99)) } },
+    this.water = new T.Mesh(new T.PlaneGeometry(1500, 1500).rotateX(-Math.PI / 2), new T.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: { cells: { value: N }, half_: { value: HALF }, time: { value: 0 }, deep: { value: this.deep }, eye: { value: V(0, 0, 0) }, near: { value: V(0, 0, 0) }, off: { value: V(0, 0, 0) }, haze: { value: V(0, 0, 0) }, veil: { value: 0 }, grid: { value: 0 }, floor_: { value: -BED }, pale: { value: V(0.75, 0.8, 0.85) }, rings: { value: this.rings = Array.from({ length: 4 }, () => V(0, 0, -99)) } },
       vertexShader: 'varying vec3 p; void main(){ p=(modelMatrix*vec4(position,1.)).xyz; gl_Position=projectionMatrix*viewMatrix*vec4(p,1.); }',
       // The depth is mixed by hand between four spots: phones do not all smooth this kind of picture themselves.
-      fragmentShader: `precision highp float; varying vec3 p; uniform float time; uniform sampler2D deep; uniform vec3 eye,near,off,haze,pale; uniform float veil,grid; uniform float cells,half_; uniform vec3 rings[4];
+      fragmentShader: `precision highp float; varying vec3 p; uniform float time; uniform sampler2D deep; uniform vec3 eye,near,off,haze,pale; uniform float veil,grid; uniform float floor_; uniform float cells,half_; uniform vec3 rings[4];
         float h(vec2 a){ return fract(sin(dot(mod(a,289.),vec2(12.9898,78.233)))*43758.5453); }
         float n(vec2 a){ vec2 i=floor(a),f=fract(a); f=f*f*(3.-2.*f); return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+1.),f.x),f.y); }
         float g(vec2 i){ return texture2D(deep,(i+.5)/cells).r; }
         void main(){
-          vec2 u=(p.xz+half_)/${CELL.toFixed(4)}; float d=${(-BED).toFixed(2)};
+          vec2 u=(p.xz+half_)/${CELL.toFixed(4)}; float d=floor_;
           if(u.x>0.&&u.y>0.&&u.x<cells-1.&&u.y<cells-1.){ vec2 i=floor(u),f=fract(u); d=-mix(mix(g(i),g(i+vec2(1,0)),f.x),mix(g(i+vec2(0,1)),g(i+1.),f.x),f.y); }
           float far=length(p-eye), calm=exp(-far*.012), w=n(p.xz*.35+time*vec2(.5,.3))+.5*n(p.xz*.9-time*vec2(.4,.6));
           vec3 c=mix(near,off,smoothstep(0.,3.4,d+(w-.75)*.8)); c+=(w-.75)*.14*calm;
@@ -397,7 +397,7 @@ export class View {
    
     // A phone that cannot keep up gets a less sharp picture, then no shadows.
     this.slow = raw > 0.03 && raw < 0.5 ? this.slow + 1 : Math.max(0, this.slow - 2); if (this.slow > 60) { this.slow = 0; if (this.sharp > 1) { this.sharp = Math.max(1, this.sharp - 0.4); this.fit(); } else if (this.sun.castShadow) this.sun.castShadow = false; }
-    this.#storm(dt); if (this.swell) { const v = 0.62 * dt * (1 + 0.5 * Math.sin(this.time * 2)); this.swell = Math.abs(this.swell) <= v ? 0 : this.swell - Math.sign(this.swell) * v; this.stage.position.y = this.swell; } if (this.funnel) this.#whirl(dt);
+    this.#storm(dt); if (this.swell) { const v = 0.62 * dt * (1 + 0.5 * Math.sin(this.time * 2)); this.swell = Math.abs(this.swell) <= v ? 0 : this.swell - Math.sign(this.swell) * v; this.stage.position.y = this.swell; } { const d = (this.w ? this.w.sunk : 0) - this.swell; this.bed.position.y = -d; this.water.material.uniforms.floor_.value = d - BED; }      /* on High Tide the bottom of the sea sinks with the land */ if (this.funnel) this.#whirl(dt);
     if (this.rise) this.#grow(Math.min(raw, 0.25)); if (this.flow) this.#flowing(Math.min(raw, 0.25) * pace); if (this.sheet) this.#glow(dt);
     if (this.w) for (const p of this.w.players) {
       const c = this.cannons.get(p.id); if (c.toYaw != null) { c.yaw = turnTo(c.yaw, c.toYaw, Math.min(1, dt * 14)); c.pitch = mix(c.pitch, c.toPitch, Math.min(1, dt * 14)); }

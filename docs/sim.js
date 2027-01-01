@@ -193,7 +193,7 @@ export class World {
       const k = j * N + i, x = i * CELL - HALF, z = j * CELL - HALF, wob = (Math.sin(x * 0.13 + 1) * Math.cos(z * 0.11) + Math.sin(z * 0.29 + x * 0.17) * 0.5) * 0.035; let top = -Infinity, own = 0;
       for (let n = 0; n < parts.length; n++) { const p = parts[n], t = T[n] = 1 - Math.sqrt((x - p.X) ** 2 + (z - p.Z) ** 2) / p.R + (n % 2 ? wob : -wob); if (t > top) { top = t; own = n; } }
       let sum = 0, y = 0, many = 0; for (let n = 0; n < parts.length; n++) { const s = T[n] - top + 0.2; if (s <= 0) continue; const w = parts[n].w, g = idx(w, x - parts[n].x, z - parts[n].z), q = s * s; many++; sum += q; y += q * (g < 0 ? BED : w.stuff && w.stuff[g] ? w.hold[g] : w.h[g]); }
-      const shore = smooth(0.985, 0.86, Math.sqrt(x * x + z * z) / HALF), edge = smooth(-0.06, 0.12, top); h[k] = BED + (y / sum - BED) * shore * edge; from[k] = own; whole[k] = many === 1 && shore === 1 && edge === 1 ? 1 : 0;
+      const shore = smooth(0.985, 0.86, Math.sqrt(x * x + z * z) / HALF), edge = smooth(-0.06, 0.12, top); h[k] = Math.max(BED, BED + (y / sum - BED) * shore * edge); from[k] = own; whole[k] = many === 1 && shore === 1 && edge === 1 ? 1 : 0;
     }
     // What comes along: the squares as they are, and the things on them
     const clear = (n, x, z, R) => { for (let a = 0; a < 16; a++) for (const f of [1, 0.6]) { const i = Math.round((x + Math.sin(a * 0.3927) * R * f + HALF) / CELL), j = Math.round((z + Math.cos(a * 0.3927) * R * f + HALF) / CELL); if (!(i >= 0 && j >= 0 && i < N && j < N) || !whole[j * N + i] || from[j * N + i] !== n) return false; } return true; };
