@@ -1,27 +1,29 @@
 // Every sound but the song is made here, so there are no other sound files. Nothing plays before the first tap: browsers do not allow it.
 // The song (tools/song.js) is one file. It holds half a second of itself before and after one full round, so the jump back is never heard.
 const ROUND = 64 * 6 * 0.182, LEAD = 0.5;
-let ctx = null, tune = null, tuneOut = null, calm = false, making = false, out = null, hiss = null;
+let heard = -1, heardAt = 0, song = null, ctx = null, tune = null, tuneOut = null, calm = false, making = false, out = null, hiss = null;
 export let muted = false; try { muted = localStorage.cannonMute === '1'; } catch (e) {}
 export function setMuted(on) { muted = on; try { localStorage.cannonMute = on ? '1' : ''; } catch (e) {} if (out) out.gain.value = on ? 0 : 0.7; }
 export function wake() {
   try {
+    // An iPhone can say the sound is running while its clock stands still: then start again with a fresh one.
+    const now = performance.now(); if (ctx && ctx.state === 'running' && now - heardAt > 700) { if (ctx.currentTime === heard) { ctx.close(); ctx = tune = tuneOut = null; } else { heard = ctx.currentTime; heardAt = now; } }
     if (!ctx) { ctx = new (window.AudioContext || window.webkitAudioContext)(); out = ctx.createGain(); out.gain.value = muted ? 0 : 0.7; const c = ctx.createDynamicsCompressor(); out.connect(c); c.connect(ctx.destination);
       hiss = ctx.createBuffer(1, ctx.sampleRate * 2, ctx.sampleRate); const d = hiss.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; }
-    if (ctx.state !== 'running') ctx.resume(); startTune();
+    if (ctx.state !== 'running') { const s = ctx.createBufferSource(); s.buffer = ctx.createBuffer(1, 1, 22050); s.connect(ctx.destination); s.start(0); ctx.resume().catch(() => {}); } startTune();
   } catch (e) {}
 }
 export let music = true; try { music = localStorage.cannonMusic !== '0'; } catch (e) {}
 const level = () => music ? calm ? 0.2 : 0.4 : 0;
 async function startTune() {
   if (!ctx || tune || making || !music) return; making = true;
-  try { const got = await (await fetch('music.mp3')).arrayBuffer(), buf = await new Promise((ok, no) => ctx.decodeAudioData(got, ok, no)); tuneOut = ctx.createGain(); tuneOut.gain.value = 0; tuneOut.connect(ctx.destination); tune = ctx.createBufferSource(); tune.buffer = buf; tune.loop = true; tune.loopStart = LEAD; tune.loopEnd = LEAD + ROUND; tune.connect(tuneOut); tune.start(0, LEAD); fade(); } catch (e) {} making = false;
+  try { if (!song) { const got = await (await fetch('music.mp3')).arrayBuffer(); song = await new Promise((ok, no) => ctx.decodeAudioData(got, ok, no)); } const buf = song; tuneOut = ctx.createGain(); tuneOut.gain.value = 0; tuneOut.connect(ctx.destination); tune = ctx.createBufferSource(); tune.buffer = buf; tune.loop = true; tune.loopStart = LEAD; tune.loopEnd = LEAD + ROUND; tune.connect(tuneOut); tune.start(0, LEAD); fade(); } catch (e) {} making = false;
 }
 function fade() { if (tuneOut) tuneOut.gain.setTargetAtTime(level(), ctx.currentTime, 0.4); }
 export function setMusic(on) { music = on; try { localStorage.cannonMusic = on ? '1' : '0'; } catch (e) {} startTune(); fade(); }
 /** Quieter during a match, so the cannons are heard. */
 export function inMatch(on) { calm = on; fade(); }
-document.addEventListener('visibilitychange', () => { if (ctx) document.hidden ? ctx.suspend() : ctx.resume(); });
+document.addEventListener('visibilitychange', () => { if (ctx) (document.hidden ? ctx.suspend() : ctx.resume()).catch(() => {}); });
 export const tuneState = () => ({ ready: !!tune, running: ctx && ctx.state, level: tuneOut && tuneOut.gain.value });
 function noise(long, loud, from, to, kind = 'lowpass') { if (!ctx || muted) return; const s = ctx.createBufferSource(), f = ctx.createBiquadFilter(), g = ctx.createGain(), t = ctx.currentTime; s.buffer = hiss; f.type = kind; f.frequency.setValueAtTime(from, t); f.frequency.exponentialRampToValueAtTime(to, t + long); g.gain.setValueAtTime(loud, t); g.gain.exponentialRampToValueAtTime(0.001, t + long); s.connect(f); f.connect(g); g.connect(out); s.start(t, Math.random()); s.stop(t + long); }
 function tone(from, to, long, loud, shape = 'sine', wait = 0) { if (!ctx || muted) return; const o = ctx.createOscillator(), g = ctx.createGain(), t = ctx.currentTime + wait; o.type = shape; o.frequency.setValueAtTime(from, t); o.frequency.exponentialRampToValueAtTime(to, t + long); g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(loud, t + 0.01); g.gain.exponentialRampToValueAtTime(0.001, t + long); o.connect(g); g.connect(out); o.start(t); o.stop(t + long + 0.02); }
@@ -39,5 +41,6 @@ export const play = {
   clang() { [1210, 1730, 2590].forEach(f => tone(f, f * 0.99, 0.5, 0.16, 'triangle')); noise(0.1, 0.4, 6000, 2000); },
   broadside() { for (let i = 0; i < 7; i++) setTimeout(() => { noise(0.4, 0.35, 900, 80); tone(85, 32, 0.35, 0.35); }, i * 130); },
   thunder() { setTimeout(() => noise(1.9, 0.5, 420, 40), 500 + Math.random() * 900); },
+  rumble() { noise(1.3, 0.9, 260, 60); tone(48, 70, 1.1, 0.5); },
   tick() { tone(1200, 900, 0.03, 0.08, 'square'); },
 };

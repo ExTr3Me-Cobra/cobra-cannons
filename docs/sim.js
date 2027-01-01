@@ -195,7 +195,7 @@ export function fire(w, id, yaw, pitch, power, weaponId, r = Math.random, dry = 
   for (const p of w.players) if (p.lost) { delete p.lost; if (p.lives > 0) { p.hp = 100; const s = w.spot(r, 28); move(p, s); } }
   for (const b of tracks) ev.push({ t: b.t0, k: 'ball', kind: b.kind, pts: b.pts });
   ev.sort((a, b) => a.t - b.t);      // (a stable sort: things at the same moment stay in the order they happened)
-  return { by: id, w: arm.id, ev, end: round(Math.max(last, ...ev.map(e => e.k === 'ball' ? e.t + e.pts.length / 90 : e.t)) + 0.8) };
+  return { by: id, w: arm.id, ev, end: round(Math.max(last, ...ev.map(e => e.k === 'ball' ? e.t + e.pts.length / 90 : e.t)) + (INSTANT.has(arm.kind) ? 1.9 : 0.8)) };
 }
 
 /** The computer's turn: looks for a shot that lands on someone, then misses a little, less every time. skill 0 to 2. */

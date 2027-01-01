@@ -1,7 +1,7 @@
 // Draws the island, the sea, the cannons and the explosions, and shows the list of events the host sends (see sim.js).
 import * as T from './lib/three.js';
-import { N, SIZE, CELL, HALF, COLORS, heading, rng } from './sim.js?v=2701010050';
-import { play as sound } from './sound.js?v=2701010050';
+import { N, SIZE, CELL, HALF, COLORS, heading, rng, INSTANT, weapon } from './sim.js?v=2701010118';
+import { play as sound } from './sound.js?v=2701010118';
 
 // The three kinds of weather: the sky from top to horizon, the three layers of a cloud, the haze, the light, and the sea (shallow, deep).
 const LOOKS = {
@@ -104,6 +104,7 @@ export class View {
   }
   /** The ground as it is now. */
   ground() {
+    this.rise = null;
     const w = this.w, pos = this.geo.attributes.position, nor = this.geo.attributes.normal, col = this.geo.attributes.color, h = w.h;
     for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
       const k = j * N + i, y = h[k]; pos.array[k * 3 + 1] = y;
@@ -156,7 +157,7 @@ export class View {
   aim(id, yaw, pitch) { const c = this.cannons.get(id); if (c) { c.toYaw = yaw; c.toPitch = pitch; } }
 
   // ------------------------------------------------ showing a shot
-  show(shot, told) { this.run = { ...shot, t: 0, at: 0, told }; this.balls = []; this.mode = 'shot'; this.focus = null; }
+  show(shot, told) { this.run = { ...shot, t: 0, at: 0, told }; this.balls = []; this.mode = 'shot'; this.focus = null; this.watch = INSTANT.has(weapon(shot.w).kind) ? shot.by : null; }      // with nothing flying, the camera stays with the cannon
   #event(e) {
     const w = this.w, p = e.p && w.players.find(p => p.id === e.p), c = e.p && this.cannons.get(e.p);
     if (e.k === 'ball') { const m = new T.Mesh(new T.SphereGeometry(e.kind === 'roller' ? 0.5 : 0.36, 14, 10), e.kind === 'rocket' || e.kind === 'broad' ? new T.MeshLambertMaterial({ color: 0xd8262c }) : e.kind === 'drill' ? new T.MeshPhongMaterial({ color: 0xa9b4c2, shininess: 90 }) : e.kind === 'warp' ? new T.MeshBasicMaterial({ color: 0xb070ff }) : new T.MeshPhongMaterial({ color: 0x23262e, shininess: 80 })); m.castShadow = true; this.stage.add(m); this.balls.push({ m, e, from: this.run.t, puff: 0 }); }
@@ -168,7 +169,7 @@ export class View {
       for (let i = 0; i < n; i++) this.bit(e.x, e.y + 0.4, e.z, { look: 'hard', c: ['#5a3a1c', '#7a5226', '#3d2812'][i % 3], a: 0.15 + Math.random() * 0.35, life: 1.4, g: 18, vx: rnd() * e.r * 1.8, vy: 6 + Math.random() * e.r * 2, vz: rnd() * e.r * 1.8 });
     } else if (e.k === 'splash') { const hot = e.y > 0; if (hot) sound.sizzle(); else sound.splash(); this.seen = V(e.x, e.y, e.z); for (let i = 0; i < 26; i++) this.bit(e.x, e.y + 0.1, e.z, { c: hot ? i % 3 ? '#ffb02e' : '#ff5a1f' : i % 3 ? '#eafcff' : '#8fdcf0', a: 0.4, b: 0.9, life: 1.1, g: 16, vx: (Math.random() - 0.5) * 5, vy: 5 + Math.random() * 8, vz: (Math.random() - 0.5) * 5 }); }
     else if (e.k === 'puff') { sound.puff(); for (let i = 0; i < 14; i++) this.bit(e.x, e.y + 1, e.z, { c: i % 2 ? '#e9dcff' : '#ffffff', a: 0.6, b: 2.4, life: 0.8, vx: (Math.random() - 0.5) * 7, vy: Math.random() * 4, vz: (Math.random() - 0.5) * 7 }); }
-    else if (e.k === 'edit') { w.edit(e.e); this.ground(); }
+    else if (e.k === 'edit') { const old = e.e.k === 'column' && w.h.slice(), was = old && w.players.map(p => w.at(p.x, p.z)); w.edit(e.e); this.ground(); if (old) { sound.rumble(); this.rise = { f: 0, at: e.e, spots: [], gain: w.players.map((p, i) => w.at(p.x, p.z) - was[i]) }; for (let k = 0; k < old.length; k++) if (old[k] !== w.h[k]) this.rise.spots.push([k, old[k]]); this.#grow(0); } }
     else if (e.k === 'drop') { p.y = e.y; }
     else if (e.k === 'heal') { sound.gulp(); p.hp = e.hp; this.tag(p); for (let i = 0; i < 16; i++) this.bit(c.x + Math.random() * 3 - 1.5, c.y + 0.5, c.z + Math.random() * 3 - 1.5, { look: 'hard', c: i % 2 ? '#7dff9a' : '#ffe08a', a: 0.28, life: 1.3, vy: 2 + Math.random() * 3 }); }
     else if (e.k === 'shield') { if (e.on) sound.puff(); else { sound.clang(); for (let i = 0; i < 20; i++) this.bit(c.x, c.y + 1, c.z, { look: 'hard', c: '#7dffb8', a: 0.3, life: 0.9, g: 9, vx: (Math.random() - 0.5) * 12, vy: Math.random() * 8, vz: (Math.random() - 0.5) * 12 }); } p.shield = e.on; this.tag(p); }
@@ -198,6 +199,7 @@ export class View {
    
     // A phone that cannot keep up gets a less sharp picture, then no shadows.
     this.slow = raw > 0.03 && raw < 0.5 ? this.slow + 1 : Math.max(0, this.slow - 2); if (this.slow > 60) { this.slow = 0; if (this.sharp > 1) { this.sharp = Math.max(1, this.sharp - 0.4); this.fit(); } else if (this.sun.castShadow) this.sun.castShadow = false; }
+    if (this.rise) this.#grow(Math.min(raw, 0.25));
     if (this.w) for (const p of this.w.players) {
       const c = this.cannons.get(p.id); if (c.toYaw != null) { c.yaw = turnTo(c.yaw, c.toYaw, Math.min(1, dt * 14)); c.pitch = mix(c.pitch, c.toPitch, Math.min(1, dt * 14)); }
       if (c.y > p.y + 0.02) { c.fall = (c.fall || 0) + 22 * dt; c.y = Math.max(p.y, c.y - c.fall * dt); } else { c.fall = 0; c.y = mix(c.y, p.y, Math.min(1, dt * 8)); } c.kick = Math.max(0, c.kick - dt * 3); c.g.visible = !c.gone; if (p.lives > 0 && p.hp > 0) c.gone = false;
@@ -208,9 +210,17 @@ export class View {
     this.bits = this.bits.filter(b => b.s.visible);
     this.#alive(dt); this.#camera(dt); this.water.material.uniforms.time.value = this.time; this.water.material.uniforms.eye.value.copy(this.cam.position); this.sky.position.copy(this.cam.position); this.gl.render(this.scene, this.cam);
   }
+  /** A tower comes up out of the ground instead of just being there. Only the picture: the rules have it at full height at once. */
+  #grow(dt) {
+    const r = this.rise, pos = this.geo.attributes.position; r.f = Math.min(1, r.f + dt / 1.1); const f = r.f * r.f * (3 - 2 * r.f); for (const [k, y] of r.spots) pos.array[k * 3 + 1] = mix(y, this.w.h[k], f); pos.needsUpdate = true;
+    this.w.players.forEach((p, i) => { if (r.gain[i] > 0.05) this.cannons.get(p.id).y = p.y = this.w.at(p.x, p.z) - r.gain[i] * (1 - f); }); this.shake = Math.max(this.shake, 0.2);
+    for (let i = 0; i < 2; i++) { const a = Math.random() * 6.28, x = r.at.x + Math.sin(a) * 3.6, z = r.at.z + Math.cos(a) * 3.6; this.bit(x, this.w.at(x, z) + 0.3, z, { c: '#a98a5c', a: 0.6, b: 2, life: 0.8, vx: Math.sin(a) * 2, vy: 1.5, vz: Math.cos(a) * 2 }); }
+    if (r.f >= 1) this.rise = null;
+  }
   #camera(dt) {
     let eye, look, pace = 4; const c = this.focus && this.cannons.get(this.focus);
     if (this.above && this.w) { const y = c ? c.yaw : 0, x = c ? c.x * 0.35 : 0, z = c ? c.z * 0.35 : 0, far = innerWidth < innerHeight ? 95 : 72; eye = V(x - Math.sin(y) * far * 0.62, far, z - Math.cos(y) * far * 0.62); look = V(x, 0, z); }
+    else if (this.run && this.watch) { const q = this.cannons.get(this.watch), a = q.yaw + 2.3, y = this.w.at(q.x, q.z); eye = V(q.x + Math.sin(a) * 15, y + 5, q.z + Math.cos(a) * 15); look = V(q.x, q.y - 0.5, q.z); pace = 5; }
     else if (this.run && this.lead) { const { p, d } = this.lead, l = Math.hypot(d.x, d.z) || 1; eye = V(p.x - d.x / l * 9, p.y + 3.5, p.z - d.z / l * 9); look = V(p.x + d.x / l * 7, p.y + (d.y < 0 ? -4 : -0.5), p.z + d.z / l * 7); pace = 5; this.way = [d.x / l, d.z / l]; }
     else if (this.run && this.seen) { const [a, b] = this.way || [0, 1]; eye = V(this.seen.x - a * 17, Math.max(this.seen.y, 0) + 10, this.seen.z - b * 17); look = this.seen; pace = 2.5; }
     else if (c && this.mode !== 'spin') { const d = heading(c.yaw, 0), up = Math.max(0, c.pitch); eye = V(c.x - d.x * 8.2, c.y + 5, c.z - d.z * 8.2); look = V(c.x + d.x * 18, c.y + 1 + up * 5, c.z + d.z * 18); pace = 7; }

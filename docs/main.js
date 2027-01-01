@@ -1,10 +1,10 @@
 // The screens, the controls, and what each device does with what the host tells it.
-import { WEAPONS, INSTANT, weapon, MAPS, SKIES, COLORS, GUIDES, path, newMatch, unpack, MAX_PITCH, MIN_PITCH } from './sim.js?v=2701010050';
-import { View } from './view.js?v=2701010050';
-import { Host } from './host.js?v=2701010050';
-import { HostRoom, joinRoom, openRooms, signIn, signedIn, who, invite, hasKey, canOnline, device, VERSION } from './net.js?v=2701010050';
-import { needsHome, addHome, keepInvite, keptInvite } from './home.js?v=2701010050';
-import { play as sound, wake, muted, setMuted, music, setMusic, inMatch, tuneState } from './sound.js?v=2701010050';
+import { WEAPONS, INSTANT, weapon, MAPS, SKIES, COLORS, GUIDES, path, newMatch, unpack, MAX_PITCH, MIN_PITCH } from './sim.js?v=2701010118';
+import { View } from './view.js?v=2701010118';
+import { Host } from './host.js?v=2701010118';
+import { HostRoom, joinRoom, openRooms, signIn, signedIn, who, invite, hasKey, canOnline, device, VERSION } from './net.js?v=2701010118';
+import { needsHome, addHome, keepInvite, keptInvite } from './home.js?v=2701010118';
+import { play as sound, wake, muted, setMuted, music, setMusic, inMatch, tuneState } from './sound.js?v=2701010118';
 
 const $ = id => document.getElementById(id), el = (tag, text, cls) => { const e = document.createElement(tag); if (text != null) e.textContent = text; if (cls) e.className = cls; return e; };
 const SCREENS = ['home', 'menu', 'how', 'sign', 'online', 'lobby', 'hud', 'over', 'ask'], show = id => { for (const s of SCREENS) $(s).hidden = s !== id; $('arms').hidden = true; };
@@ -19,7 +19,7 @@ let back = '';         // the room this device dropped out of, if its match may 
 const musicText = () => { for (const b of document.querySelectorAll('[data-music]')) b.textContent = music ? 'Music on' : 'Music off'; }; musicText(); for (const b of document.querySelectorAll('[data-music]')) b.onclick = () => { setMusic(!music); musicText(); };
 $('mBack').onclick = () => { const code = back; online(); join(code); };
 function menu(note = '') { $('mNote').textContent = note; $('mNote').hidden = !note; $('mBack').hidden = !back; inMatch(false); view.mode = 'spin'; view.focus = null; view.above = false; show('menu'); }
-document.addEventListener('pointerdown', wake); document.addEventListener('keydown', wake);
+for (const t of ['touchend', 'pointerup', 'click', 'keydown']) document.addEventListener(t, wake, true);      // an iPhone allows sound when the finger lifts, not when it lands
 for (const b of document.querySelectorAll('[data-back]')) b.onclick = () => { if (!$('sign').hidden) keepInvite(null); menu(); };
 $('mHow').onclick = () => show('how');
 $('mSolo').onclick = () => { leave(); room = { host: true, solo: true, map: had('cannonMap') || 'cove', lives: 2, skill: 1, sky: 'any', seats: [{ id: 'p0', name: who() }, { id: 'p1', name: 'Barnacle', bot: true }], me: 'p0' }; lobby(); };
@@ -104,7 +104,7 @@ function next() {
       G.turn = m.p; G.ends = Date.now() + m.left; G.w.wind = m.wind; p.gold = m.gold; G.state = m.p === room.me ? 'aim' : 'wait'; view.mode = 'aim'; view.focus = m.p; view.above = false; view.seen = null;
       if (G.state === 'aim') { const c = view.cannons.get(room.me); G.yaw = c.yaw; G.pitch = c.pitch; if (weapon(G.arm).cost > p.gold) G.arm = 'ball'; sound.turn(); if (navigator.vibrate) try { navigator.vibrate(60); } catch (e) {} banner('Your turn'); } else banner(p.name + '\'s turn'); people(); controls();
     } else if (m.t === 'shot') {
-      G.state = 'show'; G.turn = null; const by = G.w.players.find(p => p.id === m.o.by), c = view.cannons.get(by.id); view.aim(by.id, m.yaw, m.pitch); c.yaw = m.yaw; c.pitch = m.pitch; by.gold -= weapon(m.o.w).cost; controls(); if (m.o.w !== 'ball') feed(by.name + ' uses ' + weapon(m.o.w).name);
+      G.state = 'show'; G.turn = null; const by = G.w.players.find(p => p.id === m.o.by), c = view.cannons.get(by.id); view.aim(by.id, m.yaw, m.pitch); c.yaw = m.yaw; c.pitch = m.pitch; by.gold -= weapon(m.o.w).cost; controls(); if (m.o.w !== 'ball') feed(by.name + (by.name === 'You' ? ' use ' : ' uses ') + weapon(m.o.w).name);
       view.above = false; if (by.id === room.me) { const b = m.o.ev.find(e => e.k === 'ball'); if (b) { const q = b.pts, n = q.length; view.flag({ x: q[n - 3], z: q[n - 1] }); G.lastDeg = Math.round(m.pitch * 57.3); } } view.show(m.o, told); view.run.done = () => { settle(m.now); next(); };
     } else if (m.t === 'over') finish(m.team);
   }
