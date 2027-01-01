@@ -1,10 +1,10 @@
 // Draws the island, the sea, the cannons and the explosions, and shows the list of events the host sends (see sim.js).
 import * as T from './lib/three.js?h=865732442';
-import { Shots } from './shots.js?v=2701012054';
-import { Built, mast as rig } from './built.js?v=2701012054';
-import { War } from './war.js?v=2701012054';
-import { N, SIZE, CELL, HALF, color, sides, BED, seat, points, muzzle, lowest, rng, INSTANT, weapon, kill, KILL_S, QUICK, REAL_TWISTER, sandstorm } from './sim.js?v=2701012054';
-import { play as sound } from './sound.js?v=2701012054';
+import { Shots } from './shots.js?v=2701012055';
+import { Built, mast as rig } from './built.js?v=2701012055';
+import { War } from './war.js?v=2701012055';
+import { N, SIZE, CELL, HALF, color, sides, BED, seat, points, muzzle, lowest, rng, INSTANT, weapon, kill, KILL_S, QUICK, REAL_TWISTER, sandstorm } from './sim.js?v=2701012055';
+import { play as sound } from './sound.js?v=2701012055';
 
 // The three kinds of weather: the sky from top to horizon, the three layers of a cloud, the haze, the light, and the sea (shallow, deep).
 const LOOKS = {
@@ -192,7 +192,7 @@ export class View {
 
   // ------------------------------------------------ a match
   /** Shows [w], this device's own copy of the match. */
-  open(w) { this.flagged = null; this.dotted.visible = this.faint.visible = false;
+  open(w) { this.flagged = this.chips = null; this.owed = false; this.roofsWas = -1; this.dotted.visible = this.faint.visible = false;
     if (this.stage) { this.scene.remove(this.stage); this.stage.traverse(m => { if (m.geometry && !m.isSprite) m.geometry.dispose(); }); } this.stage = new T.Group(); this.scene.add(this.stage); this.w = w; this.teams = sides(w.players); this.cannons.clear(); this.balls = []; this.run = null; this.focus = null;
     const { N, SIZE } = w, geo = this.geo = new T.BufferGeometry(), at = new Float32Array(N * N * 3), uv = new Float32Array(N * N * 2); for (let j = 0, k = 0; j < N; j++) for (let i = 0; i < N; i++, k++) { at[k * 3] = i * CELL - SIZE / 2; at[k * 3 + 2] = j * CELL - SIZE / 2; uv[k * 2] = i / (N - 1); uv[k * 2 + 1] = 1 - j / (N - 1); }
     for (const [name, a, n] of [['position', at, 3], ['normal', new Float32Array(N * N * 3), 3], ['color', new Float32Array(N * N * 3), 3], ['uv', uv, 2]]) geo.setAttribute(name, new T.BufferAttribute(a, n));
@@ -282,10 +282,16 @@ export class View {
       }
       col.array[k * 3] = r * r; col.array[k * 3 + 1] = g * g; col.array[k * 3 + 2] = b * b;
     }
-    const frame = this.gl.info.render.frame; if (!part) this.whole = frame; for (const a of [pos, nor, col]) { if (!part) a.clearUpdateRanges(); else if (this.whole !== frame) a.addUpdateRange(j0 * N * 3, (j1 - j0) * N * 3); a.needsUpdate = true; } if (this.cutting) this.owed = true; else this.rest(); if (this.built) this.built.set(e); this.#roof(e); this.#shelf();
+    const frame = this.gl.info.render.frame; if (!part) this.whole = frame; for (const a of [pos, nor, col]) { if (!part) a.clearUpdateRanges(); else if (this.whole !== frame) a.addUpdateRange(j0 * N * 3, (j1 - j0) * N * 3); a.needsUpdate = true; } if (this.cutting) this.owed = true; else this.rest(); const near = this.cutting && this.#roofed(e);
+    if (this.built) { if (!this.cutting) this.built.set(e); else { const q = this.chips ||= { x0: 1e9, x1: -1e9, z0: 1e9, z1: -1e9 }; q.x0 = Math.min(q.x0, e.x - e.r); q.x1 = Math.max(q.x1, e.x + e.r); q.z0 = Math.min(q.z0, e.z - e.r); q.z1 = Math.max(q.z1, e.z + e.r); } }
+    if (!this.cutting || near & 1) this.#roof(e); if (!this.cutting || near & 2) this.#shelf(); this.roofsWas = w.roofs;
   }
+  /** While the Terrain Laser burns: whether this cut was at a roof of the cave (1) or an overhang (2), which are made anew as a whole. */
+  #roofed(e) { const w = this.w, { N, HALF, roof } = w; if (!roof) return 0; if (w.roofs !== this.roofsWas) return 3; if (!w.roofs) return 0; const R = e.r + 2, lo = v => Math.max(0, Math.floor((v - R + HALF) / CELL)), hi = v => Math.min(N - 1, Math.ceil((v + R + HALF) / CELL)); let is = 0; for (let j = lo(e.z); j <= hi(e.z); j++) for (let i = lo(e.x); i <= hi(e.x); i++) is |= roof[j * N + i]; return is; }
+  /** The walls and boards the laser has cut, in one go. */
+  #chip() { const q = this.chips; this.chips = null; this.chipped = performance.now(); if (q && this.built) this.built.set({ x: (q.x0 + q.x1) / 2, z: (q.z0 + q.z1) / 2, r: Math.hypot(q.x1 - q.x0, q.z1 - q.z0) / 2 }); }
   /** What goes over the whole map after a change. While the Terrain Laser burns it waits, for a second at most. */
-  rest() { const w = this.w; this.owed = false; this.rested = performance.now(); this.deep.image.data.set(w.h); this.deep.needsUpdate = true; if (w.parts) this.#ocean(); this.#pools(); this.setPalms(); this.setKegs(); this.mapOld = true; this.setChests(); }
+  rest() { const w = this.w; if (this.chips) this.#chip(); this.owed = false; this.rested = performance.now(); this.deep.image.data.set(w.h); this.deep.needsUpdate = true; if (w.parts) this.#ocean(); this.#pools(); this.setPalms(); this.setKegs(); this.mapOld = true; this.setChests(); }
   /** The mountain over the cave: its top, its under side, and the edge where it ends in the open. Made anew when a change touches it. */
   #roof(e) {
     const w = this.w; if (!w.den) return; const { N, HALF, h, roof, over, den } = w; if (e && Math.hypot(e.x - den.x, e.z - den.z) > 90) return;
@@ -410,7 +416,7 @@ export class View {
   /** Which way over the ground a cannon points: on a slope that is not just its yaw. */
   #way(c) { const d = points(this.w, c, c.yaw, 0), l = Math.hypot(d.x, d.z) || 1; return [d.x / l, d.z / l]; }
   /** One step of the Terrain Laser: everything in it happens at once, and the camera stays with the cannon. */
-  burn(o, told) { const seen = this.seen; this.run = { ...o, t: 0, at: 0, told, quick: true, kill: null }; this.cutting = true; try { for (const e of o.ev) this.#event(e); } finally { this.cutting = false; this.run = null; this.seen = seen; } if (this.owed && performance.now() - this.rested > 1000) this.rest(); }
+  burn(o, told) { const seen = this.seen; this.run = { ...o, t: 0, at: 0, told, quick: true, kill: null }; this.cutting = true; try { for (const e of o.ev) this.#event(e); } finally { this.cutting = false; this.run = null; this.seen = seen; } const now = performance.now(); if (this.owed && now - this.rested > 1000) this.rest(); else if (this.chips && now - (this.chipped || 0) > 450) this.#chip(); }
   show(shot, told, quick) { this.run = { ...shot, t: 0, at: 0, told, quick, kill: quick ? null : kill(shot) }; this.balls = []; if (!quick) { this.mode = 'shot'; this.focus = null; } else if (shot.by) this.focus = shot.by; this.track = null; const from = this.cannons.get(shot.by); if (from) this.way = this.#way(from); this.watch = INSTANT.has(weapon(shot.w).kind) ? shot.by : null; this.wide_ = shot.env === 'tide' ? { x: 0, z: 0, r: 66, y: 34, at: 0 } : shot.env === 'twister' ? { x: this.w.twist.x, z: this.w.twist.z, r: 88, y: 30, at: 22 } : shot.env === 'raid' ? { ...over(shot), r: 100, y: 64, at: 6 } : null; if (shot.env === 'frost' || shot.env === 'desert') this.seen = V(this.look.x, this.look.y, this.look.z); }      // with nothing flying, the camera stays with the cannon
   #event(e) {
     const w = this.w, p = e.p && w.players.find(p => p.id === e.p), c = e.p && this.cannons.get(e.p); if (this.shots.event(e, p, c)) { this.run.told(e, p); return; }

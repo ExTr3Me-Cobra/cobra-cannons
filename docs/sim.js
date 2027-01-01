@@ -71,7 +71,7 @@ export const WEAPONS = [
   { id: 'swap', x: 1, name: 'Switcheroo', cost: 600, kind: 'swap', tip: 'You trade places with whoever is nearest to it' },
   { id: 'leech', x: 1, name: 'Vampire Bat', cost: 350, kind: 'leech', blast: 5, hurt: 50, dig: 0.6, tip: 'Heals you by the damage it does' },
   { id: 'finale', x: 1, name: 'Grand Finale', cost: 500, kind: 'finale', blast: 3.2, hurt: 32, dig: 0.9, tip: 'Bursts into 14 sparks at the top' },
-  { id: 'carve', x: 1, name: 'Terrain Laser', cost: 200 /* for each step, five in a second */, rate: 1000, kind: 'carve', tip: 'Cuts ground from your barrel. Aim while it burns' },
+  { id: 'carve', x: 1, name: 'Terrain Laser', cost: 250 /* for each step, four in a second */, rate: 1000, kind: 'carve', tip: 'Cuts ground from your barrel. Aim while it burns' },
   { id: 'nuke', x: 1, name: 'The Big One', cost: 2500, kind: 'nuke', blast: 15, hurt: 140, dig: 9, tip: 'Stand very, very far away' },
 ];
 /** Goes up by one when the same seed and the same changes give other ground than before: then a match that is going on gets the new ground, whole again, and everyone a safe spot on it: resettle (a test in tests/sim.test.mjs notices the change). */
@@ -654,7 +654,7 @@ export function fire(w, id, yaw, pitch, power, weaponId, r = Math.random, dry = 
   if (raid) ; else if (arm.kind === 'tower' && !dry) { t = 0.3; say('puff', { x: me.x, y: me.y, z: me.z }); change({ k: 'column', x: me.x, y: me.y, z: me.z, r: 3.4, d: 7 }); }
   else if (arm.kind === 'hop' && !dry) { t = 0.3; say('puff', { x: me.x, y: me.y, z: me.z }); t = 0.9; const to = (w.den && r() < CAVE && w.lair(r, 14)) || w.spot(r, 25), e = w.bed(to); if (e) change(e); move(me, to); }
   else if (arm.kind === 'carve' && power === 2) { if (!dry) change({ k: 'hole', x: me.x, y: -99, z: me.z, r: 0.01, d: 0 }); }      // it is over: takes nothing, but whatever floats now comes down
-  else if (arm.kind === 'carve') { const q = reach(w, me, yaw, pitch); if (!dry) { say('beam', { p: id, x: round(q.x), y: round(q.y), z: round(q.z), hit: q.hit }); if (q.hit && (q.y > BED_LEFT + 0.1 || w.at(q.x, q.z, q.y) > BED_LEFT + 0.1)) change({ k: 'hole', x: q.x, y: q.y, z: q.z, r: 3.2, d: 2.4, f: BED_LEFT, ...(power ? {} : { s: 1 }) }); } }      // one step of it; the bottom layer stays, so nobody drowns
+  else if (arm.kind === 'carve') { const q = reach(w, me, yaw, pitch); if (!dry) { say('beam', { p: id, x: round(q.x), y: round(q.y), z: round(q.z), hit: q.hit }); if (q.hit && (q.y > BED_LEFT + 0.1 || w.at(q.x, q.z, q.y) > BED_LEFT + 0.1)) change({ k: 'hole', x: q.x, y: q.y, z: q.z, r: 5, d: 5.5, f: BED_LEFT, ...(power ? {} : { s: 1 }) }); } }      // one step of it; the bottom layer stays, so nobody drowns
   else if (arm.kind === 'rum' && !dry) { t = 0.4; me.hp = Math.min(100, me.hp + 50); say('heal', { p: id, hp: me.hp }); }
   else if (arm.kind === 'shield' && !dry) { t = 0.4; me.shield = true; say('shield', { p: id, on: true }); }
   else {
