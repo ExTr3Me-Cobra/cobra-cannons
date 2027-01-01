@@ -1,10 +1,10 @@
 // Draws the island, the sea, the cannons and the explosions, and shows the list of events the host sends (see sim.js).
 import * as T from './lib/three.js?h=865732442';
-import { Shots } from './shots.js?v=2701012116';
-import { Built, mast as rig } from './built.js?v=2701012116';
-import { War } from './war.js?v=2701012116';
-import { N, SIZE, CELL, HALF, color, sides, BED, seat, points, muzzle, lowest, rng, INSTANT, weapon, kill, KILL_S, QUICK, REAL_TWISTER, sandstorm } from './sim.js?v=2701012116';
-import { play as sound } from './sound.js?v=2701012116';
+import { Shots } from './shots.js?v=2701012122';
+import { Built, mast as rig } from './built.js?v=2701012122';
+import { War } from './war.js?v=2701012122';
+import { N, SIZE, CELL, HALF, color, sides, BED, seat, points, muzzle, lowest, rng, INSTANT, weapon, kill, KILL_S, QUICK, REAL_TWISTER, sandstorm } from './sim.js?v=2701012122';
+import { play as sound } from './sound.js?v=2701012122';
 
 // The three kinds of weather: the sky from top to horizon, the three layers of a cloud, the haze, the light, and the sea (shallow, deep).
 const LOOKS = {
@@ -43,7 +43,7 @@ function strange(w, map, k, x, z, y, up, v, d) {
   const dug = s ? d * 0.6 : d; tone[0] = mix(r, s === 1 ? 0.35 : 0.4, dug); tone[1] = mix(g, s === 1 ? 0.33 : 0.28, dug); tone[2] = mix(b, s === 1 ? 0.32 : 0.17, dug); return tone;
 }
 /** What comes down from above: the camera does not go with it. */
-const FALLS = new Set(['shell', 'rock', 'grand']);
+const FALLS = new Set(['shell', 'rock', 'grand', 'rod']);
 export class View {
   constructor(canvas) {
     this.canvas = canvas; this.gl = new T.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
@@ -263,6 +263,7 @@ export class View {
         [r, g, b] = inn ? cave(y, v, d) : snowy(y, up, v, d);
         if (w.ice[k] && !inn) { const x = i * CELL, z = j * CELL, crack = Math.min(Math.abs(Math.sin(x * 0.31 + Math.sin(z * 0.23) * 1.7)), Math.abs(Math.sin(z * 0.27 + Math.sin(x * 0.19 + 2) * 2))) < 0.07, hole = clamp((0.6 - y) / 0.5, 0, 1); r = mix(crack ? 0.9 : 0.55 + v * 0.05, 0.25, hole); g = mix(crack ? 0.97 : 0.82 + v * 0.03, 0.55, hole); b = mix(crack ? 1 : 0.94, 0.75, hole); }
       } else if (own.odd) { [r, g, b] = strange(w, own.map, k, i * CELL - w.HALF - own.x, j * CELL - w.HALF - own.z, y + w.sunk, up, v, d); } else { r = mix(r, 0.50 + v * 0.05, rock); g = mix(g, 0.42 + v * 0.04, rock); b = mix(b, 0.34, rock); r = mix(r, 0.42, d); g = mix(g, 0.27, d); b = mix(b, 0.15, d); } if (w.ash[k]) { const a = Math.min(1, w.ash[k]); r = mix(r, 0.2 + v * 0.07, a); g = mix(g, 0.17 + v * 0.05, a); b = mix(b, 0.18 + v * 0.05, a); }
+    if (w.brick && w.brick[k] && !(w.ash[k] > 0.5)) { const c = ((i + j) % 2 ? 0.05 : 0) + v * 0.09; r = mix(0.56 + c, 0.42, d * 0.7); g = mix(0.53 + c, 0.33, d * 0.7); b = mix(0.48 + c, 0.24, d * 0.7); }      // a Great Wall
     paint3[0] = r; paint3[1] = g; paint3[2] = b; return paint3;
   }
   /** The ground as it is now. e: only what this change to it touched. */
@@ -291,7 +292,7 @@ export class View {
   /** The walls and boards the laser has cut, in one go. */
   #chip() { const q = this.chips; this.chips = null; this.chipped = performance.now(); if (q && this.built) this.built.set({ x: (q.x0 + q.x1) / 2, z: (q.z0 + q.z1) / 2, r: Math.hypot(q.x1 - q.x0, q.z1 - q.z0) / 2 }); }
   /** What goes over the whole map after a change. While the Terrain Laser burns it waits, for a second at most. */
-  rest() { const w = this.w; if (this.chips) this.#chip(); this.owed = false; this.rested = performance.now(); this.deep.image.data.set(w.h); this.deep.needsUpdate = true; if (w.parts) this.#ocean(); this.#pools(); this.setPalms(); this.setKegs(); this.mapOld = true; this.setChests(); }
+  rest() { const w = this.w; if (this.chips) this.#chip(); this.owed = false; this.rested = performance.now(); this.deep.image.data.set(w.h); this.deep.needsUpdate = true; if (w.parts) this.#ocean(); this.#pools(); this.setPalms(); this.setKegs(); this.mapOld = true; this.setChests(); this.shots.rods(); }
   /** The mountain over the cave: its top, its under side, and the edge where it ends in the open. Made anew when a change touches it. */
   #roof(e) {
     const w = this.w; if (!w.den) return; const { N, HALF, h, roof, over, den } = w; if (e && Math.hypot(e.x - den.x, e.z - den.z) > 90) return;
@@ -417,7 +418,7 @@ export class View {
   #way(c) { const d = points(this.w, c, c.yaw, 0), l = Math.hypot(d.x, d.z) || 1; return [d.x / l, d.z / l]; }
   /** One step of the Terrain Laser: everything in it happens at once, and the camera stays with the cannon. */
   burn(o, told) { const seen = this.seen; this.run = { ...o, t: 0, at: 0, told, quick: true, kill: null }; this.cutting = true; try { for (const e of o.ev) this.#event(e); } finally { this.cutting = false; this.run = null; this.seen = seen; } const now = performance.now(); if (this.owed && now - this.rested > 1000) this.rest(); else if (this.chips && now - (this.chipped || 0) > 450) this.#chip(); }
-  show(shot, told, quick) { this.run = { ...shot, t: 0, at: 0, told, quick, kill: quick ? null : kill(shot) }; this.balls = []; if (!quick) { this.mode = 'shot'; this.focus = null; } else if (shot.by) this.focus = shot.by; this.track = null; const from = this.cannons.get(shot.by); if (from) this.way = this.#way(from); this.watch = INSTANT.has(weapon(shot.w).kind) && shot.w !== 'push' ? shot.by : null; this.wide_ = shot.env === 'tide' ? { x: 0, z: 0, r: 66, y: 34, at: 0 } : shot.env === 'twister' ? { x: this.w.twist.x, z: this.w.twist.z, r: 88, y: 30, at: 22 } : shot.env === 'raid' ? { ...over(shot), r: 100, y: 64, at: 6 } : null; if (shot.env === 'frost' || shot.env === 'desert') this.seen = V(this.look.x, this.look.y, this.look.z); }      // with nothing flying, the camera stays with the cannon
+  show(shot, told, quick) { this.run = { ...shot, t: 0, at: 0, told, quick, kill: quick ? null : kill(shot) }; this.balls = []; if (!quick) { this.mode = 'shot'; this.focus = null; } else if (shot.by) this.focus = shot.by; this.track = null; const from = this.cannons.get(shot.by); if (from) this.way = this.#way(from); this.watch = INSTANT.has(weapon(shot.w).kind) && shot.w !== 'push' && shot.w !== 'quake' ? shot.by : null; this.wide_ = shot.env === 'tide' ? { x: 0, z: 0, r: 66, y: 34, at: 0 } : shot.env === 'twister' ? { x: this.w.twist.x, z: this.w.twist.z, r: 88, y: 30, at: 22 } : shot.env === 'raid' ? { ...over(shot), r: 100, y: 64, at: 6 } : null; if (shot.env === 'frost' || shot.env === 'desert') this.seen = V(this.look.x, this.look.y, this.look.z); }      // with nothing flying, the camera stays with the cannon
   #event(e) {
     const w = this.w, p = e.p && w.players.find(p => p.id === e.p), c = e.p && this.cannons.get(e.p); if (this.shots.event(e, p, c)) { this.run.told(e, p); return; }
     if (e.k === 'ball') { const raid = this.run.env === 'raid', b = this.shots.ball(e, raid ? 'bomb' : this.run.w, this.count = (this.count || 0) + 1); if (raid) { b.m.scale.setScalar(1.5); sound.fall(); } this.stage.add(b.m); this.balls.push({ ...b, e, from: this.run.t, puff: 0 }); }
@@ -433,7 +434,7 @@ export class View {
     else if (e.k === 'puff') { sound.puff(); for (let i = 0; i < 14; i++) this.bit(e.x, e.y + 1, e.z, { c: i % 2 ? '#e9dcff' : '#ffffff', a: 0.6, b: 2.4, life: 0.8, vx: (Math.random() - 0.5) * 7, vy: Math.random() * 4, vz: (Math.random() - 0.5) * 7 }); }
     else if (e.k === 'edit' && e.e.k === 'gust') {      // trees fly to where they stand now
       const was = w.palms.map(p => p.up && [p.x, w.at(p.x, p.z), p.z]); w.edit(e.e); w.palms.forEach((p, i) => { delete p.to; if (e.e.in) { if (was[i] && !p.up) { p.fly = was[i]; p.to = [e.e.x, e.e.y + 5, e.e.z]; p.late = Math.hypot(was[i][0] - e.e.x, was[i][2] - e.e.z) / 32; } } else if (was[i] && (p.x !== was[i][0] || p.z !== was[i][2])) { p.fly = was[i]; p.late = Math.hypot(was[i][0] - e.e.x, was[i][2] - e.e.z) / 70; } }); this.flying = 0; this.mapOld = true; if (this.war && e.e.in) this.war.blast(e.e.x, e.e.y, e.e.z, e.e.r); else if (this.war) for (const d of [12, 26, 40]) this.war.blast(e.e.x + e.e.dx * d, w.at(e.e.x + e.e.dx * d, e.e.z + e.e.dz * d), e.e.z + e.e.dz * d, d * 0.5); }
-    else if (e.k === 'edit') { const old = e.e.k === 'column' && w.h.slice(), was = old && w.players.map(p => w.at(p.x, p.z, p.y)); if (e.e.k === 'tide') { w.edit(e.e); for (const q of w.players) { q.y += e.e.d; const a = this.cannons.get(q.id); a.y += e.e.d; } this.ground(); this.swell = -e.e.d; this.stage.position.y = this.swell; this.run.told(e, p); return; }
+    else if (e.k === 'edit') { if (e.e.k === 'rod') { w.edit(e.e); this.shots.rods(); return; } const old = (e.e.k === 'column' || e.e.k === 'wall' || e.e.k === 'cone') && w.h.slice(), was = old && w.players.map(p => w.at(p.x, p.z, p.y)); if (e.e.k === 'tide') { w.edit(e.e); for (const q of w.players) { q.y += e.e.d; const a = this.cannons.get(q.id); a.y += e.e.d; } this.ground(); this.swell = -e.e.d; this.stage.position.y = this.swell; this.run.told(e, p); return; }
       const dry = e.e.k === 'hole' && w.at(e.e.x, e.e.z) > 0; w.edit(e.e); if (this.war) this.war.dug(e.e); if (e.e.k === 'clear') { this.run.told(e, p); return; } const wide = w.fell.length ? { ...e.e, r: Math.max(e.e.r, ...w.fell.map(f => Math.hypot(f.x - e.e.x, f.z - e.e.z) + 1)) } : e.e; const cut = w.fell.filter(f => f.way > 0.3), now = cut.map(f => w.h[f.k]); cut.forEach(f => { w.h[f.k] = f.from; }); const laser = this.cutting; this.cutting = laser || !!e.e.s; this.ground(wide); this.cutting = laser; if (!laser && e.e.s && this.owed && performance.now() - this.rested > 1000) this.rest(); cut.forEach((f, i) => { w.h[f.k] = now[i]; }); if (cut.length) this.#topple(cut, wide); else if (w.fell.length > 2) this.#crash(w.fell); if ((e.e.k === 'rock' || e.e.k === 'lava') && this.flow) this.flow.cool = 0;
       if (dry && w.at(e.e.x, e.e.z) < 0) { this.ripple(e.e.x, e.e.z); for (let i = 0; i < 16; i++) { const a = i * 0.39, r = e.e.r * 0.8; this.bit(e.e.x + Math.sin(a) * r, 0.2, e.e.z + Math.cos(a) * r, { c: i % 2 ? '#eafcff' : '#8fdcf0', a: 0.5, b: 1.1, life: 0.9, g: 9, vx: -Math.sin(a) * 4, vy: 3 + Math.random() * 2, vz: -Math.cos(a) * 4 }); } }      // the sea rushes in
       if (old) { sound.rumble(); this.rise = { f: 0, at: e.e, spots: [], gain: w.players.map((p, i) => w.at(p.x, p.z, p.y) - was[i]) }; for (let k = 0; k < old.length; k++) if (old[k] !== w.h[k]) this.rise.spots.push([k, old[k]]); this.#grow(0); } }

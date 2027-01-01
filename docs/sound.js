@@ -1,5 +1,5 @@
 // Every sound but the song is made here, so there are no other sound files. Nothing plays before the first tap: browsers do not allow it.
-import { note } from './diag.js?v=2701012116';
+import { note } from './diag.js?v=2701012122';
 // Songs (tools/song.js): one for the menu and one for each map, loaded when needed. Each file holds half a second of itself before and after one
 // full round, so the jump back is never heard. Here: the seconds of one round.
 export const ROUNDS = { menu: 69.888, cove: 47.52, twins: 51.2, ring: 53.76, isles: 55.2, ridge: 51.2, volcano: 52.8, desert: 60.8, frost: 57.6, tide: 48, wreck: 57.6, fort: 57.6, twister: 66.304, trench: 104.34782608695653, glitch: 576 / 7 }; const LEAD = 0.5;
@@ -112,6 +112,9 @@ export const play = {
   zap() { noise(0.28, 0.8, 9000, 900, 'highpass'); tone(2400, 90, 0.22, 0.3, 'sawtooth'); tone(1700, 60, 0.3, 0.2, 'square'); },
   chord() { [110, 131, 156, 185, 220, 233, 311, 392, 466, 622].forEach((f, i) => tone(f, f * 0.995, 2.2 - i * 0.1, 0.17, i % 2 ? 'triangle' : 'sawtooth', i * 0.008)); noise(0.5, 0.6, 3000, 200); },
   push() { tone(60, 190, 0.22, 0.5, 'triangle'); noise(1.5, 1, 260, 2600, 'bandpass'); noise(0.9, 0.7, 900, 60); tone(150, 24, 1.3, 1); tone(75, 20, 1.5, 0.8, 'triangle', 0.05); },
+  quake() { for (let i = 0; i < 5; i++) { tone(30 + i * 4, 24, 1, 0.9, 'sawtooth', i * 0.7); tone(58, 30, 0.8, 0.7, 'triangle', i * 0.7 + 0.3); } noise(3.6, 0.8, 240, 60); noise(1.2, 0.5, 1800, 200, 'bandpass'); },
+  erupt() { noise(2.4, 1, 1600, 50); tone(70, 22, 2.2, 1); tone(120, 30, 1.2, 0.5, 'sawtooth'); },
+  rod() { noise(0.25, 1, 9000, 300); noise(3.4, 1, 700, 30); tone(70, 18, 3, 1); [523, 1187, 1871, 2793].forEach((f, i) => tone(f, f * 0.995, 2.8 - i * 0.5, 0.14 / (i + 1), 'sine', 0.05)); },
   shock() { noise(0.7, 1, 400, 4000, 'bandpass'); tone(210, 30, 0.7, 1); },
   squeak() { [0, 0.12, 0.22, 0.42, 0.52].forEach(w => tone(3100 + Math.random() * 900, 2300, 0.07, 0.1, 'sine', w)); noise(0.5, 0.18, 900, 500, 'bandpass'); },
   finale() { noise(0.5, 0.8, 2600, 120); tone(120, 40, 0.4, 0.7); for (let i = 0; i < 14; i++) tone(1500 + Math.random() * 1800, 700, 0.06, 0.09, 'square', 0.15 + Math.random() * 0.7); },
