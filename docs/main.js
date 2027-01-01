@@ -1,16 +1,16 @@
 // The screens, the controls, and what each device does with what the host tells it.
-import { machine } from './slots.js?v=2701011629';
-import { cost, WEAPONS, INSTANT, weapon, MAPS, MEDIUM, LARGE, SKIES, COLORS, GUIDES, path, newMatch, unpack, MAX_PITCH, lowest, points } from './sim.js?v=2701011629';
-import { note, pic, vitals, send as sendLog, on as logOn, setOn as setLog, BUILD } from './diag.js?v=2701011629';
-import { keepAwake, awakeState } from './awake.js?v=2701011629';
-import { freshen, newer, fetched, moveTo, settled, carry, carried } from './update.js?v=2701011629';
-import { View } from './view.js?v=2701011629';
-import { Host } from './host.js?v=2701011629';
-import { isPrivate, roomName, opens, HostRoom, joinRoom, takeLink, openRooms, sweepLeft, signIn, signedIn, who, invite, hasKey, canOnline, device, VERSION } from './net.js?v=2701011629';
-import { bells, enlist, people as crewOf, send as sendInvite, allow } from './invite.js?v=2701011629';
-import { skinStart } from './skin.js?v=2701011629';
-import { fill, inApp, ios, needsHome, addHome, keepInvite, keptInvite, tall } from './home.js?v=2701011629';
-import { play as sound, wake, muted, setMuted, music, setMusic, theme, inMatch, tuneState } from './sound.js?v=2701011629';
+import { machine } from './slots.js?v=2701011652';
+import { cost, WEAPONS, INSTANT, weapon, MAPS, MEDIUM, LARGE, SKIES, COLORS, GUIDES, path, newMatch, unpack, MAX_PITCH, lowest, points } from './sim.js?v=2701011652';
+import { note, pic, vitals, send as sendLog, on as logOn, setOn as setLog, BUILD } from './diag.js?v=2701011652';
+import { keepAwake, awakeState } from './awake.js?v=2701011652';
+import { freshen, newer, fetched, moveTo, settled, carry, carried } from './update.js?v=2701011652';
+import { View } from './view.js?v=2701011652';
+import { Host } from './host.js?v=2701011652';
+import { isPrivate, roomName, opens, HostRoom, joinRoom, takeLink, openRooms, sweepLeft, signIn, signedIn, who, invite, hasKey, canOnline, device, VERSION } from './net.js?v=2701011652';
+import { bells, enlist, people as crewOf, send as sendInvite, allow } from './invite.js?v=2701011652';
+import { skinStart } from './skin.js?v=2701011652';
+import { fill, inApp, ios, needsHome, addHome, keepInvite, keptInvite, tall } from './home.js?v=2701011652';
+import { play as sound, wake, muted, setMuted, music, setMusic, theme, inMatch, tuneState } from './sound.js?v=2701011652';
 
 const $ = id => document.getElementById(id), el = (tag, text, cls) => { const e = document.createElement(tag); if (text != null) e.textContent = text; if (cls) e.className = cls; return e; };
 const SCREENS = ['home', 'menu', 'sign', 'online', 'list', 'lobby', 'hud', 'over', 'ask'], show = id => { for (const s of SCREENS) $(s).hidden = s !== id; $('arms').hidden = $('locked').hidden = $('alms').hidden = $('guests').hidden = $('bell').hidden = true; };
@@ -93,7 +93,7 @@ const MOST = 4, NAMES = 'Barnacle Cutlass Squid Kraken Saltbeard Bilge Scurvy Gr
 const LEVELS = [[0, 'Easy'], [1, 'Medium'], [2, 'Hard']], newBot = seats => { const free = NAMES.filter(n => !seats.some(s => s.name === n)), last = seats.filter(s => s.bot).at(-1); return { id: ['p1', 'p2', 'p3'].find(id => !seats.some(s => s.id === id)), name: free[Math.random() * free.length | 0], bot: true, skill: last ? last.skill ?? 1 : 1 }; };
 $('oHost').onclick = async () => {
   leave(); busy(true); tellAll('Opening a room');
-  const r = { host: true, map: had('cannonMap') || 'cove', lives: 2, skill: 1, sky: 'any', seats: [{ id: 'p0', name: who(), dev: device() }], me: 'p0' };
+  const r = { host: true, map: had('cannonMap') || 'cove', lives: 2, skill: 1, sky: 'any', free: false, seats: [{ id: 'p0', name: who(), dev: device() }], me: 'p0' };
   r.net = hostNet(r);
   try { r.code = await r.net.open($('oLock').checked); room = r; lobby(); } catch (e) { note('noroom', e); if (!badKey(e)) tellAll('Could not open a room: ' + e.message + '.'); } busy(false);
 };
@@ -119,7 +119,7 @@ function guestGone(r, link) { const s = link.seat; if (moving || r !== room || !
 function act(id, m) { const e = room.engine; if (!e) return; if (m.t === 'aim') e.aim(id, m); else if (m.t === 'fire') e.shoot(id, m); else if (m.t === 'bet') e.bet(id, m); else if (m.t === 'deal') e.deal(id); else if (m.t === 'give') e.give(id, m); else if (m.t === 'nap') e.nap(id, m.on === true); }
 /** Home, or another app for a moment: the others are told, so nobody hangs up and the match waits. */
 document.addEventListener('visibilitychange', () => { const r = room, m = { t: 'nap', on: document.hidden }; if (!r || moving) return; if (r.host) { if (r.net) r.net.send(m); act('p0', m); } else if (r.link) r.link.send(m); });
-const plain = r => ({ t: 'room', seats: r.seats.map(({ id, name, bot, away, team }) => ({ id, name, bot, away, team })), map: r.map, lives: r.lives, skill: r.skill, sky: r.sky, teams: r.teams, guide: r.guide, code: r.code, title: r.net ? roomName(r.net.dir) : '' });
+const plain = r => ({ t: 'room', seats: r.seats.map(({ id, name, bot, away, team }) => ({ id, name, bot, away, team })), map: r.map, lives: r.lives, skill: r.skill, sky: r.sky, teams: r.teams, guide: r.guide, free: r.free, code: r.code, title: r.net ? roomName(r.net.dir) : '' });
 function seatsNow() { if (room.net) room.net.send(plain(room)); if (!$('lobby').hidden) lobby(); if (G) people(); }
 async function join(code) {
   leave(); busy(true); const turn = ++joining, r = { seats: [], me: null }, say = t => { if (turn === joining) tellAll(t); };
@@ -136,7 +136,7 @@ async function getBack(code, why, nap = false) {
   menu(why);
 }
 function lost(r, why = 'The connection was lost. If the match is still going, you can rejoin it.', going = true) { if (moving || room !== r) return; if (r.soon) return guestMoves(r); note('lost', why); const again = going && r.me && r.code; if (again && G) mine = { ...own(), seed: G.w.seed }; leave(); back = ''; if (again) getBack(r.code, why, r.nap); else menu(why); }
-function fromHost(r, m) { if (r !== room) { if (!room) room = r; else return; } if (m.t === 'no') return lost(r, String(m.why), false); if (m.t === 'bye') return lost(r, 'The host closed the room.', false); if (m.t === 'you') { r.me = m.id; r.code = m.code; } else if (m.t === 'soon') fetched(String(m.build)).then(ok => { if (ok && r.link) r.link.send({ t: 'ready', build: m.build }); }); else if (m.t === 'update') { r.soon = String(m.build); fetched(r.soon); setTimeout(() => guestMoves(r), 9000); } else if (m.t === 'now') guestMoves(r); else if (m.t === 'nap') { r.nap = m.on === true; } else if (m.t === 'lobby') { G = null; queue = []; lobby(); } else if (m.t === 'room') { Object.assign(r, { seats: m.seats, map: m.map, lives: m.lives, skill: m.skill, sky: m.sky, teams: m.teams, guide: m.guide, title: m.title }); if (G && !$('hud').hidden) people(); else if ($('over').hidden) lobby(); } else hear(m); }
+function fromHost(r, m) { if (r !== room) { if (!room) room = r; else return; } if (m.t === 'no') return lost(r, String(m.why), false); if (m.t === 'bye') return lost(r, 'The host closed the room.', false); if (m.t === 'you') { r.me = m.id; r.code = m.code; } else if (m.t === 'soon') fetched(String(m.build)).then(ok => { if (ok && r.link) r.link.send({ t: 'ready', build: m.build }); }); else if (m.t === 'update') { r.soon = String(m.build); fetched(r.soon); setTimeout(() => guestMoves(r), 9000); } else if (m.t === 'now') guestMoves(r); else if (m.t === 'nap') { r.nap = m.on === true; } else if (m.t === 'lobby') { G = null; queue = []; lobby(); } else if (m.t === 'room') { Object.assign(r, { seats: m.seats, map: m.map, lives: m.lives, skill: m.skill, sky: m.sky, teams: m.teams, guide: m.guide, free: m.free, title: m.title }); if (G && !$('hud').hidden) people(); else if ($('over').hidden) lobby(); } else hear(m); }
 function leave() { roomLook++; const r = room; room = null; G = null; queue = []; if (!r) return; if (r.engine) r.engine.stop(); if (r.net) r.net.close(); if (r.link) r.link.close(); }
 function picks(id, list, now, set) { $(id).replaceChildren(...list.map(([v, name]) => { const b = el('button', name); b.setAttribute('aria-pressed', v === now); b.disabled = !room.host; b.onclick = () => { set(v); seatsNow(); lobby(); }; return b; })); }
 let shownMap = '';
@@ -154,11 +154,11 @@ $('lobby').addEventListener('pointerdown', e => { if (size && room && !e.target.
 /** With three or four, the host can put each on the red or the blue side. Whoever is new goes to the smaller one. */
 const sided = r => r.teams && r.seats.length > 2, fair = r => !sided(r) || new Set(r.seats.map(s => s.team)).size > 1;
 function lobby() {
-  const r = room; if (r.host) for (const s of r.seats) if (s.team == null) s.team = r.seats.filter(q => q.team === 0).length <= r.seats.filter(q => q.team === 1).length ? 0 : 1; if ($('lobby').hidden) { peek(false); size = ''; } show('lobby'); $('lobby').classList.toggle('guest', !r.host); $('wait').hidden = r.host; theme(r.map); $('lTitle').textContent = r.solo ? 'You against a bot' : r.host ? roomName(r.net.dir) : r.title || 'Waiting for the host'; $('codeBox').hidden = !isPrivate(r.code); $('code').textContent = r.code || '';
+  const r = room; if (r.host) for (const s of r.seats) if (s.team == null) s.team = r.seats.filter(q => q.team === 0).length <= r.seats.filter(q => q.team === 1).length ? 0 : 1; if ($('lobby').hidden) { peek(false); size = ''; } show('lobby'); $('lobby').classList.toggle('guest', !r.host); $('wait').hidden = r.host; theme(r.map); $('lTitle').textContent = r.solo ? 'You against a bot' : r.host ? roomName(r.net.dir) : r.title || 'Waiting for the host'; $('wFree').hidden = !r.free; $('codeBox').hidden = !isPrivate(r.code); $('code').textContent = r.code || '';
   const seats = r.seats.map((s, i) => { const d = el('div', null, 'seat'), dot = el('i'); dot.style.background = COLORS[i]; d.append(dot, el('span', s.name + (s.id === r.me && s.name !== 'You' ? ' (you)' : ''))); if (r.host && sided(r)) { const t = el('button', s.team ? 'Blue' : 'Red', 'side' + (s.team ? ' blue' : '')); t.setAttribute('aria-label', s.name + ' is on the ' + t.textContent.toLowerCase() + ' team. Change it'); t.onclick = () => { s.team = s.team ? 0 : 1; seatsNow(); lobby(); }; d.append(t); } if (r.host && s.bot) { const k = el('div', null, 'pick level'); k.setAttribute('role', 'group'); k.setAttribute('aria-label', 'How good ' + s.name + ' is'); k.append(...LEVELS.map(([v, name]) => { const b = el('button', name); b.setAttribute('aria-pressed', (s.skill ?? 1) === v); b.onclick = () => { s.skill = v; seatsNow(); lobby(); }; return b; })); d.append(k); } if (r.host && s.bot) { const x = el('button', '×'); x.setAttribute('aria-label', 'Remove ' + s.name); x.onclick = () => { r.seats.splice(r.seats.indexOf(s), 1); seatsNow(); lobby(); }; d.append(x); } return d; });
   if (r.host && r.seats.length < MOST) { const d = el('div', null, 'seat add'), b = el('button', 'Add bot'); b.onclick = () => { r.seats.push(newBot(r.seats)); r.seats.sort((a, b) => a.id < b.id ? -1 : 1); seatsNow(); lobby(); }; d.append(b); if (r.net) { const g = el('button', 'Invite'); g.onclick = guests; d.append(g); } seats.push(d); }
-  $('seats').replaceChildren(...seats); sizes(r); picks('oSky', [['any', 'Any'], ...SKIES], r.sky, v => r.sky = v); $('teamBox').hidden = r.seats.length < 3; picks('oTeams', [[false, 'Free for all'], [true, 'Teams']], !!r.teams, v => r.teams = v); picks('oGuide', GUIDES, r.guide ?? 1, v => r.guide = v); picks('oLives', [[1, '1'], [2, '2'], [3, '3']], r.lives, v => r.lives = v);
-  $('lStart').hidden = !r.host; $('lStart').disabled = r.seats.length < 2 || !fair(r); $('lNote').textContent = r.host ? r.seats.length < 2 ? isPrivate(r.code) ? 'Give the code to your friends, or add a bot.' : 'Your friends see this room in their list. Or add a bot.' : !fair(r) ? 'Everyone is on the same team. Tap a team to change it.' : sided(r) ? 'Tap a team to change it.' : '' : 'The match starts when the host presses Start.';
+  $('seats').replaceChildren(...seats); sizes(r); picks('oSky', [['any', 'Any'], ...SKIES], r.sky, v => r.sky = v); $('teamBox').hidden = r.seats.length < 3; picks('oTeams', [[false, 'Free for all'], [true, 'Teams']], !!r.teams, v => r.teams = v); picks('oGuide', GUIDES, r.guide ?? 1, v => r.guide = v); picks('oFree', [[false, 'Normal'], [true, 'Creative']], !!r.free, v => r.free = v); picks('oLives', [[1, '1'], [2, '2'], [3, '3']], r.lives, v => r.lives = v);
+  $('lStart').hidden = !r.host; $('lStart').disabled = r.seats.length < 2 || !fair(r); $('lNote').textContent = r.host ? r.seats.length < 2 ? isPrivate(r.code) ? 'Give the code to your friends, or add a bot.' : 'Your friends see this room in their list. Or add a bot.' : !fair(r) ? 'Everyone is on the same team. Tap a team to change it.' : sided(r) ? 'Tap a team to change it.' : r.free ? 'Creative Mode: everything is free.' : '' : 'The match starts when the host presses Start.';
   const sky = r.sky && r.sky !== 'any' ? r.sky : 'day'; if (shownMap !== r.map + sky) { shownMap = r.map + sky; view.open(newMatch(r.map === 'glitch' ? Math.random() * 4294967296 >>> 0 : 7, r.map, [], { sky }));      /* The Glitch is another one every time */ } view.mode = 'spin'; view.focus = null;
 }
 $('wLeave').onclick = $('lLeave').onclick = () => { leave(); menu(); };
@@ -178,7 +178,7 @@ async function carryOn(build, o, hand) { moving = true; await idle(); carry({ ..
 /** A guest changes over once the host has (the host says "now"), so it finds the match waiting and its picture never goes away. */
 function guestMoves(r) { if (moving || room !== r || !r.soon) return; carryOn(r.soon, { join: r.code }, () => ({ link: r.link && r.link.hand() })); }
 /** All of a match that its host needs to go on with it. */
-const all = r => { const { solo, map, lives, skill, sky, teams, guide, code } = r; return { room: { solo, map, lives, skill, sky, teams, guide, code, seats: r.seats.map(({ id, name, bot, dev, skill, team }) => ({ id, name, bot, dev, skill, team })) }, engine: r.engine.save(), net: r.net && r.net.leaveOpen() }; };
+const all = r => { const { solo, map, lives, skill, sky, teams, guide, free, code } = r; return { room: { solo, map, lives, skill, sky, teams, guide, free, code, seats: r.seats.map(({ id, name, bot, dev, skill, team }) => ({ id, name, bot, dev, skill, team })) }, engine: r.engine.save(), net: r.net && r.net.leaveOpen() }; };
 // After a long time in the background a phone may not draw the game any more, though it still runs: the picture stands still and the phone
 // calls the page unresponsive. So on the menu a long time away starts the page afresh, and anywhere else it does if no picture comes.
 let drawnAt = performance.now(), hiddenAt = 0, shownAt = 0, tickAt = 0;
@@ -285,7 +285,7 @@ function people() {
   if (!G) return; $('who').replaceChildren(...G.w.players.map(p => { const s = room.seats.find(s => s.id === p.id), d = el('div', null, 'p plate' + (p.id === G.turn ? ' now' : '') + (p.lives <= 0 ? ' out' : '')), i = el('i'), hp = el('s'); hp.append(el('em')); i.style.background = COLORS[p.color]; hp.style.setProperty('--hp', p.hp + '%'); const hearts = el('u', '♥'.repeat(Math.max(0, p.lives))); hearts.setAttribute('aria-label', p.lives + ' lives'); d.append(i, el('b', p.name + (p.shield ? ' ◆' : '') + (s && s.away ? ' (away)' : '')), hearts, hp); return d; }), ...omen());
   const me = G.w.players.find(p => p.id === room.me); $('gold').replaceChildren(el('i'), String(me ? me.gold - (G.unseen || 0) : '')); $('arm').disabled = !me || me.lives <= 0; heirs();
 }
-function controls() { const a = weapon(G.arm), mine = G.state === 'aim'; $('ctl').style.visibility = mine ? '' : 'hidden'; $('deg').hidden = $('sights').hidden = !mine; $('arm').children[0].textContent = a.name; $('arm').children[1].textContent = a.cost ? cost(G.w, a) + ' gold' : 'Free'; $('pow').style.visibility = INSTANT.has(a.kind) ? 'hidden' : ''; $('fire').textContent = INSTANT.has(a.kind) ? 'Use' : 'Fire'; $('mark').hidden = G.last == null; $('mark').style.left = (G.last ?? 0) * 100 + '%'; showPower(); if (!mine) $('arms').hidden = true; }
+function controls() { const a = weapon(G.arm), mine = G.state === 'aim'; $('ctl').style.visibility = mine ? '' : 'hidden'; $('deg').hidden = $('sights').hidden = !mine; $('arm').children[0].textContent = a.name; $('arm').children[1].textContent = cost(G.w, a) ? cost(G.w, a) + ' gold' : 'Free'; $('pow').style.visibility = INSTANT.has(a.kind) ? 'hidden' : ''; $('fire').textContent = INSTANT.has(a.kind) ? 'Use' : 'Fire'; $('mark').hidden = G.last == null; $('mark').style.left = (G.last ?? 0) * 100 + '%'; showPower(); if (!mine) $('arms').hidden = true; }
 function trigger() {
   if (!G || slots.open || !$('arms').hidden || !$('ask').hidden) return; const a = weapon(G.arm);
   if (G.state === 'aim') { view.above = false; if (INSTANT.has(a.kind)) return send(0); G.last = G.power; send(G.power); }

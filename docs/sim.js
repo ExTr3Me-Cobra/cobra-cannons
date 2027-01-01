@@ -22,8 +22,8 @@ export const SAND = 5;
 export const TIDES = [0, 1.6, 2.6, 3.4, 4.2, 5, 5.8];      // High Tide: how high the sea stands after each step. It only ever rises, and the last one leaves the hilltops
 /** Blackpowder Fort: what a barrel does when it goes up. */
 const KEG = { blast: 5.5, hurt: 65, dig: 2 };
-/** What a weapon costs here: on High Tide whatever gets you up or away is a quarter of the price. */
-export const cost = (w, arm) => w.tide && (arm.id === 'tower' || arm.id === 'hop' || arm.id === 'warp') ? arm.cost / 4 : arm.cost;
+/** What a weapon costs here: nothing in Creative Mode; on High Tide whatever gets you up or away is a quarter of the price. */
+export const cost = (w, arm) => w.free ? 0 : w.tide && (arm.id === 'tower' || arm.id === 'hop' || arm.id === 'warp') ? arm.cost / 4 : arm.cost;
 /** How high the ice lies. It is thin: a hole in it opens the sea below. */
 const ICE = 0.75;
 /** How often someone comes to stand in the cave instead of anywhere else. */
@@ -395,8 +395,8 @@ export function touches(w, p, x, y, z) {
 }
 
 /** Sets up a fresh match: seats is [{ id, name, bot }]. */
-export function newMatch(seed, map, seats, { lives = 2, gold = 1000, teams = false, sky = 'day' } = {}) {
-  const w = new World(seed, map, sky), r = rng(seed ^ 77);
+export function newMatch(seed, map, seats, { lives = 2, gold = 1000, teams = false, sky = 'day', free = false } = {}) {
+  const w = new World(seed, map, sky), r = rng(seed ^ 77); w.free = free;
   w.players = seats.map((s, i) => ({ ...s, color: i, team: teams ? s.team ?? i % 2 : i, lives, hp: 100, gold, x: null, y: 0, z: null, yaw: 0, pitch: 0.7, hits: 0, shots: 0, good: 0, hurt: 0, found: 0, shield: false }));
   w.place(r); for (const p of w.players) { p.yaw = round(Math.atan2(-p.x, -p.z)); }
   if (w.den) { const s = w.lair(r, 4); if (s) w.chests.push({ ...s, gold: 400 }); }      // there is always something in the cave
@@ -408,9 +408,9 @@ const lull = r => 4 + Math.floor(r() * 4);
 /** And before the twister dies down for a round: three to five. */
 const rest = r => 3 + Math.floor(r() * 3);
 /** What a device that joins needs to build the same match, and the way back. */
-export const pack = w => JSON.parse(JSON.stringify({ n: w.N, cave: w.den ? 1 : undefined, seed: w.seed, map: w.map, sky: w.sky, edits: w.edits, players: w.players, chests: w.chests, wind: w.wind, kegs: w.kegs.length ? w.kegs : undefined, ...(w.calm || w.blizzard || w.twist ? { calm: w.calm, blizzard: w.blizzard, still: w.twist && w.twist.off ? 1 : undefined } : {}) }));
+export const pack = w => JSON.parse(JSON.stringify({ n: w.N, free: w.free || undefined, cave: w.den ? 1 : undefined, seed: w.seed, map: w.map, sky: w.sky, edits: w.edits, players: w.players, chests: w.chests, wind: w.wind, kegs: w.kegs.length ? w.kegs : undefined, ...(w.calm || w.blizzard || w.twist ? { calm: w.calm, blizzard: w.blizzard, still: w.twist && w.twist.off ? 1 : undefined } : {}) }));
 export function unpack(d) {
-  const w = new World(d.seed, d.map, d.sky);
+  const w = new World(d.seed, d.map, d.sky); w.free = !!d.free;
   if (((w.N > 161 || d.n) && d.n !== w.N) || (w.den && !d.cave)) {      // a match from before this map got its present size, or its cave: the same people and gold, on new spots, the same ones on every device
     const r = rng(d.seed ^ 77); w.players = d.players.map(p => ({ ...p, x: null, z: null })); for (const p of w.players) { Object.assign(p, w.spot(r, 50)); const e = w.bed(p); if (e) w.edit(e); p.y = w.at(p.x, p.z); } for (let i = 0; i < d.chests.length; i++) w.chests.push(w.chest(r)); w.wind = d.wind; return w;
   }
@@ -563,7 +563,7 @@ export function think(w, id, skill = 1, tries = 0, r = Math.random) {
   const heal = () => me.hp < 45 && has('rum') && r() < (skill ? 0.6 : 0.3) ? does(me, 'rum') : null;
   // Who first: near, weak and not under a roof. The easy one just takes someone.
   const order = foes.map(p => ({ p, n: far(p) + p.hp * 0.3 * skill + (within(p) !== caved ? 200 : 0) + (p.shield ? 25 : 0) + r() * [40, 15, 8][skill] })).sort((a, b) => a.n - b.n).map(o => o.p); let foe = order[0];
-  const rich = WEAPONS.filter(a => ['cross', 'bounce', 'keg', 'rocket', 'drill', 'broad'].includes(a.id) && a.cost <= me.gold), apart = within(foe) && !caved; let arm = caved && rich.length && r() < bot.arms ? rich[Math.floor(r() * rich.length)] : BALL, best = null; const good = 9, goal = foe;
+  const rich = WEAPONS.filter(a => ['cross', 'bounce', 'keg', 'rocket', 'drill', 'broad'].includes(a.id) && cost(w, a) <= me.gold), apart = within(foe) && !caved; let arm = caved && rich.length && r() < bot.arms ? rich[Math.floor(r() * rich.length)] : BALL, best = null; const good = 9, goal = foe;
   if (apart && has('drill')) arm = weapon('drill');      // goes through the roof of the cave
   else if (apart) { const c = w.chests.filter(c => !w.slab(c.x, c.z) && far(c) > 8).sort((a, b) => far(a) - far(b))[0]; if (c) foe = c; arm = BALL; }      // gold for a drill first
   /** Out of reach: rides its own Warp Shot to where it can get at [goal]. For someone in the cave that is in there with them, or a spot that looks in through one of the ways. */
