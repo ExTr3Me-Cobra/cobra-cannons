@@ -141,11 +141,11 @@ export function kill(o) {
 }
 export function muzzle(p, yaw, pitch) { const d = heading(yaw, pitch); return { x: p.x + d.x * 2.2, y: p.y + 1.3 + d.y * 2.2, z: p.z + d.z * 2.2 }; }
 
-/** Where a cannon's barrel is, as it is drawn (it leans with the ground): the line through its middle, from the back to the mouth. */
+/** Where a cannon's barrel is, as it is drawn (it sits on a carriage that leans with the ground, and points where the shot goes): the line through its middle, from the back to the mouth. */
 export function barrel(w, p) {
   const n = w.normal(p.x, p.z), a = Math.atan2(n.z, n.y) * 0.7, c = -Math.atan2(n.x, n.y) * 0.7, ca = Math.cos(a), sa = Math.sin(a), cc = Math.cos(c), sc = Math.sin(c);
-  const lean = (x, y, z) => { const u = x * cc - y * sc, v = x * sc + y * cc; return [u, v * ca - z * sa, v * sa + z * ca]; }, o = lean(0, 1.3, 0), h = heading(p.yaw || 0, p.pitch || 0), d = lean(h.x, h.y, h.z);
-  return { x: p.x + o[0], y: p.y + o[1], z: p.z + o[2], dx: d[0], dy: d[1], dz: d[2] };
+  const lean = (x, y, z) => { const u = x * cc - y * sc, v = x * sc + y * cc; return [u, v * ca - z * sa, v * sa + z * ca]; }, o = lean(0, 1.3, 0), h = heading(p.yaw || 0, p.pitch || 0);
+  return { x: p.x + o[0], y: p.y + o[1], z: p.z + o[2], dx: h.x, dy: h.y, dz: h.z };
 }
 /** Whether a ball at this spot touches the cannon: its body, or the barrel, which counts as solid, so nothing flies through it or into its mouth. */
 export function touches(w, p, x, y, z) {
