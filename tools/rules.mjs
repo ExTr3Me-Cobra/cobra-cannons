@@ -1,0 +1,8 @@
+// The rule tests in eight shares on all processors (a third of the time of one go): node tools/rules.mjs. Every test runs exactly once.
+import fs from 'node:fs'; import os from 'node:os'; import path from 'node:path'; import { spawn } from 'node:child_process';
+const root = path.join(import.meta.dirname, '..'), dir = fs.mkdtempSync(path.join(os.tmpdir(), 'rules-')), N = 8; for (const d of ['docs', 'tools', 'tests', 'package.json']) fs.cpSync(path.join(root, d), path.join(dir, d), { recursive: true });
+const [head, ...tests] = fs.readFileSync(path.join(dir, 'tests/sim.test.mjs'), 'utf8').split(/^(?=test\()/m), left = [...Array(N).keys()]; let ran = 0, bad = 0;
+for (const n of left) fs.writeFileSync(path.join(dir, `tests/share${n}.mjs`), head + tests.map((t, i) => i % N === n ? t : 'test.skip' + t.slice(4)).join(''));
+const one = n => new Promise(ok => { let s = ''; const c = spawn(process.execPath, ['--no-warnings', '--test-reporter=tap', `tests/share${n}.mjs`], { cwd: dir, env: { ...process.env, NODE_TEST_CONTEXT: '' } }); c.stdout.on('data', d => s += d); c.stderr.on('data', d => s += d); c.on('close', code => { const k = /^# pass (\d+)/m.exec(s); ran += k ? +k[1] : 0; if (code || !k) { bad++; console.log((s.match(/^not ok[\s\S]*?^ {2}\.\.\./gm) || [s.slice(-1500)]).join('\n')); } ok(); }); });
+await Promise.all(Array.from({ length: Math.min(4, os.cpus().length) }, async () => { while (left.length) await one(left.shift()); })); fs.rmSync(dir, { recursive: true });
+console.log(`${ran} of ${tests.length} rule tests passed`); process.exit(bad || ran !== tests.length ? 1 : 0);

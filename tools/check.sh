@@ -4,7 +4,7 @@ cd "$(dirname "$0")/.." || exit 1
 export NODE_PATH="$(npm root -g)" PICS="${PICS:-$(mktemp -d)}"; T=$(mktemp -d); mkdir "$T/game"; cp -r docs tests tools package.json "$T/game"; cd "$T/game" || exit 1
 run() { n=$1; shift; s=$(date +%s); "$@" > "$T/$n" 2>&1; c=$?; s=$(($(date +%s) - s)); [ $c = 0 ] && echo "ok      $n, $s s" || { echo "FAILED  $n, $s s"; tail -25 "$T/$n" | cut -c1-600; touch "$T/bad"; }; }
 for f in docs/*.js tests/*.mjs; do node --check "$f" || touch "$T/bad"; done
-run rules node --test tests/sim.test.mjs & run pages node tests/solo.mjs "$PICS" &
+run rules node tools/rules.mjs & run pages node tests/solo.mjs "$PICS" &
 if [ "$1" != quick ]; then
   run log node tests/diag.mjs & run phone node tests/phone.mjs "$PICS" & wait
   run extras node tests/extras.mjs "$PICS" & run room node tests/room.mjs "$PICS" & wait

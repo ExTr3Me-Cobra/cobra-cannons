@@ -2,7 +2,7 @@
 // Then, on the menu or between two turns, the old one is stopped and the new one starts in its place (the script "live" in index.html), and
 // gets what must not break: the links to the other devices, the song, the screen lock. The picture stands still for that moment. If
 // anything goes wrong on the way the page loads again, and everyone meets in the same room as after a lost connection.
-import { BUILD, note } from './diag.js?v=2701011658';
+import { BUILD, note } from './diag.js?v=2701011714';
 const S = (() => { try { sessionStorage.getItem('x'); return sessionStorage; } catch (e) { return null; } })(), wait = ms => new Promise(ok => setTimeout(ok, ms)), L = window.LIVE;
 const front = async () => (await fetch(location.pathname, { cache: 'no-cache' })).text(), stampOf = html => (/main\.js\?v=(\d+)/.exec(html) || [])[1];
 /** The number of a newer version, if there is one this page has not tried yet. */
