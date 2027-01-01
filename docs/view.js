@@ -1,10 +1,10 @@
 // Draws the island, the sea, the cannons and the explosions, and shows the list of events the host sends (see sim.js).
 import * as T from './lib/three.js?h=865732442';
-import { Shots } from './shots.js?v=2701012226';
-import { Built, mast as rig } from './built.js?v=2701012226';
-import { War } from './war.js?v=2701012226';
-import { N, SIZE, CELL, HALF, color, sides, BED, seat, points, muzzle, lowest, rng, INSTANT, weapon, kill, KILL_S, QUICK, REAL_TWISTER, sandstorm } from './sim.js?v=2701012226';
-import { play as sound } from './sound.js?v=2701012226';
+import { Shots } from './shots.js?v=2701012238';
+import { Built, mast as rig } from './built.js?v=2701012238';
+import { War } from './war.js?v=2701012238';
+import { N, SIZE, CELL, HALF, color, sides, BED, seat, points, muzzle, lowest, rng, INSTANT, weapon, kill, KILL_S, QUICK, REAL_TWISTER, sandstorm } from './sim.js?v=2701012238';
+import { play as sound } from './sound.js?v=2701012238';
 
 // The three kinds of weather: the sky from top to horizon, the three layers of a cloud, the haze, the light, and the sea (shallow, deep).
 const LOOKS = {
@@ -605,7 +605,7 @@ export class View {
     if (w.twist && REAL_TWISTER) {      // the wind: arrows that go round with it, longer where it blows harder
       for (const [R, n] of [[34, 4], [78, 7], [126, 10]]) for (let i = 0; i < n; i++) { const a = i / n * 6.283 + this.time * 9 / R, X = w.twist.x + Math.cos(a) * R, Z = w.twist.z + Math.sin(a) * R, v = w.windAt(X, Z), f = Math.hypot(v.x, v.z), l = S * (0.035 + Math.min(0.11, f * 0.011)), ux = v.x / f, uz = v.z / f, x = at(X) + ux * l / 2, z = at(Z) + uz * l / 2, q = S * 0.028; if (!f) continue; for (const [c, b] of [['#1b2136', 0.034], ['#fff', 0.015]]) { g.strokeStyle = c; g.lineWidth = S * b; g.beginPath(); g.moveTo(x - ux * l, z - uz * l); g.lineTo(x, z); g.moveTo(x - (ux - uz * 0.8) * q, z - (uz + ux * 0.8) * q); g.lineTo(x, z); g.lineTo(x - (ux + uz * 0.8) * q, z - (uz - ux * 0.8) * q); g.stroke(); } }
     }
-    for (const t of w.chests) { const x = at(t.x), z = at(t.z), q = S * 0.022; g.strokeStyle = '#d8262c'; g.lineWidth = S * 0.016; g.beginPath(); g.moveTo(x - q, z - q); g.lineTo(x + q, z + q); g.moveTo(x + q, z - q); g.lineTo(x - q, z + q); g.stroke(); }
+    for (const t of w.chests) { if (w.at(t.x, t.z) < 0) continue; const x = at(t.x), z = at(t.z), q = S * 0.022; g.strokeStyle = '#d8262c'; g.lineWidth = S * 0.016; g.beginPath(); g.moveTo(x - q, z - q); g.lineTo(x + q, z + q); g.moveTo(x + q, z - q); g.lineTo(x - q, z + q); g.stroke(); }
     if (this.flagged && !this.run) { const x = at(this.flagged.x), z = at(this.flagged.z), a = S * 0.03; g.fillStyle = '#ffd23e'; g.strokeStyle = '#1b2136'; g.lineWidth = S * 0.012; g.beginPath(); g.moveTo(x, z); g.lineTo(x, z - a * 3); g.lineTo(x + a * 2.2, z - a * 2); g.lineTo(x, z - a); g.stroke(); g.fill(); }
     for (const p of w.players) if (p.lives > 0 && p.hp > 0) { const c = this.cannons.get(p.id), x = at(c.x), z = at(c.z); if (p.id === mine) { g.strokeStyle = 'rgba(255,255,255,.85)'; g.lineWidth = S * 0.014; g.beginPath(); g.moveTo(x, z); const [a, b] = this.#way(c); g.lineTo(x + a * S * 0.2, z + b * S * 0.2); g.stroke(); } g.fillStyle = color(p, w.players); g.strokeStyle = '#fff'; g.lineWidth = S * 0.012; g.beginPath(); g.arc(x, z, S * 0.034, 0, 7); g.fill(); g.stroke(); }
   }

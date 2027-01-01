@@ -1,7 +1,7 @@
 // The slot machine for whoever is watching. The host's device draws the symbols and does the sums (spin and pays in sim.js); every screen only shows them.
 // It is played with the gold of the match and nothing else.
-import { SYMBOLS, tier, PUFFY, PUFFY_GOLD } from './sim.js?v=2701012226';
-import { play as sound } from './sound.js?v=2701012226';
+import { SYMBOLS, tier, PUFFY, PUFFY_GOLD } from './sim.js?v=2701012238';
+import { play as sound } from './sound.js?v=2701012238';
 const PICS = [      // in the order of SYMBOLS
   '<path d="M14 50c-8-4-6-13 3-13h17c7 0 7-8 0-9-8-1-13-5-13-12C21 7 28 3 35 3c9 0 15 6 15 13 0 5-3 8-7 9 9 2 13 7 13 13 0 9-8 13-17 13Z" fill="#37c65a"/><path d="M26 15h6M40 15h6" stroke-width="4"/><path d="M36 23v8m0 0-4 5m4-5 4 5" stroke="#ff3d2e" stroke-width="2.500" fill="none"/>',
   '<path d="m7 41 46 14M53 41 7 55" stroke="#1b2136" stroke-width="9" stroke-linecap="round"/><path d="m7 41 46 14M53 41 7 55" stroke="#f4ecd8" stroke-width="6" stroke-linecap="round"/><path d="M15 25c0-22 30-22 30 0 0 8-2 11-5 13v8H20v-8c-3-2-5-5-5-13Z" fill="#fffaf0"/><path d="M4 21C14 19 13 4 30 4s16 15 26 17c-8 6-44 6-52 0Z" fill="#2b3350"/><circle cx="23.500" cy="30" r="4" fill="#1b2136"/><path d="M33 28h9v5c-2 3-7 3-9 0Z" fill="#1b2136"/><path d="M26 41v5m4-5v5m4-5v5" fill="none"/><circle cx="30" cy="13" r="3.500" fill="#ffc52e"/>',
@@ -98,7 +98,9 @@ export function machine({ gold, bet, shown, deal, dealt }) {
   let soul = false; const dry = () => hell ? soul : gold() < 1;
   const later = (ms, f) => due.push(setTimeout(f, ms)), calm = () => { due.forEach(clearTimeout); due = []; };
   const stop = (i, s) => { const r = reels[i]; r.classList.remove('turning'); rolls[i].stop(s); r.classList.add('landed'); r.dataset.is = s === PUFFY ? 'puffy' : SYMBOLS[s][0]; if (began && open) later(560, () => sound.tick()); };
-  reels.forEach((r, i) => stop(i, [0, 2, 1][i]));
+  /** The gold machine or the devil's. The page keeps its look when a new version takes over, so this is always said at the start. */
+  const dress = to => { hell = to; rolls.forEach((r, i) => { r.art = hell ? FIRES : ART; r.paper = hell ? '#1c0509' : '#fffaf0'; stop(i, hell ? [1, 0, 3][i] : [0, 2, 1][i]); }); document.body.classList.toggle('hell', hell); $('marquee').textContent = hell ? 'Devil\'s Deal' : 'Lucky Cobra'; };
+  dress(false);
   const say = (t, win = false) => { $('luck').textContent = t; $('slots').classList.toggle('won', win); };
   let after = []; const clear = () => { after.forEach(clearTimeout); after = []; $('slots').dataset.show = ''; $('slots').classList.remove('puffy'); $('prize').hidden = true; for (const r of reels) r.classList.remove('hit', 'tease'); };
   const celebrate = m => {
@@ -127,7 +129,7 @@ export function machine({ gold, bet, shown, deal, dealt }) {
   return {
     /** Each picture: [can] is whether the player is watching right now, [live] whether a match is on the screen. An open machine stays until the player closes it, also on the own turn. */
     frame(can, live) { const now = performance.now(), dt = Math.min(0.5, (now - seen) / 1000); seen = now; if (open || $('slots').getBoundingClientRect().top < innerHeight) rolls.forEach((r, i) => r.draw(dt, reels[i].classList.contains('hit'))); if (!live && open) this.toggle(false); const see = can || (open && !hell); if ($('gamble').hidden === see) $('gamble').hidden = !see; if (open && !busy && gold() !== lastGold) label(); },
-    toggle(on = !open, devil = false) { if (on && devil !== hell && !busy) { hell = devil; rolls.forEach((r, i) => { r.art = hell ? FIRES : ART; r.paper = hell ? '#1c0509' : '#fffaf0'; stop(i, hell ? [1, 0, 3][i] : [0, 2, 1][i]); }); document.body.classList.toggle('hell', hell); $('marquee').textContent = hell ? 'Devil\'s Deal' : 'Lucky Cobra'; } devil = hell; if (on && hell) soul = false; open = on; if (!on) clear(); document.body.classList.toggle('bets', on); $('slots').inert = !on; for (const [id, is] of [['gamble', on && !hell], ['devil', on && hell]]) { $(id).setAttribute('aria-expanded', is); $(id).querySelector('span').textContent = is ? 'Close' : 'Gamble'; } if (on) { fit(); if (!busy) { say(hell ? 'One spin. One soul.' : 'Pull the crank!'); crank.classList.add('hint'); } label(); } },
+    toggle(on = !open, devil = false) { if (on && devil !== hell && !busy) dress(devil); devil = hell; if (on && hell) soul = false; open = on; if (!on) clear(); document.body.classList.toggle('bets', on); $('slots').inert = !on; for (const [id, is] of [['gamble', on && !hell], ['devil', on && hell]]) { $(id).setAttribute('aria-expanded', is); $(id).querySelector('span').textContent = is ? 'Close' : 'Gamble'; } if (on) { fit(); if (!busy) { say(hell ? 'One spin. One soul.' : 'Pull the crank!'); crank.classList.add('hint'); } label(); } },
     celebrate, get coins() { return coins.n; }, get open() { return open; }, get busy() { return busy; }, get hell() { return hell; },
     /** Coins from nowhere: a gift. */
     treat(n) { coins.burst(Math.min(40, 6 + Math.round(n / 25)), { x: innerWidth / 2, y: innerHeight * 0.34, home: 1, power: 420 }); sound.coin(); },
@@ -146,6 +148,6 @@ export function machine({ gold, bet, shown, deal, dealt }) {
       });
     },
     /** A new match, or none any more. */
-    reset() { calm(); clear(); coins.stop(); if (busy) { reels.forEach((r, i) => stop(i, [0, 2, 1][i])); busy = false; } this.toggle(false); },
+    reset() { calm(); clear(); coins.stop(); began = 0; if (busy || hell) { busy = false; dress(false); } this.toggle(false); },
   };
 }
