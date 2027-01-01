@@ -1,16 +1,16 @@
 // The screens, the controls, and what each device does with what the host tells it.
-import { machine, party } from './slots.js?v=2701012238';
-import { cost, DRIVE, DRIVE_FAR, DRIVE_FAST, reach, PUSH, WORLD, resettle, WEAPONS, INSTANT, weapon, MAPS, MEDIUM, LARGE, SKIES, COLORS, color, PUFFY, PUFFY_GOLD, path, newMatch, decoy, unpack, MAX_PITCH, lowest, points, sandstorm } from './sim.js?v=2701012238';
-import { note, pic, vitals, send as sendLog, on as logOn, setOn as setLog, BUILD } from './diag.js?v=2701012238';
-import { keepAwake, awakeState } from './awake.js?v=2701012238';
-import { freshen, newer, fetched, moveTo, settled, carry, carried } from './update.js?v=2701012238';
-import { View } from './view.js?v=2701012238';
-import { Host } from './host.js?v=2701012238';
-import { isPrivate, roomName, opens, HostRoom, joinRoom, takeLink, openRooms, sweepLeft, signIn, signedIn, who, invite, hasKey, canOnline, device, VERSION } from './net.js?v=2701012238';
-import { bells, enlist, people as crewOf, send as sendInvite, allow } from './invite.js?v=2701012238';
-import { skinStart } from './skin.js?v=2701012238';
-import { fill, inApp, ios, needsHome, addHome, keepInvite, keptInvite, tall } from './home.js?v=2701012238';
-import { play as sound, wake, muted, setMuted, music, setMusic, theme, inMatch, tuneState } from './sound.js?v=2701012238';
+import { machine, party } from './slots.js?v=2701012310';
+import { cost, DRIVE, DRIVE_FAR, DRIVE_FAST, reach, PUSH, WORLD, resettle, WEAPONS, INSTANT, weapon, MAPS, MEDIUM, LARGE, SKIES, COLORS, color, PUFFY, PUFFY_GOLD, path, newMatch, decoy, unpack, MAX_PITCH, lowest, points, sandstorm } from './sim.js?v=2701012310';
+import { note, pic, vitals, send as sendLog, on as logOn, setOn as setLog, BUILD } from './diag.js?v=2701012310';
+import { keepAwake, awakeState } from './awake.js?v=2701012310';
+import { freshen, newer, fetched, moveTo, settled, carry, carried } from './update.js?v=2701012310';
+import { View } from './view.js?v=2701012310';
+import { Host } from './host.js?v=2701012310';
+import { isPrivate, roomName, opens, HostRoom, joinRoom, takeLink, openRooms, sweepLeft, signIn, signedIn, who, invite, hasKey, canOnline, device, VERSION } from './net.js?v=2701012310';
+import { bells, enlist, people as crewOf, send as sendInvite, allow } from './invite.js?v=2701012310';
+import { skinStart } from './skin.js?v=2701012310';
+import { fill, inApp, ios, needsHome, addHome, keepInvite, keptInvite, tall } from './home.js?v=2701012310';
+import { play as sound, wake, muted, setMuted, music, setMusic, theme, inMatch, tuneState } from './sound.js?v=2701012310';
 
 const $ = id => document.getElementById(id), el = (tag, text, cls) => { const e = document.createElement(tag); if (text != null) e.textContent = text; if (cls) e.className = cls; return e; };
 const SCREENS = ['home', 'menu', 'sign', 'online', 'list', 'lobby', 'hud', 'over', 'ask'], show = id => { for (const s of SCREENS) $(s).hidden = s !== id; $('arms').hidden = $('locked').hidden = $('alms').hidden = $('guests').hidden = $('bell').hidden = true; };
@@ -287,7 +287,7 @@ function told(e, p) {
   if (!G || !room) return;      // the person left while the shot was still being shown
   if (p && p.id === room.me && (e.k === 'move' || e.k === 'lost')) { view.flag(null); G.last = G.lastDeg = null; }      // from a new place the last shot says nothing
   if (e.k === 'gold') { if (p.id === room.me) feed('+' + e.gold + ' gold' + (e.why === 'treasure' ? ', treasure!' : '')); people(); } else if (e.k === 'hurt') { if (e.n > 4 || G.w.blizzard) feed(p.name + ' -' + e.n); people(); }
-  else if (e.k === 'heal') { feed(p.name + (p.name === 'You' ? ' drink up' : ' drinks up')); people(); } else if (e.k === 'shield') { feed(e.on ? p.name + (p.name === 'You' ? ' wear a snakeskin' : ' wears a snakeskin') : (p.name === 'You' ? 'Your' : p.name + '\'s') + ' snakeskin took the hit'); people(); }
+  else if (e.k === 'heal') { feed(p.name + (p.name === 'You' ? ' drink up' : ' drinks up')); people(); } else if (e.k === 'shield') { feed(e.on ? p.name + (p.name === 'You' ? ' put up a Plasma Shield' : ' puts up a Plasma Shield') : (p.name === 'You' ? 'Your' : p.name + '\'s') + ' Plasma Shield took the hit'); people(); }
   else if (e.k === 'nuke') banner('The Big One!');
   else if (e.k === 'flow') banner(G.w.lava ? 'The volcano breaks open!' : 'Lava!'); else if (e.k === 'quake') banner('Earthquake!');
   else if (e.k === 'lost') { feed(e.why === 'sea' ? p.name + ' fell into the sea!' : e.why === 'tide' ? p.name + ' was swept away by the tide!' : e.why === 'lava' ? p.name + ' fell into the lava!' : e.why === 'sand' ? p.name + ' was buried by the sandstorm!' : e.why === 'crush' ? p.name + ' was crushed against the ceiling!' : e.why === 'burn' ? p.name + ' was caught by the lava!' : G.shown && G.shown.o.env === 'raid' ? p.name + ' was bombed!' : p.name + ' was blown up!'); if (!e.lives) banner(p.name + ' is out'); else if (p.id === room.me) feed('You come back on your next turn'); people(); }
@@ -307,7 +307,7 @@ function omen() {
 /** The gold of everyone, under their name. What somebody has just won at the slots waits until their reels have stopped. */
 const purse = p => String(Math.max(0, p.gold - (p.id === room.me ? G.unseen || 0 : (G.hold && G.hold[p.id]) || 0)));
 function people() {
-  if (!G) return; $('who').replaceChildren(...G.w.players.map(p => { const s = room.seats.find(s => s.id === p.id), d = el('div', null, 'p plate' + (p.id === G.turn ? ' now' : '') + (p.lives <= 0 ? ' out' : '')), i = el('i'), hp = el('s'); hp.append(el('em')); i.style.background = color(p, G.w.players); hp.style.setProperty('--hp', p.hp + '%'); const hearts = el('u', G.w.endless ? '∞' : '♥'.repeat(Math.max(0, p.lives))); hearts.setAttribute('aria-label', p.lives + ' lives'); d.append(i, el('b', p.name + (p.shield ? ' ◆' : '') + (s && s.away ? ' (away)' : '')), hearts, hp); const g = el('small'); g.append(el('i'), el('span', purse(p))); g.setAttribute('aria-label', purse(p) + ' gold'); g.dataset.p = p.id; d.append(g); return d; }), ...omen());
+  if (!G) return; $('who').replaceChildren(...G.w.players.map(p => { const s = room.seats.find(s => s.id === p.id), d = el('div', null, 'p plate' + (p.id === G.turn ? ' now' : '') + (p.lives <= 0 ? ' out' : '')), i = el('i'), hp = el('s'); hp.append(el('em')); i.style.background = color(p, G.w.players); hp.style.setProperty('--hp', p.hp + '%'); const hearts = el('u', G.w.endless ? '∞' : '♥'.repeat(Math.max(0, p.lives))); hearts.setAttribute('aria-label', p.lives + ' lives'); d.append(i, el('b', p.name + (s && s.away ? ' (away)' : '')), hearts); if (p.shield) { const s = el('s', null, 'sh'); s.append(el('em')); s.setAttribute('role', 'img'); s.setAttribute('aria-label', 'Plasma Shield'); d.append(s); } d.append(hp); const g = el('small'); g.append(el('i'), el('span', purse(p))); g.setAttribute('aria-label', purse(p) + ' gold'); g.dataset.p = p.id; d.append(g); return d; }), ...omen());
   const me = G.w.players.find(p => p.id === room.me); $('gold').replaceChildren(el('i'), String(me ? me.gold - (G.unseen || 0) : '')); $('arm').disabled = !me || me.lives <= 0; heirs();
 }
 /** The host's switch in Creative Mode: whether the camera goes with every attack, on all screens. Without it they are over sooner (QUICK). */
@@ -342,7 +342,7 @@ $('quit').onclick = () => { $('askNote').textContent = room.solo ? 'This match w
 $('askNo').onclick = () => { $('ask').hidden = true; }; $('askYes').onclick = () => { leave(); menu(); };
 
 // Driving: two sticks as on a controller, in place of power and Fire. Left: forward and back. Right: the same as dragging on the picture. W and S drive too.
-const wheels = { on: false, go: 0, x: 0, y: 0, owed: 0, sent: 0, stuck: 0, was: '' }, feet = m => Math.max(1, Math.round(m / 0.305)) + ' ft';
+const wheels = { on: false, go: 0, x: 0, y: 0, owed: 0, sent: 0, stuck: 0, was: '' }, feet = m => Math.max(1, Math.round(m / DRIVE_FAR * 10)) + ' ft';
 function park() { wheels.on = false; wheels.go = wheels.x = wheels.y = wheels.owed = 0; $('hud').classList.remove('driving'); $('sticks').hidden = true; $('drive').setAttribute('aria-pressed', false); for (const s of ['stickL', 'stickR']) $(s).firstElementChild.style.transform = ''; }
 $('drive').onclick = () => { if (wheels.on) return park(); if (!G || G.state !== 'aim' || lit()) return; const me = myself(); if (!G.fare.left && cost(G.w, DRIVE) > me.gold) return banner('Not enough gold'); wheels.on = true; view.above = false; $('arms').hidden = true; $('hud').classList.add('driving'); $('sticks').hidden = false; $('drive').setAttribute('aria-pressed', true); }; $('driven').onclick = () => { park(); if (G) controls(); };
 for (const [id, set] of [['stickL', (x, y) => { wheels.go = -y; }], ['stickR', (x, y) => { wheels.x = x; wheels.y = y; }]]) {

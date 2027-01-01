@@ -1,8 +1,8 @@
 // What flies: a model for every kind of ammunition, its little picture for the list, and the big effects of the experimental ones.
 // A model looks along +z. how: 'tumble' (over and over), 'fly' (nose first), 'roll' (over the ground) or 'swim' (upright, looks where it goes). spin: turns about its own nose.
 import * as T from './lib/three.js?h=865732442';
-import { play as sound } from './sound.js?v=2701012238';
-import { WEAPONS, reach, ROD } from './sim.js?v=2701012238';
+import { play as sound } from './sound.js?v=2701012310';
+import { WEAPONS, reach, ROD } from './sim.js?v=2701012310';
 const V = (x, y, z) => new T.Vector3(x, y, z), mats = new Map(), TAU = 6.28319;
 const mat = (c, kind = 'dull') => { const id = c + kind; if (!mats.has(id)) mats.set(id, kind === 'glow' ? new T.MeshBasicMaterial({ color: c }) : kind === 'shine' ? new T.MeshPhongMaterial({ color: c, shininess: 90, specular: 0x8890a0 }) : new T.MeshLambertMaterial({ color: c, side: kind === 'thin' ? T.DoubleSide : 0 })); return mats.get(id); };
 const put = (g, geo, m, x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0, s = null) => { const o = new T.Mesh(geo, m); o.position.set(x, y, z); o.rotation.set(rx, ry, rz); if (s) o.scale.set(...s); o.castShadow = true; g.add(o); return o; };
@@ -16,7 +16,9 @@ const MAKE = {
   mound(g) { for (const [x, y, z, s, c] of [[0, 0, 0, 0.5, 0x6d4722], [0.3, 0.1, 0.1, 0.3, 0x7e5529], [-0.28, 0.05, -0.16, 0.34, 0x5b3a1b], [0.05, -0.28, 0.2, 0.3, 0x7e5529]]) put(g, ball(s, 7), mat(c), x, y, z); put(g, ball(0.44, 9), mat(0x5fb832), 0, 0.2, 0, 0, 0, 0, [1.05, 0.6, 1.05]); for (let i = 0; i < 7; i++) put(g, cone(0.05, 0.34, 4), mat(0x4aa324), Math.cos(i * 0.9) * 0.25, 0.52, Math.sin(i * 0.9) * 0.25, Math.sin(i * 2) * 0.4, 0, Math.cos(i * 2) * 0.4); return 'tumble'; },
   digger(g) { spade(g, 1, STEEL, WOOD); return 'tumble'; },
   bigdig(g) { const a = new T.Group(), b = new T.Group(); for (const [q, s] of [[a, 1], [b, -1]]) { put(q, rod(0.08, 0.1, 2, 8), mat(0x7a4a22)); const w = put(q, hoop(0.95, 0.13, 20), mat(GOLD, 'shine'), 0, -0.08, 0); w.geometry = new T.TorusGeometry(0.95, 0.12, 8, 18, 2); w.rotation.z = H - 1; w.position.y = 0; for (const e of [-1, 1]) put(q, cone(0.13, 0.4, 8), mat(0xfff1b8, 'shine'), e * 0.86, 0.36, 0, 0, 0, e > 0 ? -2.5 : 2.5); q.rotation.z = s * 0.55; q.position.z = s * 0.12; g.add(q); } return 'tumble'; },
-  cross(g) { put(g, ball(0.24, 12), mat(IRON, 'shine')); const ring = new T.Group(); ring.name = 'rest'; for (let i = 0; i < 4; i++) { const a = i * H + 0.78; put(ring, ball(0.27, 12), mat(i % 2 ? RED : IRON, 'shine'), Math.cos(a) * 0.38, Math.sin(a) * 0.38); } put(ring, hoop(0.64, 0.05, 18), mat(0xd9bd84)); g.add(ring); return 'fly spin'; },
+  cross(g) {      // a bullet with eight flat sides, in two metals
+    for (let i = 0; i < 8; i++) { const m = mat(i % 2 ? GOLD : STEEL, 'shine'); put(g, new T.CylinderGeometry(0.4, 0.4, 0.95, 1, 1, false, i * TAU / 8, TAU / 8), m, 0, 0, -0.35, H); put(g, new T.CylinderGeometry(0.02, 0.4, 0.75, 1, 1, false, i * TAU / 8, TAU / 8), m, 0, 0, 0.5, H); } put(g, rod(0.4, 0.4, 0.05, 8), mat(IRON, 'shine'), 0, 0, -0.84, H); return 'fly spin'; },
+  sliver(g) { put(g, rod(0.03, 0.14, 0.9, 4), mat(GOLD, 'shine'), 0, 0, 0.3, H); put(g, rod(0.14, 0.05, 0.35, 4), mat(STEEL, 'shine'), 0, 0, -0.32, H); return 'fly spin'; },
   bounce(g) { put(g, ball(0.5, 18), mat(0xff4b5c, 'shine')); for (const a of [0, H]) put(g, hoop(0.5, 0.06, 22), mat(0xffffff, 'shine'), 0, 0, 0, 0, a); put(g, hoop(0.5, 0.06, 22), mat(0xffd23e, 'shine'), 0, 0, 0, H); return 'tumble'; },
   rocket(g) { put(g, rod(0.24, 0.24, 1.3), mat(RED), 0, 0, 0, H); for (const z of [-0.35, 0.05, 0.45]) put(g, rod(0.25, 0.25, 0.13), mat(0xffffff), 0, 0, z, H); put(g, cone(0.3, 0.55), mat(0x2f62d9), 0, 0, 0.92, H); fins(g, 4, 0x2f62d9, -0.6, 0.34, 0.34); put(g, rod(0.035, 0.035, 1.5, 6), mat(0xe0c48f), 0, -0.28, -0.75, H); flame(g, -0.95, 0.2); return 'fly spin'; },
   roller(g) { put(g, ball(0.56, 18), mat(0x3a3f4b, 'shine')); for (let i = 0; i < 18; i++) { const y = 1 - 2 * (i + 0.5) / 18, r = Math.sqrt(1 - y * y), a = i * 2.399963, d = V(Math.cos(a) * r, y, Math.sin(a) * r), m = put(g, cone(0.11, 0.3, 6), mat(STEEL, 'shine'), d.x * 0.66, d.y * 0.66, d.z * 0.66); m.quaternion.setFromUnitVectors(V(0, 1, 0), d); } return 'roll'; },
@@ -29,7 +31,8 @@ const MAKE = {
   tower(g) { for (let i = 0; i < 4; i++) put(g, rod(0.42 - i * 0.03, 0.46 - i * 0.03, 0.42, 10), mat(i % 2 ? 0x9a938a : 0xb6afa4), 0, i * 0.42 - 0.7); for (let i = 0; i < 6; i++) put(g, box(0.2, 0.24, 0.16), mat(0xb6afa4), Math.cos(i * 1.047) * 0.32, 1, Math.sin(i * 1.047) * 0.32, 0, -i * 1.047); },
   hop(g) { const leaf = mat(0x3fbf4a); for (let i = 0; i < 4; i++) { const a = i * H + 0.78; for (const e of [-0.25, 0.25]) put(g, ball(0.27, 10), leaf, Math.cos(a + e) * 0.46, Math.sin(a + e) * 0.46, 0, 0, 0, 0, [1, 1, 0.4]); } put(g, rod(0.05, 0.07, 0.9, 6), mat(0x2c8a38), 0.14, -0.6, 0, 0, 0, 0.25); },
   rum(g) { MAKE.keg(g); g.children.at(-1).visible = g.children.at(-2).visible = false; put(g, box(0.52, 0.36, 0.04), mat(0xffe08a), 0, 0, 0.57); put(g, box(0.1, 0.24, 0.05), mat(0x3fbf4a), 0, 0, 0.59); put(g, box(0.24, 0.1, 0.05), mat(0x3fbf4a), 0, 0, 0.59); },
-  shield(g) { put(g, hoop(0.6, 0.16, 26), mat(0x2fa85a, 'shine')); for (let i = 0; i < 9; i++) { const a = i / 9 * TAU; put(g, ball(0.1, 8), mat(0xffe08a), Math.cos(a) * 0.62, Math.sin(a) * 0.62, 0.13); } put(g, ball(0.25, 12), mat(0x2fa85a, 'shine'), 0.1, 0.62, 0.16, 0, 0, 0, [1.3, 0.8, 1]); for (const e of [-1, 1]) put(g, ball(0.05, 6), mat(0x111111), 0.24, 0.66 + e * 0.1, 0.36); },
+  shield(g) {      // a ball of blue light, held by two steel rings
+    put(g, ball(0.5, 20), mat(0x2f8fff, 'shine')); put(g, ball(0.24, 12), mat(0xbfe9ff, 'glow'), -0.1, 0.16, 0.36); for (const [x, y] of [[0.5, 0.35], [-0.5, 0.9]]) put(g, hoop(0.68, 0.06, 30), mat(STEEL, 'shine'), 0, 0, 0, H + x, y); for (let i = 0; i < 6; i++) { const a = i / 6 * TAU + 0.3; put(g, ball(0.07, 8), mat(0x8fe0ff, 'glow'), Math.cos(a) * 0.86, Math.sin(a) * 0.86, 0); } },
   // the experimental ones
   void(g) { put(g, ball(0.45, 18), mat(0x050208, 'glow')); for (const [r, c, a] of [[0.62, 0xff9a2e, 1.25], [0.78, 0xb24bff, 1.35], [0.95, 0x5a2be0, 1.45]]) put(g, hoop(r, 0.05, 30), mat(c, 'glow'), 0, 0, 0, a); return 'tumble slow'; },
   laser(g) { put(g, box(0.5, 0.42, 0.75), mat(0xd7dde6, 'shine')); for (const e of [-1, 1]) { put(g, box(0.9, 0.04, 0.5), mat(0x2f62d9, 'shine'), e * 0.78); for (const q of [-0.22, 0, 0.22]) put(g, box(0.02, 0.05, 0.5), mat(0xd7dde6), e * (0.78 + q)); } put(g, cone(0.3, 0.3, 14), mat(0xf0f3f7, 'shine'), 0, 0, 0.5, -H); put(g, ball(0.12, 10), mat(0x45f0ff, 'glow'), 0, 0, 0.66); return 'tumble slow'; },
@@ -45,7 +48,7 @@ const MAKE = {
   rock(g) { put(g, ball(0.6, 7), mat(0x3d322e), 0, 0, 0, 0.4, 0.7, 0, [1, 0.85, 1.1]); for (const [x, y, z, s] of [[0.35, 0.2, 0.2, 0.34], [-0.3, -0.25, 0.25, 0.36], [0, 0.35, -0.35, 0.33], [0.2, -0.3, -0.3, 0.32]]) put(g, ball(s, 6), mat(0xff7a1a, 'glow'), x, y, z); return 'tumble'; },
   firework(g) { put(g, rod(0.27, 0.27, 1.05, 16), mat(0x7a2fd0, 'shine'), 0, 0, 0, H); ['#ff4b5c', '#ffd23e', '#4be08a', '#58b8ff'].forEach((c, i) => put(g, rod(0.28, 0.28, 0.1, 16), mat(c, 'glow'), 0, 0, -0.36 + i * 0.24, H)); put(g, cone(0.36, 0.55, 16), mat(GOLD, 'shine'), 0, 0, 0.78, H); put(g, rod(0.035, 0.035, 1.9, 6), mat(0xe0c48f), 0, -0.3, -0.8, H); flame(g, -0.7, 0.2, 0xffd84a); return 'fly spin'; },
   star(g, n = 0) { put(g, ball(0.32, 10), mat(SPARKS[n], 'glow')); put(g, ball(0.17, 8), mat(0xffffff, 'glow'), 0, 0.14, 0.19); },
-  nuke(g) { const y = mat(0xf2c21a, 'shine'), k = mat(0x23262e); put(g, ball(0.5, 18), y, 0, 0, 0.2, 0, 0, 0, [1, 1, 1.9]); put(g, rod(0.22, 0.42, 0.7, 16), y, 0, 0, -0.85, -H); put(g, hoop(0.505, 0.05, 24), k, 0, 0, 0.25); put(g, hoop(0.49, 0.04, 24), k, 0, 0, 0); fins(g, 4, 0x23262e, -1.1, 0.34, 0.55); put(g, rod(0.5, 0.5, 0.2, 18), k, 0, 0, -1.2, H, 0, 0, [1, 1, 1]); put(g, ball(0.16, 10), mat(RED, 'glow'), 0, 0, 1.15); return 'fly'; },
+  nuke(g) { const y = mat(0x3fd02c, 'shine'), k = mat(0x23262e); put(g, ball(0.5, 18), y, 0, 0, 0.2, 0, 0, 0, [1, 1, 1.9]); put(g, rod(0.22, 0.42, 0.7, 16), y, 0, 0, -0.85, -H); put(g, hoop(0.505, 0.05, 24), k, 0, 0, 0.25); put(g, hoop(0.49, 0.04, 24), k, 0, 0, 0); fins(g, 4, 0x23262e, -1.1, 0.34, 0.55); put(g, rod(0.5, 0.5, 0.2, 18), k, 0, 0, -1.2, H, 0, 0, [1, 1, 1]); put(g, ball(0.16, 10), mat(RED, 'glow'), 0, 0, 1.15); return 'fly'; },
 };
 const SPARKS = ['#ff4b5c', '#ffd23e', '#4be08a', '#58b8ff', '#ff8af4', '#ff9a2e', '#b67cff', '#f4f4ff'];
 function spade(g, s, steel, wood) { put(g, rod(0.06 * s, 0.06 * s, 1.1 * s, 8), mat(wood), 0, 0.3 * s); put(g, box(0.4 * s, 0.1 * s, 0.1 * s), mat(wood), 0, 0.88 * s); put(g, box(0.52 * s, 0.5 * s, 0.07 * s), mat(steel, 'shine'), 0, -0.45 * s); put(g, cone(0.37 * s, 0.35 * s, 4), mat(steel, 'shine'), 0, -0.86 * s, 0, Math.PI, 0.785, 0, [1, 1, 1]).scale.z = 0.13; }
@@ -60,24 +63,25 @@ const made = new Map();
 function model(kind) { if (!made.has(kind)) { const g = new T.Group(), id = kind.split('/'); const how = (MAKE[id[0]] || MAKE.ball)(g, +id[1]) || 'tumble'; made.set(kind, { g, how }); } const m = made.get(kind), g = m.g.clone(); return { g, how: m.how }; }
 /** What to draw for a ball of this kind, fired with that weapon. */
 const PLAIN = new Set(['digger', 'bigdig', 'keg']);
-const SIZE = { ball: 1, keg: 1.25, bigdig: 1.05, digger: 1.1, bounce: 1.05, mound: 1.1, nuke: 1.35, rock: 1.25, void: 1.15, bomb: 1 };
-const TRAIL = { rocket: ['#ffb340', '#8a8078', 0.45, 1.1], seek: ['#9fe6ff', '#d8dde2', 0.35, 0.9], warp: ['#c79aff', '#7a3fe0', 0.4, 0.7], void: ['#b24bff', '#1a0a30', 0.5, 0.2], rock: ['#ff9a1f', '#4a3a36', 0.8, 1.7], firework: ['#ffe680', '#ff8a3a', 0.4, 0.5], meteor: ['#ff9a1f', '#4a3a36', 0.5, 1.1], laser: ['#45f0ff', '#2f62d9', 0.25, 0.1], mound: ['#7e5529', '#5b3a1b', 0.3, 0.5], broad: ['#ff6a5a', '#b04038', 0.5, 1.5], nuke: ['#f4f4f4', '#9a9a9a', 0.5, 1.4], rod: null, wall: ['#cfc8bc', '#9a938a', 0.3, 0.6] };
+const SIZE = { ball: 1, keg: 1.25, bigdig: 1.05, digger: 1.1, bounce: 1.05, mound: 1.1, nuke: 1.35, rock: 6.5, void: 1.15, bomb: 1 };
+const TRAIL = { sliver: ['#ffe9a8', '#ffb84a', 0.16, 0.04], rocket: ['#ffb340', '#8a8078', 0.45, 1.1], seek: ['#9fe6ff', '#d8dde2', 0.35, 0.9], warp: ['#c79aff', '#7a3fe0', 0.4, 0.7], void: ['#b24bff', '#1a0a30', 0.5, 0.2], rock: ['#ff9a1f', '#4a3a36', 4.5, 9], firework: ['#ffe680', '#ff8a3a', 0.4, 0.5], meteor: ['#ff9a1f', '#4a3a36', 0.5, 1.1], laser: ['#45f0ff', '#2f62d9', 0.25, 0.1], mound: ['#7e5529', '#5b3a1b', 0.3, 0.5], broad: ['#ff6a5a', '#b04038', 0.5, 1.5], nuke: ['#f4f4f4', '#9a9a9a', 0.5, 1.4], rod: null, wall: ['#cfc8bc', '#9a938a', 0.3, 0.6] };
 export class Shots {
   constructor(view) { this.v = view; this.fx = []; this.glides = new Map(); }
   /** A ball sets off: its model, and how it turns. */
   ball(e, weapon, n) {
     const kind = e.kind === 'ball' && PLAIN.has(weapon) ? weapon : e.kind === 'shell' && weapon === 'bomb' ? 'bomb' : e.kind, { g, how } = model(kind); g.scale.setScalar(SIZE[kind] || 1); const b = { m: g, kind, how, n, trail: TRAIL[kind] === undefined ? ['#ffffff', '#cfcfd6', 0.35, 0.75] : TRAIL[kind], turn: Math.random() * 6 };
-    if (kind.startsWith('star/')) { const c = SPARKS[+kind.slice(5)]; b.trail = [c, c, 0.55, 0.06]; } if (kind === 'cross') { const rest = g.children.find(c => c.name === 'rest'), q = e.pts; if (e.t > 0.05) rest.visible = false; else { b.rest = rest; b.top = q.length; for (let i = 4; i < q.length; i += 3) if (q[i] < q[i - 3]) { b.top = (i - 1) / 3; break; } } }
-    if (kind === 'rock') sound.meteor(); else if (kind === 'rod') { sound.fall(1); sound.jet(); } else if (kind === 'seek') sound.jet(); else if (kind === 'firework') sound.whistle(); return b;
+    if (kind.startsWith('star/')) { const c = SPARKS[+kind.slice(5)]; b.trail = [c, c, 0.55, 0.06]; }
+    if (kind === 'rock') { sound.meteor(); sound.jet(); } else if (kind === 'rod') { sound.fall(1); sound.jet(); } else if (kind === 'seek') sound.jet(); else if (kind === 'firework') sound.whistle(); return b;
   }
   /** f: which point of its way it is at; d: where it is going. */
   turn(b, f, d, dt) {
     const g = b.m, flat = Math.hypot(d.x, d.z), s = Math.hypot(d.x, d.y, d.z); if (b.kind === 'rod') { const p = g.position, v = this.v; for (let i = 0; i < 3; i++) v.bit(p.x + Math.random() * 2 - 1, p.y + 8 + Math.random() * 14, p.z + Math.random() * 2 - 1, { c: ['#fff0b0', '#ffa030', '#ff5a1a'][i], c2: '#4a3a36', a: 1.3, b: 3.4, life: 0.6 + Math.random() * 0.3, vx: Math.random() * 4 - 2, vy: -20, vz: Math.random() * 4 - 2 }); }
-    if (b.how.startsWith('tumble')) { const k = b.how.endsWith('slow') ? 0.35 : 1; g.rotation.x += dt * 7 * k; g.rotation.y += dt * 2.2 * k; }
+    if (b.kind === 'rock') { const p = g.position, v = this.v, l = s || 1; for (let i = 0; i < 4; i++) { const back = 2 + Math.random() * 12; v.bit(p.x - d.x / l * back + Math.random() * 5 - 2.5, p.y - d.y / l * back + Math.random() * 5 - 2.5, p.z - d.z / l * back + Math.random() * 5 - 2.5, { c: ['#fff0b0', '#ffa030', '#ff5a1a', '#ff7a1a'][i], c2: '#3a2c28', a: 3.2, b: 6.5, life: 0.5 + Math.random() * 0.4, vy: 3 }); } }
+    if (b.how.startsWith('tumble')) { const k = b.kind === 'rock' ? 0.22 : b.how.endsWith('slow') ? 0.35 : 1; g.rotation.x += dt * 7 * k; g.rotation.y += dt * 2.2 * k; }
     else if (b.how.startsWith('fly')) { if (s > 1e-4) { g.up.set(0, 1, 0.001); g.lookAt((this.to ||= V()).copy(g.position).add(d)); } if (b.how.endsWith('spin')) { b.turn += dt * 11; g.rotateZ(b.turn); } }
     else if (b.how === 'roll') { if (flat > 1e-4) { b.turn += s * 30 * dt / 0.6; g.rotation.set(0, 0, 0); g.rotateY(Math.atan2(d.x, d.z)); g.rotateX(b.turn); } }
     else { b.turn += dt; if (flat > 1e-3) b.face = Math.atan2(d.x, d.z); g.rotation.set(b.how.endsWith('sway') ? Math.sin(b.turn * 3) * 0.16 : Math.max(-0.7, Math.min(0.7, -Math.atan2(d.y, flat || 0.01) * 0.5)), b.face || 0, b.how.endsWith('sway') ? Math.sin(b.turn * 2.3) * 0.2 : 0); if (b.how.endsWith('flap')) for (const c of g.children) if (c.name) c.rotation.z = (c.name === 'right' ? 1 : -1) * Math.sin(b.turn * 24) * 0.9; }
-    for (const c of g.children) if (c.name === 'flame') c.scale.set(1, 1, 0.75 + Math.random() * 0.6); if (b.rest) b.rest.visible = f < b.top;
+    for (const c of g.children) if (c.name === 'flame') c.scale.set(1, 1, 0.75 + Math.random() * 0.6);
   }
   /** One of the big effects. True: it was one of them. */
   event(e, p, c) {
