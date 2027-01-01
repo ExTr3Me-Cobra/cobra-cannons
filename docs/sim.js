@@ -320,6 +320,8 @@ export class World {
     all.forEach((p, i) => { [p.x, p.z] = best[i]; p.y = this.at(p.x, p.z); const e = this.bed(p); if (e) this.edit(e); p.y = this.at(p.x, p.z); });
   }
   /** The sides still in it. Without teams everyone is a side of their own. */
+  /** One life less, unless there is no end of them (w.endless). */
+  one(p) { if (!this.endless) p.lives--; }
   sides() { return [...new Set(this.alive().map(p => p.team))]; }
   /** A spot in the hall of the cave, with so much distance to the others and everyone in reach. null: no room. */
   lair(r, apart) {
@@ -395,8 +397,8 @@ export function touches(w, p, x, y, z) {
 }
 
 /** Sets up a fresh match: seats is [{ id, name, bot }]. */
-export function newMatch(seed, map, seats, { lives = 2, gold = 1000, teams = false, sky = 'day', free = false } = {}) {
-  const w = new World(seed, map, sky), r = rng(seed ^ 77); w.free = free;
+export function newMatch(seed, map, seats, { lives = 2, gold = 1000, teams = false, sky = 'day', free = false, endless = false } = {}) {
+  const w = new World(seed, map, sky), r = rng(seed ^ 77); w.free = free; w.endless = endless;
   w.players = seats.map((s, i) => ({ ...s, color: i, team: teams ? s.team ?? i % 2 : i, lives, hp: 100, gold, x: null, y: 0, z: null, yaw: 0, pitch: 0.7, hits: 0, shots: 0, good: 0, hurt: 0, found: 0, shield: false }));
   w.place(r); for (const p of w.players) { p.yaw = round(Math.atan2(-p.x, -p.z)); }
   if (w.den) { const s = w.lair(r, 4); if (s) w.chests.push({ ...s, gold: 400 }); }      // there is always something in the cave
@@ -408,9 +410,9 @@ const lull = r => 4 + Math.floor(r() * 4);
 /** And before the twister dies down for a round: three to five. */
 const rest = r => 3 + Math.floor(r() * 3);
 /** What a device that joins needs to build the same match, and the way back. */
-export const pack = w => JSON.parse(JSON.stringify({ n: w.N, free: w.free || undefined, cave: w.den ? 1 : undefined, seed: w.seed, map: w.map, sky: w.sky, edits: w.edits, players: w.players, chests: w.chests, wind: w.wind, kegs: w.kegs.length ? w.kegs : undefined, ...(w.calm || w.blizzard || w.twist ? { calm: w.calm, blizzard: w.blizzard, still: w.twist && w.twist.off ? 1 : undefined } : {}) }));
+export const pack = w => JSON.parse(JSON.stringify({ n: w.N, free: w.free || undefined, endless: w.endless || undefined, cave: w.den ? 1 : undefined, seed: w.seed, map: w.map, sky: w.sky, edits: w.edits, players: w.players, chests: w.chests, wind: w.wind, kegs: w.kegs.length ? w.kegs : undefined, ...(w.calm || w.blizzard || w.twist ? { calm: w.calm, blizzard: w.blizzard, still: w.twist && w.twist.off ? 1 : undefined } : {}) }));
 export function unpack(d) {
-  const w = new World(d.seed, d.map, d.sky); w.free = !!d.free;
+  const w = new World(d.seed, d.map, d.sky); w.free = !!d.free; w.endless = !!d.endless;
   if (((w.N > 161 || d.n) && d.n !== w.N) || (w.den && !d.cave)) {      // a match from before this map got its present size, or its cave: the same people and gold, on new spots, the same ones on every device
     const r = rng(d.seed ^ 77); w.players = d.players.map(p => ({ ...p, x: null, z: null })); for (const p of w.players) { Object.assign(p, w.spot(r, 50)); const e = w.bed(p); if (e) w.edit(e); p.y = w.at(p.x, p.z); } for (let i = 0; i < d.chests.length; i++) w.chests.push(w.chest(r)); w.wind = d.wind; return w;
   }
@@ -430,7 +432,7 @@ export function fire(w, id, yaw, pitch, power, weaponId, r = Math.random, dry = 
     const flat = !w.over || (e.k !== 'mound' && e.k !== 'column') ? [] : w.up().filter(p => { const s = !p.lost && w.slab(p.x, p.z), f = Math.hypot(p.x - e.x, p.z - e.z) / e.r; return s && f < 1 && p.y < (s.u + s.o) / 2 && e.y < (s.u + s.o) / 2 && p.y + e.d * smooth(1, e.k === 'mound' ? 0 : 0.7, f) > s.u - 2; });      // lifted into the roof of the cave: crushed
     w.edit(e); say('edit', { e }); settle(); for (const p of flat) lose(p, 'crush'); };
   const lose = (p, why) => {
-    if (p.lives <= 0 || p.lost) return; p.lost = true; p.hp = 0; p.shield = false; p.lives--; say('lost', { p: p.id, lives: p.lives, why });
+    if (p.lives <= 0 || p.lost) return; p.lost = true; p.hp = 0; p.shield = false; w.one(p); say('lost', { p: p.id, lives: p.lives, why });
     if (p.team !== me.team) { me.hits++; pay(me, 300, 'sunk'); }
   };
   const harm = (p, n, why = 'hit') => { if (p.lives <= 0 || p.lost) return; n = Math.round(Math.min(n, p.hp)); if (n < 1) return; if (p.shield) { p.shield = false; return say('shield', { p: p.id, on: false }); } p.hp -= n; say('hurt', { p: p.id, n, hp: p.hp }); if (p.team !== me.team) { me.hurt += n; if (!scored) { scored = true; me.good++; } pay(me, n * 2, 'hit'); } if (p.hp <= 0) lose(p, why); };
@@ -528,12 +530,12 @@ export function fire(w, id, yaw, pitch, power, weaponId, r = Math.random, dry = 
  *  High Tide: the sea goes up a step, until it is as high as it gets. */
 export function nature(w, r = Math.random) {
   if (w.map === 'frost' || w.map === 'desert') { if (w.blizzard) { w.blizzard = false; w.calm = lull(r); } else if (--w.calm > 0) return null; else { w.calm = 0; w.blizzard = true; } const ev = [{ t: 0.1, k: 'blizzard', on: w.blizzard }];
-    if (w.blizzard && w.map === 'desert') for (const p of w.up()) { const n = Math.min(SAND, p.hp); p.hp -= n; ev.push({ t: 2, k: 'hurt', p: p.id, n, hp: p.hp }); if (p.hp <= 0) { p.shield = false; p.lives--; if (p.lives > 0) p.down = true; ev.push({ t: 2, k: 'lost', p: p.id, lives: p.lives, why: 'sand' }); } }
+    if (w.blizzard && w.map === 'desert') for (const p of w.up()) { const n = Math.min(SAND, p.hp); p.hp -= n; ev.push({ t: 2, k: 'hurt', p: p.id, n, hp: p.hp }); if (p.hp <= 0) { p.shield = false; w.one(p); if (p.lives > 0) p.down = true; ev.push({ t: 2, k: 'lost', p: p.id, lives: p.lives, why: 'sand' }); } }
     return { by: null, env: w.map, w: 'ball', ev, end: 3.4 }; }
   if (w.twist) { if (w.twist.off) { w.twist.off = false; w.calm = rest(r); } else if (--w.calm > 0) return null; else { w.calm = 0; w.twist.off = true; } w.blow(r); return { by: null, env: 'twister', w: 'ball', ev: [{ t: 0.1, k: 'twister', on: !w.twist.off, wind: w.wind }], end: 3.6 }; }
   if (w.tide) { if (!w.swell()) return null;
     const ev = [], say = (t, k, more) => ev.push({ t, k, ...more }), rise = w.swell(), step = w.tide.step + 1, e = { k: 'tide', step, d: round(-rise) }; w.edit(e); for (const p of w.up()) p.y = round(w.at(p.x, p.z)); say(0.5, 'tide', { rise: rise > 0 ? 1 : 0 }); say(0.5, 'edit', { e }); let end = 4.2;
-    for (const p of w.up()) if (p.y < 0.1) { const t = round(3.1 + r() * 0.6); say(t, 'splash', { x: p.x, y: 0, z: p.z }); p.hp = 0; p.shield = false; p.lives--; if (p.lives > 0) p.down = true; say(t, 'lost', { p: p.id, lives: p.lives, why: 'tide' }); end = 5.4; }
+    for (const p of w.up()) if (p.y < 0.1) { const t = round(3.1 + r() * 0.6); say(t, 'splash', { x: p.x, y: 0, z: p.z }); p.hp = 0; p.shield = false; w.one(p); if (p.lives > 0) p.down = true; say(t, 'lost', { p: p.id, lives: p.lives, why: 'tide' }); end = 5.4; }
     w.chests.forEach((c, i) => { let to = null; if (w.at(c.x, c.z) < 0.3) to = w.chest(r); if (to) { w.chests[i] = to; say(3, 'hide', { i, c: to }); } });
     ev.sort((a, b) => a.t - b.t); return { by: null, env: 'tide', w: 'ball', ev, end };
   }

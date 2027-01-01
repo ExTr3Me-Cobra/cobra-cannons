@@ -74,3 +74,4 @@ Keep it that way when adding something:
 - Faster than real time: `node tests/fast.mjs [matches] [maps]` plays whole matches without a screen, hundreds of times too fast, and finds ones that hang. `node tests/screen.mjs [times] [map]` plays one on the real page with its clock sped up, and compares screen and host after every shot. Use these before waiting for a match in real time.
 - Creative Mode (`room.free`, `w.free`, set by the host in the room): `cost` gives 0 for everything, for bots too.
 - The user wants fast updates: one finished piece at a time goes live, with `sh tools/ship.sh <file with the commit message> <checks>`, which runs the checks for that piece side by side. The full set is for changes that touch everything.
+- Alone in the room a match has no time limit (`alone` in `host.js`). Lives without end (`w.endless`, ∞ in the room) can be picked alone or in Creative Mode, and both begin with them.
