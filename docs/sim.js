@@ -2,6 +2,8 @@
 // The host's device works out every shot here and sends everyone the list of what happened; the others only show it.
 /** A small map. Each World has its own N, SIZE and HALF (the squares of the ground stay as big): use those, these are only for a small one. */
 export const N = 161, SIZE = 128, CELL = SIZE / (N - 1), HALF = SIZE / 2;
+/** The wind on The Maelstrom. true: like a real twister, strongest near it, with a pull toward it and arrows on the little map. false: as it was first, the same everywhere. */
+export const REAL_TWISTER = true;
 export const GRAVITY = 16, SPEED_MIN = 8, SPEED_MAX = 46, STEP = 1 / 60, MAX_PITCH = 1.45, MIN_PITCH = -1.25;
 /** How high the bottom of the sea lies. */
 export const BED = -2.3;
@@ -145,12 +147,12 @@ export class World {
   #ships() {
     const { N, HALF, h, stuff } = this, r = rng(this.seed ^ 4242), fleet = []; this.masts = [];
     for (let n = 0; n < 600 && fleet.length < 13; n++) { const a = r() * 6.283, d = fleet.length ? 30 + Math.sqrt(r()) * 78 : r() * 12, x = Math.sin(a) * d, z = Math.cos(a) * d; if (fleet.every(s => Math.hypot(s.x - x, s.z - z) > 41)) fleet.push({ x, z, a: r() * 6.283, long: 18 + r() * 5, wide: 6.2 + r() * 1.4, roll: (r() - 0.5) * 0.2, lean: (r() - 0.5) * 0.14, gap: r() < 0.4 ? (r() - 0.5) * 0.5 : null, y: 3.3 + r() * 1.6 }); }
-    this.fleet = fleet; this.hold = h.slice();      /* the sea floor under them */ for (const s of fleet) {
+    this.fleet = fleet; this.hold = h.slice();      /* the sea floor under them */ this.sand = h.slice();      /* and the sand that has gathered in them: they are hollow above it */ for (const s of fleet) {
       s.y += Math.max(0, this.at(s.x, s.z)) * 0.7; const sin = Math.sin(s.a), cos = Math.cos(s.a), R = s.long + 1, lo = v => Math.max(0, Math.floor((v - R + HALF) / CELL)), hi = v => Math.min(N - 1, Math.ceil((v + R + HALF) / CELL));
       for (let j = lo(s.z); j <= hi(s.z); j++) for (let i = lo(s.x); i <= hi(s.x); i++) {
         const x = i * CELL - HALF - s.x, z = j * CELL - HALF - s.z, u = (x * sin + z * cos) / s.long, v = x * cos - z * sin; if (Math.abs(u) >= 1) continue; const b = s.wide * (u > 0 ? 1 - u ** 2.4 : 1 - 0.4 * u ** 4), edge = b - Math.abs(v); if (edge < 0) continue;
         if (s.gap != null && Math.abs(u - s.gap + Math.sin(v * 1.7) * 0.03) < 0.1) continue; const half = s.gap != null && u > s.gap ? -1.3 : 0, k = j * N + i;
-        const y = s.y + s.roll * v + s.lean * u * s.long + half + (u < -0.56 ? 2.3 : u > 0.66 ? 1.2 : 0) + (edge < 0.9 ? 0.9 : 0); if (y > h[k]) { h[k] = y; stuff[k] = 2; }
+        const y = s.y + s.roll * v + s.lean * u * s.long + half + (u < -0.56 ? 2.3 : u > 0.66 ? 1.2 : 0) + (edge < 0.9 ? 0.9 : 0); if (y > h[k]) { const deep = smooth(0.7, 3, s.gap == null ? edge : Math.min(edge, (Math.abs(u - s.gap + Math.sin(v * 1.7) * 0.03) - 0.1) * s.long)), fill = Math.max(0.8 + Math.sin(x * 0.5 + s.x) * Math.cos(z * 0.45) * 0.35, Math.min(h[k], y - 2.4)); this.sand[k] = Math.min(y - 0.6, h[k] + (fill - h[k]) * deep); h[k] = y; stuff[k] = 2; }
       }
       for (const u of [-0.28, 0.32]) if (s.gap == null || Math.abs(u - s.gap) > 0.2) this.masts.push({ x: s.x + sin * u * s.long, z: s.z + cos * u * s.long, s: 0.85 + r() * 0.4, turn: s.a, up: true, m: true, tip: (r() - 0.5) * 0.3 });
     }
@@ -206,7 +208,8 @@ export class World {
     for (let j = lo(e.z); j <= hi(e.z); j++) for (let i = lo(e.x); i <= hi(e.x); i++) {
       const x = i * CELL - HALF - e.x, z = j * CELL - HALF - e.z, f = Math.sqrt(x * x + z * z) / e.r; if (f >= 1) continue; const k = j * N + i;
       if (this.over && e.y !== undefined && this.#dig(e, k, f)) continue;
-      if (e.k === 'hole') this.h[k] = Math.max(-5, this.h[k] - e.d * (this.stuff && this.stuff[k] === 2 && this.h[k] > 0.5 ? 1.9 : 1) * (1 - f * f));      /* wood breaks easily */ else if (e.k === 'mound') this.h[k] += e.d * smooth(1, 0, f);
+      if (e.k === 'hole' && this.sand && this.stuff[k] && this.h[k] > this.sand[k] + 0.1) { const y = this.h[k] - e.d * 1.9 * (1 - f * f); if (y < this.deck[k] - 0.5) this.h[k] = this.sand[k]; else if (this.h[k] > this.deck[k]) this.h[k] = Math.max(this.deck[k], y); }      // through the boards, down to the sand in the ship
+      else if (e.k === 'hole') this.h[k] = Math.max(-5, this.h[k] - e.d * (1 - f * f)); else if (e.k === 'mound') this.h[k] += e.d * smooth(1, 0, f);
       else if (e.k === 'column') this.h[k] += e.d * smooth(1, 0.7, f); else this.h[k] += (e.d - this.h[k]) * smooth(1, 0.6, f);
       if ((e.k === 'mound' || e.k === 'column') && f < 0.75) { this.ash[k] = 0; if (this.molten[k]) { this.molten[k] = 0; this.burning--; } }      // earth on top puts it out
       if (e.k !== 'level') this.dirt[k] = Math.max(this.dirt[k], smooth(1, 0.6, f));
@@ -274,7 +277,10 @@ export class World {
   /** How much the sea rises on its next turn (below 0: falls). */
   swell() { const s = this.tide.step; return TIDES[(s + 1) % TIDES.length] - TIDES[s]; }
   /** The wind at this spot. Around the twister it always goes round and round, clockwise seen from above. */
-  windAt(x, z) { const { s } = this.wind; if (!s) return this.wind; const l = Math.sqrt(x * x + z * z) || 1, f = s * Math.min(1, l / 25) / l; return { x: -z * f, z: x * f }; }
+  windAt(x, z) {
+    const { s } = this.wind; if (!s) return this.wind; const l = Math.sqrt(x * x + z * z) || 1; if (!REAL_TWISTER) { const f = s * Math.min(1, l / 25) / l; return { x: -z * f, z: x * f }; }
+    const f = s * Math.min(2, Math.pow(50 / l, 0.7)) / l, pull = 0.12 + 0.4 * smooth(60, 12, l); return { x: -z * f - x * f * pull, z: x * f - z * f * pull };      // stronger the nearer, and a pull toward it
+  }
   blow(r = Math.random) { if (this.twist) { this.wind = { x: 0, z: 0, s: round(1.5 + r() * (this.sky === 'storm' ? 7.5 : 6)) }; return; } const a = r() * 6.283, f = r() * r() * (this.sky === 'storm' ? 7 : 4); this.wind = { x: round(Math.cos(a) * f), z: round(Math.sin(a) * f) }; }
   chest(r = Math.random) { const s = (this.den && r() < CAVE && this.lair(r, 4)) || this.spot(r, 9); return { ...s, gold: 100 * (1 + Math.floor(r() * 4)) }; }
 }
@@ -461,7 +467,10 @@ export function nature(w, r = Math.random) {
 
 /** How the three computers differ. off: how far a shot goes astray at first, learn: how fast that gets less, wild: how many steps beside its mark a shot may
  *  come down at most, blind: how much worse both are when it cannot see its target, arms: how often it takes something better than a cannonball, wall: how often it throws up a hill when someone has it in plain sight. */
-export const BOTS = [{ off: 0.36, learn: 0.08, wild: 18, blind: 1.5, arms: 0.1, wall: 0.06 }, { off: 0.16, learn: 0.4, wild: 9, blind: 1.9, arms: 0.35, wall: 0.1 }, { off: 0.08, learn: 0.5, wild: 6, blind: 2.1, arms: 0.45, wall: 0.14 }];
+/** The computers. see, blind: how many of a hundred shots hit from a middling distance (MIDDLE steps), at someone in sight or behind something. wild: how far off a miss is at most; learn: how fast that gets less. */
+export const BOTS = [{ see: 35, blind: 35, learn: 0.04, wild: 12, arms: 0.1, wall: 0.06 }, { see: 65, blind: 50, learn: 0.1, wild: 8, arms: 0.35, wall: 0.1 }, { see: 93, blind: 68, learn: 0.15, wild: 6, arms: 0.45, wall: 0.14 }], MIDDLE = 55;
+/** How likely a computer hits, 0 to 1: BOTS at a middling distance, more and more as it gets nearer and less and less further away. A blizzard makes it harder too. */
+export function chance(skill, far, blind = false, storm = false) { const c = BOTS[skill][blind ? 'blind' : 'see'] / 100, n = Math.log(c / (1 - c)) + Math.max(-1.7, 1.1 * (1 - far / MIDDLE)) - (storm ? 0.9 : 0); return 1 / (1 + Math.exp(-n)); }
 /** The computer's turn. It looks for a shot that really hurts someone, tries everyone before it gives up, and then misses a little, less every time, but never
  *  wildly and never into the sea when its mark is on land. It may also heal, build a hill in front of itself, get out of the cave or go for treasure. Only when
  *  nothing of all that helps does it pass, with a shot at nothing. skill 0 to 2. */
@@ -516,9 +525,13 @@ export function think(w, id, skill = 1, tries = 0, r = Math.random) {
     best = null; arm = BALL; for (const c of w.chests.filter(c => !w.slab(c.x, c.z) && far(c) > 8).sort((a, b) => far(a) - far(b)).slice(0, 2)) { foe = c; for (const pitch of [0.4, 0.8]) for (let power = 0; power < 0.9; power += 0.06) keep(aim(to(c), pitch, power, arm)); if (best && best.miss < 3) break; best = null; }
   }
   if (!best || best.miss > 25) { const a = pass(); if (a) return a; if (!best) return null; }      // nothing comes near anyone: better to keep the gold
-  // And now not quite as it was meant: a little beside it, as someone would miss. What would go wild, or hurt itself, it does not do.
-  const blind = !w.sees(me, { x: foe.x, z: foe.z, y: foe.y ?? w.at(foe.x, foe.z) }), fog = (w.blizzard ? 2 : 1) * (blind ? bot.blind : 1), g = () => (r() + r() + r() - 1.5) / 1.5, wet = a => w.at(a.x, a.z) < 0 || w.liquid(a.x, a.z) != null, dry = !wet(best); let off = bot.off / (1 + tries * bot.learn * (blind ? 0.35 : 1)) * fog;      /* in a blizzard, or over a hill, it sees no better than you do, and learns less from a miss */
-  for (let n = 0; n < 14; n++, off *= 0.86) { const a = does({ yaw: best.yaw + g() * off, pitch: best.pitch, power: Math.max(0, Math.min(1, best.power + g() * off * 0.7)) }, arm.id), q = fire(w, id, a.yaw, a.pitch, a.power, a.w, r, true); if (q && far(q, best) <= bot.wild * fog && !(dry && wet(q)) && !own(q, arm)) return a; }
+  // And now: a hit or a miss, as good as this one is from here. A hit is not dead center either; a miss lands near, but hurts nobody, and nearer every time.
+  const blind = !w.sees(me, { x: foe.x, z: foe.z, y: foe.y ?? w.at(foe.x, foe.z) }), wet = a => w.at(a.x, a.z) < 0 || w.liquid(a.x, a.z) != null, dry = !wet(best), blast = arm.blast || 4, sure = best.miss < blast * 0.75, hit = r() < chance(skill, far(foe), blind, w.blizzard), g = () => (r() + r() + r() - 1.5) / 1.5;
+  const wild = bot.wild * (blind || w.blizzard ? 1.5 : 1) / (1 + tries * bot.learn) + blast + 2; let off = hit ? 0.03 : 0.5 * wild / Math.max(12, far(foe)), spare = null;
+  for (let n = 0; n < 24; n++) { const a = does({ yaw: best.yaw + g() * off, pitch: best.pitch, power: Math.max(0, Math.min(1, best.power + g() * off * 0.7)) }, arm.id), q = fire(w, id, a.yaw, a.pitch, a.power, a.w, r, true); if (!q || (dry && wet(q)) || own(q, arm)) { off *= 0.9; continue; }
+    if (hit) { if (!sure || Math.hypot(q.x - foe.x, q.z - foe.z, (q.y - (foe.y ?? w.at(foe.x, foe.z))) * 0.8) < blast * 0.75) return a; off *= 0.7; continue; }
+    if (far(q, best) > wild) { off *= 0.85; continue; } spare = a; if (foes.some(p => Math.hypot(p.x - q.x, p.y + 0.8 - q.y, p.z - q.z) < blast + 1.6)) { off *= 1.2; continue; } return a; }
+  if (spare) return spare;
   return does(best, arm.id);
 }
 

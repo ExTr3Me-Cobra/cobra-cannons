@@ -106,6 +106,7 @@ export class Built {
   /** The ground as it is drawn: under what is whole, the land as it was before; where it is broken open, rubble or splinters, and that a little way under the top around it. */
   under(h) {
     const { N, stuff, deck, hold } = this.w, whole = n => Math.abs(h[n] - deck[n]) < 0.12, core = this.core ||= stuff.map((v, n) => { if (!v) return 0; const t = this.thick; for (let b = -t; b <= t; b++) for (let a = -t; a <= t; a++) if (!stuff[n + a + b * N]) return 0; return 1; });
+    const { sand } = this.w; if (sand) return n => stuff[n] && whole(n) ? sand[n] : h[n];      /* a ship is hollow, with sand in it */
     return n => { if (!stuff[n]) return h[n]; if (!whole(n)) return core[n] || h[n] < hold[n] || h[n] > deck[n] ? h[n] : hold[n] + (h[n] - hold[n]) * 0.2;      /* at the face only a little, or it would bulge out */ if (core[n]) for (let b = -3; b <= 3; b++) for (let a = -3; a <= 3; a++) { const m = n + a + b * N; if (stuff[m] && h[m] < deck[m] - 0.12) return deck[n] - 0.3; } return Math.min(hold[n] - 0.05, deck[n] - 0.7); };
   }
   /** After a change to the ground: whatever it touches, without what is gone. Without [e]: all of them. */

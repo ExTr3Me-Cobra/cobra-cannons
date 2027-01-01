@@ -1,8 +1,8 @@
 // Draws the island, the sea, the cannons and the explosions, and shows the list of events the host sends (see sim.js).
 import * as T from './lib/three.js?h=865732442';
-import { Built, mast as rig } from './built.js?v=2701010745';
-import { N, SIZE, CELL, HALF, COLORS, BED, seat, points, muzzle, lowest, rng, INSTANT, weapon, kill, KILL_S } from './sim.js?v=2701010745';
-import { play as sound } from './sound.js?v=2701010745';
+import { Built, mast as rig } from './built.js?v=2701011456';
+import { N, SIZE, CELL, HALF, COLORS, BED, seat, points, muzzle, lowest, rng, INSTANT, weapon, kill, KILL_S, REAL_TWISTER } from './sim.js?v=2701011456';
+import { play as sound } from './sound.js?v=2701011456';
 
 // The three kinds of weather: the sky from top to horizon, the three layers of a cloud, the haze, the light, and the sea (shallow, deep).
 const LOOKS = {
@@ -23,7 +23,7 @@ function snowy(y, up, v, d) {
 function cave(y, v, d) { const l = LAYER[((Math.floor(y * 1.3 + v * 0.6) % 4) + 4) % 4] * 1.3; tone[0] = mix(0.56 + l + v * 0.05, 0.4, d); tone[1] = mix(0.74 + l + v * 0.04, 0.42, d); tone[2] = mix(0.9 + l * 0.6, 0.5, d); return tone; }
 /** The colors of the maps people or the sea had a hand in. k: the spot, y: its height as it was before any tide. */
 function strange(w, k, x, z, y, up, v, d) {
-  const s = w.stuff && !(w.deck && y <= w.hold[k] + 0.01 && w.h[k] > w.hold[k] + 0.3) ? w.stuff[k] : 0, grass = clamp((y - 1 - v * 0.5) / 0.7, 0, 1), rock = clamp((0.8 - up) / 0.12, 0, 1); let r, g, b;
+  const s = w.stuff && !(w.sand && y < w.deck[k] - 0.5) && !(w.deck && y <= w.hold[k] + 0.01 && w.h[k] > w.hold[k] + 0.3) ? w.stuff[k] : 0, grass = clamp((y - 1 - v * 0.5) / 0.7, 0, 1), rock = clamp((0.8 - up) / 0.12, 0, 1); let r, g, b;
   if (s === 1) { const c = -0.16 + ((Math.floor(y * 1.3) + Math.floor((x + z) * 0.55 + (Math.floor(y * 1.3) % 2) * 0.5)) % 2 ? 0.05 : -0.03) + v * 0.05; r = 0.63 + c; g = 0.6 + c; b = 0.57 + c; }
   else if (s === 2 && w.deck) { const c = Math.sin(x * 2.3 + z * 1.1) * 0.05 + v * 0.07; r = 0.27 + c; g = 0.18 + c * 0.8; b = 0.12 + c * 0.6; d *= 0.3; }      // the splintered inside of a ship
   else if (s === 2) { const c = (Math.floor(x * 0.9 + z * 0.5) % 2 ? 0.05 : -0.03) + v * 0.06, old = clamp((1.2 - y) / 1.5, 0, 1); r = mix(0.56 + c, 0.34, old); g = mix(0.4 + c, 0.38, old); b = mix(0.27 + c, 0.24, old); }
@@ -31,6 +31,7 @@ function strange(w, k, x, z, y, up, v, d) {
   else if (w.map === 'wreck') { const weed = clamp((Math.sin(x * 0.21 + 2) * Math.cos(z * 0.17) - 0.25) * 2, 0, 0.6) * clamp((3 - y) / 2, 0, 1); r = mix(0.84 + v * 0.03, 0.42, weed); g = mix(0.77 + v * 0.03, 0.5, weed); b = mix(0.58, 0.28, weed); const t = clamp((y - 4.4) / 1, 0, 0.8); r = mix(r, 0.5, t); g = mix(g, 0.62, t); b = mix(b, 0.3, t); }
   else if (w.map === 'twister') { r = mix(0.55, 0.28 + v * 0.05, grass); g = mix(0.54, 0.5 + v * 0.05, grass); b = mix(0.5, 0.3, grass); r = mix(r, 0.3 + v * 0.04, rock); g = mix(g, 0.3 + v * 0.04, rock); b = mix(b, 0.35 + v * 0.03, rock); }
   else { const yard = w.kegs.length && clamp((33 - Math.hypot(Math.abs(x) - 48, z)) / 6, 0, 1) || clamp((20 - Math.hypot(x, z)) / 5, 0, 1); r = mix(0.9, 0.44 + v * 0.06, grass); g = mix(0.78, 0.62 + v * 0.04, grass); b = mix(0.5, 0.22, grass); r = mix(r, 0.7, yard); g = mix(g, 0.6, yard); b = mix(b, 0.42, yard); r = mix(r, 0.5, rock); g = mix(g, 0.43, rock); b = mix(b, 0.35, rock); }
+  if (w.sand && !s) { const wet = d * (y < w.hold[k] + 0.05 || !w.stuff[k] ? 0.8 : 0.3); tone[0] = mix(r, 0.68, wet); tone[1] = mix(g, 0.58, wet); tone[2] = mix(b, 0.41, wet); if (w.stuff[k] && y < w.deck[k] - 0.5) { const low = 0.55 + 0.25 * clamp((w.sand[k] - y) * 0.5, 0, 1); tone[0] *= low; tone[1] *= low; tone[2] *= low; } return tone; }      // below the sand there is more of it
   const dug = s ? d * 0.6 : d; tone[0] = mix(r, s === 1 ? 0.35 : 0.4, dug); tone[1] = mix(g, s === 1 ? 0.33 : 0.28, dug); tone[2] = mix(b, s === 1 ? 0.32 : 0.17, dug); return tone;
 }
 export class View {
@@ -471,6 +472,9 @@ export class View {
     const w = this.w; if (!w) return; const { N, SIZE, HALF } = w, desert = w.map === 'desert', frost = w.map === 'frost', odd = ODD.has(w.map), g = canvas.getContext('2d'), S = canvas.width, at = v => (v + HALF) / SIZE * S;
     if (this.mapOld || !this.mapPic) { this.mapOld = false; const M = (N - 1) / 2; this.mapPic = paint(M, M, g => { const d = g.createImageData(M, M); for (let j = 0; j < M; j++) for (let i = 0; i < M; i++) { const n = j * 2 * N + i * 2, y = w.roof && w.roof[n] ? w.over[n] : w.h[n], k = (j * M + i) * 4, s = Math.floor(clamp(y, 0, 14) / 2) * 7; const lava = w.lava && y < w.lava.y && ((i * 2 * CELL - HALF) ** 2 + (j * 2 * CELL - HALF) ** 2) < w.lava.r ** 2, c = lava || (y > 0 && w.molten[Math.floor(j * 2) * N + Math.floor(i * 2)]) ? [255, 98, 24] : w.ash[Math.floor(j * 2) * N + Math.floor(i * 2)] > 0.5 && y > 0 ? [62, 54, 58] : y < -1.5 ? [38, 116, 176] : y < 0 ? [72, 170, 200] : odd ? (w.stuff && w.stuff[n] ? w.stuff[n] === 1 ? [188, 182, 176] : [134, 88, 50] : w.map === 'twister' ? [70 + s, 118 + s, 84 + s] : w.map === 'fort' ? [96 + s, 142 + s, 72 + s * 0.6] : w.map === 'tide' ? y + w.sunk > 4.6 ? [104, 160, 70] : y + w.sunk > 3.2 ? [238, 212, 146] : [212, 184, 126] : [226 + s * 0.3, 206, 152]) : frost ? w.ice[Math.floor(j * 2) * N + Math.floor(i * 2)] ? [140, 205, 236] : y < 1.3 ? [150, 160, 175] : y > 30 ? [255, 255, 255] : y > 12 ? [176, 188, 208] : [214 + s, 226 + s, 240] : y < 1.3 ? [240, 214, 150] : desert ? Math.hypot(i * 2 * CELL - HALF, j * 2 * CELL - HALF) < 26 ? [104, 160, 62] : y > 9.5 ? [196, 120, 76] : [238 - s * 0.5, 196 - s, 118 - s] : [70 + s, 140 + s, 60 + s * 0.6]; d.data.set([...c, 255], k); } g.putImageData(d, 0, 0); }); }
     g.imageSmoothingEnabled = true; g.drawImage(this.mapPic, 0, 0, S, S); g.lineCap = 'round';
+    if (w.twist && REAL_TWISTER) {      // the wind: arrows that go round with it, longer where it blows harder
+      for (const [R, n] of [[34, 4], [78, 7], [126, 10]]) for (let i = 0; i < n; i++) { const a = i / n * 6.283 + this.time * 9 / R, X = Math.cos(a) * R, Z = Math.sin(a) * R, v = w.windAt(X, Z), f = Math.hypot(v.x, v.z), l = S * (0.035 + Math.min(0.11, f * 0.011)), ux = v.x / f, uz = v.z / f, x = at(X) + ux * l / 2, z = at(Z) + uz * l / 2, q = S * 0.028; if (!f) continue; for (const [c, b] of [['#1b2136', 0.034], ['#fff', 0.015]]) { g.strokeStyle = c; g.lineWidth = S * b; g.beginPath(); g.moveTo(x - ux * l, z - uz * l); g.lineTo(x, z); g.moveTo(x - (ux - uz * 0.8) * q, z - (uz + ux * 0.8) * q); g.lineTo(x, z); g.lineTo(x - (ux + uz * 0.8) * q, z - (uz - ux * 0.8) * q); g.stroke(); } }
+    }
     for (const t of w.chests) { const x = at(t.x), z = at(t.z), q = S * 0.022; g.strokeStyle = '#d8262c'; g.lineWidth = S * 0.016; g.beginPath(); g.moveTo(x - q, z - q); g.lineTo(x + q, z + q); g.moveTo(x + q, z - q); g.lineTo(x - q, z + q); g.stroke(); }
     if (this.flagged && !this.run) { const x = at(this.flagged.x), z = at(this.flagged.z), a = S * 0.03; g.fillStyle = '#ffd23e'; g.strokeStyle = '#1b2136'; g.lineWidth = S * 0.012; g.beginPath(); g.moveTo(x, z); g.lineTo(x, z - a * 3); g.lineTo(x + a * 2.2, z - a * 2); g.lineTo(x, z - a); g.stroke(); g.fill(); }
     for (const p of w.players) if (p.lives > 0 && p.hp > 0 && (this.veil < 0.5 || p.id === self)) { const c = this.cannons.get(p.id), x = at(c.x), z = at(c.z); if (p.id === mine) { g.strokeStyle = 'rgba(255,255,255,.85)'; g.lineWidth = S * 0.014; g.beginPath(); g.moveTo(x, z); const [a, b] = this.#way(c); g.lineTo(x + a * S * 0.2, z + b * S * 0.2); g.stroke(); } g.fillStyle = COLORS[p.color]; g.strokeStyle = '#fff'; g.lineWidth = S * 0.012; g.beginPath(); g.arc(x, z, S * 0.034, 0, 7); g.fill(); g.stroke(); }

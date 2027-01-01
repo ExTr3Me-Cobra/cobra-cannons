@@ -1,7 +1,7 @@
 // The slot machine for whoever is watching. The host's device draws the symbols and does the sums (spin and pays in sim.js); every screen only shows them.
 // It is played with the gold of the match and nothing else.
-import { SYMBOLS, tier } from './sim.js?v=2701010745';
-import { play as sound } from './sound.js?v=2701010745';
+import { SYMBOLS, tier } from './sim.js?v=2701011456';
+import { play as sound } from './sound.js?v=2701011456';
 const PICS = [      // in the order of SYMBOLS
   '<path d="M14 50c-8-4-6-13 3-13h17c7 0 7-8 0-9-8-1-13-5-13-12C21 7 28 3 35 3c9 0 15 6 15 13 0 5-3 8-7 9 9 2 13 7 13 13 0 9-8 13-17 13Z" fill="#37c65a"/><path d="M26 15h6M40 15h6" stroke-width="4"/><path d="M36 23v8m0 0-4 5m4-5 4 5" stroke="#ff3d2e" stroke-width="2.500" fill="none"/>',
   '<path d="m7 41 46 14M53 41 7 55" stroke="#1b2136" stroke-width="9" stroke-linecap="round"/><path d="m7 41 46 14M53 41 7 55" stroke="#f4ecd8" stroke-width="6" stroke-linecap="round"/><path d="M15 25c0-22 30-22 30 0 0 8-2 11-5 13v8H20v-8c-3-2-5-5-5-13Z" fill="#fffaf0"/><path d="M4 21C14 19 13 4 30 4s16 15 26 17c-8 6-44 6-52 0Z" fill="#2b3350"/><circle cx="23.500" cy="30" r="4" fill="#1b2136"/><path d="M33 28h9v5c-2 3-7 3-9 0Z" fill="#1b2136"/><path d="M26 41v5m4-5v5m4-5v5" fill="none"/><circle cx="30" cy="13" r="3.500" fill="#ffc52e"/>',
@@ -10,7 +10,22 @@ const PICS = [      // in the order of SYMBOLS
   '<path d="M30 16v38M18 25h24M7 36c2 12 12 18 23 18s21-6 23-18" fill="none" stroke="#1b2136" stroke-width="9" stroke-linecap="round"/><circle cx="30" cy="10" r="6" fill="none" stroke="#1b2136" stroke-width="8"/><path d="M30 16v38M18 25h24M7 36c2 12 12 18 23 18s21-6 23-18" fill="none" stroke="#6f8fc0" stroke-width="5.500" stroke-linecap="round"/><circle cx="30" cy="10" r="6" fill="none" stroke="#6f8fc0" stroke-width="4.500"/>',
   '<g id="c"><path d="M6 5c20 4 32 16 37 33l-6 4C30 27 19 16 6 5Z" fill="#dfe6f5"/><path d="m32 45 13-11c4 4 3 9-1 11s-9 3-12 0Z" fill="#ffc52e"/><path d="m43 43 9 10" stroke="#1b2136" stroke-width="7" stroke-linecap="round"/><path d="m43 43 9 10" stroke="#a8652c" stroke-width="4" stroke-linecap="round"/></g>'];
 PICS[5] = PICS[5].replace(' id="c"', '') + PICS[5].replace(' id="c"', ' transform="matrix(-1 0 0 1 60 0)"');      // two cutlasses, crossed
-const pic = i => `<svg viewBox="0 0 60 60" aria-hidden="true"><g stroke="#1b2136" stroke-width="1.500" stroke-linejoin="round">${PICS[i]}</g></svg>`;
+const ART = PICS.map(p => { const i = new Image(); i.src = 'data:image/svg+xml,' + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="240" height="240" viewBox="0 0 60 60"><g stroke="#1b2136" stroke-width="1.500" stroke-linejoin="round">${p}</g></svg>`); return i; });
+/** One reel, painted anew for every picture of the screen: a strip that slides along as an element of the page went blank on real phones. at: which symbol is in the middle; it only grows. */
+class Reel {
+  constructor(box, first, own) { this.box = box; this.own = own; /* its own order of symbols */ this.c = document.createElement('canvas'); box.append(this.c); this.at = 0; this.set = new Map([[0, first]]); this.speed = 0; this.to = null; }
+  is(n) { return this.set.get(n) ?? (((n * 5 + this.own * 2 + (n % 3 ? 0 : this.own)) % 6) + 6) % 6; }
+  spin() { this.to = null; this.speed = 15; const n = Math.round(this.at); this.set = new Map([[n, this.is(n)]]); }
+  /** Rolls on past a few more, slower and slower, and stops on [s]. */
+  stop(s) { this.from = this.at; this.to = Math.ceil(this.at) + 5; this.t = 0; this.speed = 0; this.set.set(this.to, s); }
+  draw(dt, hit) {
+    if (this.speed) this.at += this.speed * dt; else if (this.to != null) { this.t = Math.min(1, this.t + dt / 0.8); const u = 1 - this.t; this.at = this.from + (this.to - this.from) * (1 - u * u * u + Math.sin(this.t * 3.1416) * 0.03 * this.t); if (this.t >= 1) { this.at = this.to; this.to = null; } }
+    const { c, box } = this, d = Math.min(3, devicePixelRatio || 1), w = box.clientWidth, h = box.clientHeight, W = Math.round(w * d), H = Math.round(h * d); if (!W || !H) return; if (c.width !== W || c.height !== H) { c.width = W; c.height = H; }
+    const g = c.getContext('2d'); g.setTransform(d, 0, 0, d, 0, 0); g.globalAlpha = 1; g.fillStyle = '#fffaf0'; g.fillRect(0, 0, w, h); const mid = Math.round(this.at);
+    for (let n = mid - 2; n <= mid + 2; n++) { const i = ART[this.is(n)]; if (!i.complete || !i.naturalWidth) continue; const z = w * 0.82 * (hit && n === mid ? 1.06 + 0.07 * Math.sin(performance.now() / 50) : 1), y = h / 2 + (this.at - n) * w - z / 2; if (y > h || y < -z) continue; for (const o of this.speed ? [-0.12, 0, 0.12] : [0]) { g.globalAlpha = this.speed ? 0.45 : 1; g.drawImage(i, (w - z) / 2, y + o * w, z, z); } }
+    g.globalAlpha = 1; const s = g.createLinearGradient(0, 0, 0, h); for (const [a, b] of [[0, 0.72], [0.3, 0], [0.7, 0], [1, 0.72]]) s.addColorStop(a, `rgba(20,10,30,${b})`); g.fillStyle = s; g.fillRect(0, 0, w, h);
+  }
+}
 const $ = id => document.getElementById(id);
 /** The game's own gold coins, flying over everything: [n] of them from a spot, or falling from the top as rain. Some of them go to the gold counter. */
 const coins = (() => {
@@ -39,12 +54,15 @@ const coins = (() => {
 const SHOWS = [null, null, ['Winner!', 16], ['Big win!', 42], ['Huge win!', 80], ['Jackpot!', 130]];
 /** [gold]: how much the player has now. [bet]: asks the host for a spin. [shown]: the reels have stopped, so the gold may be shown. */
 export function machine({ gold, bet, shown }) {
-  let open = false, part = 0.25, busy = false, began = 0, due = [], lastGold = -1; const reels = [...$('reels').children], any = () => Math.floor(Math.random() * 6);
+  let open = false, part = 0.25, busy = false, began = 0, due = [], lastGold = -1; const reels = [...$('reels').children], rolls = reels.map((r, i) => new Reel(r, [0, 2, 1][i], i)); let seen = 0;
+  /** The reels are as big as the room that is left for them, whatever the phone. */
+  const fit = () => { const cab = $('cab'), box = $('reels'); if (innerWidth > innerHeight && innerHeight <= 480) { cab.style.removeProperty('--s'); return; } const s = getComputedStyle(cab), n = v => parseFloat(v) || 0, tall = n(s.getPropertyValue('--w')) || 1.85, rest = [...cab.children].filter(e => e !== box && !e.hidden && getComputedStyle(e).position !== 'absolute').reduce((a, e) => a + e.offsetHeight + n(getComputedStyle(e).marginTop) + n(s.rowGap), 0), high = cab.clientHeight - n(s.paddingTop) - n(s.paddingBottom) - rest - 30, wide = cab.clientWidth - n(s.paddingLeft) - n(s.paddingRight) - 38; cab.style.setProperty('--s', Math.floor(Math.max(34, Math.min(92, wide / 3, high / tall))) + 'px'); };
+  addEventListener('resize', () => { if (open) fit(); });
   const stake = () => { const g = gold(); return part >= 1 ? g : Math.max(Math.min(10, g), Math.round(g * part / 10) * 10); };
   const label = () => { const g = gold(), n = stake(); $('stake').value = Math.round(part * 1000); $('lever').setAttribute('aria-disabled', busy || g < 1); $('bet').textContent = 'BET ' + n; $('stakeAll').setAttribute('aria-pressed', part >= 1); lastGold = g; };
   const later = (ms, f) => due.push(setTimeout(f, ms)), calm = () => { due.forEach(clearTimeout); due = []; };
-  const stop = (i, s) => { const r = reels[i]; r.classList.remove('turning'); r.firstChild.innerHTML = [any(), s, any(), any(), any(), any(), any(), any()].map(pic).join(''); void r.offsetWidth; r.classList.add('landed'); r.dataset.is = SYMBOLS[s][0]; if (began && open) later(560, () => sound.tick()); };      // rolls on past a few more, slower and slower, and stops on [s]
-  reels.forEach((r, i) => { r.append(document.createElement('div')); stop(i, [0, 2, 1][i]); });
+  const stop = (i, s) => { const r = reels[i]; r.classList.remove('turning'); rolls[i].stop(s); r.classList.add('landed'); r.dataset.is = SYMBOLS[s][0]; if (began && open) later(560, () => sound.tick()); };
+  reels.forEach((r, i) => stop(i, [0, 2, 1][i]));
   const say = (t, win = false) => { $('luck').textContent = t; $('slots').classList.toggle('won', win); };
   let after = []; const clear = () => { after.forEach(clearTimeout); after = []; $('slots').dataset.show = ''; $('prize').hidden = true; for (const r of reels) r.classList.remove('hit', 'tease'); };
   const celebrate = m => {
@@ -68,12 +86,12 @@ export function machine({ gold, bet, shown }) {
   const let_go = ev => { if (!pull || ev.pointerId !== pull.id) return; if (!pull.done && !busy) { say(gold() < 1 ? 'No gold left.' : 'Pull it all the way down!'); crank.classList.add('hint'); } pull = null; swing(); }; for (const t of ['pointerup', 'pointercancel', 'lostpointercapture']) crank.addEventListener(t, let_go);
   crank.onclick = ev => { if (ev.detail === 0 && !busy) { go(); put(1); swing(); } };      // from the keyboard
   const over = () => { busy = false; calm(); label(); };
-  const go = () => { const n = stake(); if (busy || n < 1) return; busy = true; clear(); began = performance.now(); say('Good luck!'); label(); sound.clang(); if (navigator.vibrate) try { navigator.vibrate(25); } catch (e) {} for (const r of reels) { r.classList.remove('landed'); r.firstChild.innerHTML = [0, 1, 2, 3, 4, 5, 0, 1, 2].map(i => pic((i * 5 + 2) % 6)).join(''); r.classList.add('turning'); } bet(n);
+  const go = () => { const n = stake(); if (busy || n < 1) return; busy = true; clear(); began = performance.now(); say('Good luck!'); label(); sound.clang(); if (navigator.vibrate) try { navigator.vibrate(25); } catch (e) {} reels.forEach((r, i) => { r.classList.remove('landed'); r.classList.add('turning'); rolls[i].spin(); }); bet(n);
     later(6000, () => { reels.forEach((r, i) => stop(i, [0, 2, 1][i])); say('No answer. Nothing was bet.'); shown(); over(); }); };
   return {
     /** Each picture: [can] is whether the player is watching right now, [live] whether a match is on the screen. An open machine stays until the player closes it, also on the own turn. */
-    frame(can, live) { if (!live && open) this.toggle(false); const see = can || open; if ($('gamble').hidden === see) $('gamble').hidden = !see; if (open && !busy && gold() !== lastGold) label(); },
-    toggle(on = !open) { open = on; if (!on) clear(); document.body.classList.toggle('bets', on); $('slots').inert = !on; $('gamble').setAttribute('aria-expanded', on); $('gamble').querySelector('span').textContent = on ? 'Close' : 'Gamble'; if (on) { if (!busy) { say('Pull the crank!'); crank.classList.add('hint'); } label(); } },
+    frame(can, live) { const now = performance.now(), dt = Math.min(0.5, (now - seen) / 1000); seen = now; if (open || $('slots').getBoundingClientRect().top < innerHeight) rolls.forEach((r, i) => r.draw(dt, reels[i].classList.contains('hit'))); if (!live && open) this.toggle(false); const see = can || open; if ($('gamble').hidden === see) $('gamble').hidden = !see; if (open && !busy && gold() !== lastGold) label(); },
+    toggle(on = !open) { open = on; if (!on) clear(); document.body.classList.toggle('bets', on); $('slots').inert = !on; $('gamble').setAttribute('aria-expanded', on); $('gamble').querySelector('span').textContent = on ? 'Close' : 'Gamble'; if (on) { fit(); if (!busy) { say('Pull the crank!'); crank.classList.add('hint'); } label(); } },
     celebrate, get coins() { return coins.n; }, get open() { return open; }, get busy() { return busy; },
     /** What the host drew. */
     result(m) { calm(); if (!m.r) { reels.forEach((r, i) => stop(i, [0, 2, 1][i])); say('That bet did not count.'); shown(); return over(); }
