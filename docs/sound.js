@@ -1,8 +1,8 @@
 // Every sound but the song is made here, so there are no other sound files. Nothing plays before the first tap: browsers do not allow it.
-import { note } from './diag.js?v=2701010519';
+import { note } from './diag.js?v=2701010528';
 // Songs (tools/song.js): one for the menu and one for each map, loaded when needed. Each file holds half a second of itself before and after one
 // full round, so the jump back is never heard. Here: the seconds of one round.
-export const ROUNDS = { menu: 69.888, cove: 47.52, twins: 51.2, ring: 53.76, isles: 55.2, ridge: 51.2, volcano: 52.8, desert: 60.8 }; const LEAD = 0.5;
+export const ROUNDS = { menu: 69.888, cove: 47.52, twins: 51.2, ring: 53.76, isles: 55.2, ridge: 51.2, volcano: 52.8, desert: 60.8, frost: 57.6 }; const LEAD = 0.5;
 let startAt = 0, startName = '', began = 0, want = 'menu', playing = '', heard = -1, heardAt = 0, song = null, songName = '', ctx = null, tune = null, tuneOut = null, calm = false, making = false, out = null, hiss = null;
 export let muted = false; try { muted = localStorage.cannonMute === '1'; } catch (e) {}
 export function setMuted(on) { muted = on; try { localStorage.cannonMute = on ? '1' : ''; } catch (e) {} if (out) out.gain.value = on ? 0 : 0.7; }

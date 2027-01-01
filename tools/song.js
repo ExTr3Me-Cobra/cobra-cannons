@@ -39,7 +39,11 @@ export const SONGS = {
   desert: { title: 'Sidewinder', beat: 8, e: 0.19, style: 'hand', parts: {
     A: ['E5:2 F5:1 E5:1 D5:1 C5:1 B4:2', 'C5:1 B4:1 A4:1 G#4:1 A4:1 B4:1 G#4:2', 'A4:2 C5:1 E5:1 F5:2 E5:1 D5:1', 'E5:6 r:2', 'G#5:2 A5:1 G#5:1 F5:1 E5:1 F5:2', 'E5:1 F5:1 E5:1 D5:1 C5:2 D5:2', 'D5:1 C5:1 B4:1 A4:1 G#4:1 A4:1 F4:2', 'E4:6 r:2'],
     B: ['B5:3 C6:1 B5:2 G#5:2', 'A5:1 B5:1 A5:1 G#5:1 F5:4', 'G#5:2 F5:1 E5:1 D5:1 E5:1 F5:1 D5:1', 'E5:6 r:2', 'A5:2 E5:1 C5:1 A4:2 C5:1 E5:1', 'F5:2 A5:1 G#5:1 F5:2 E5:1 D5:1', 'C5:1 D5:1 E5:1 D5:1 C5:1 B4:1 G#4:2', 'E5:6 r:2'] },
-    chords: { A: 'E E Am E F Am/F F E', B: 'E Dm E/Dm E Am F Am/E E' }, form: [['A', 'bell reed'], ['A', 'whistle box'], ['B', 'reed whistle'], ['B', 'choir bell', 'calm'], ['A', 'box reed']] } };
+    chords: { A: 'E E Am E F Am/F F E', B: 'E Dm E/Dm E Am F Am/E E' }, form: [['A', 'bell reed'], ['A', 'whistle box'], ['B', 'reed whistle'], ['B', 'choir bell', 'calm'], ['A', 'box reed']] },
+  frost: { title: 'Frostfang', beat: 6, e: 0.24, style: 'waltz', parts: {
+    A: ['B4:2 E5:2 F#5:2', 'G5:3 F#5:1 E5:2', 'D5:2 F#5:2 A5:2', 'G5:4 r:2', 'E5:2 G5:2 C6:2', 'B5:3 A5:1 G5:2', 'F#5:2 D#5:2 B4:2', 'E5:5 r:1'],
+    B: ['B5:3 C6:1 B5:2', 'A5:2 F#5:2 D5:2', 'G5:3 A5:1 B5:2', 'E5:4 r:2', 'C5:2 E5:2 A5:2', 'G5:2 F#5:2 E5:2', 'D#5:2 F#5:2 A5:2', 'B5:4 r:2'] },
+    chords: { A: 'Em Em D G C Em B Em', B: 'G D G Em Am C B B' }, form: [['A', 'bell', 'calm'], ['A', 'bell choir'], ['B', 'whistle bell'], ['B', 'horn choir bell'], ['A', 'box bell']] } };
 // What goes on under the tune, in eighths from the start of the bar: bass notes, plucked chords, and drums (when, how loud; lo: big drum, mid: hand or snare, hi: shaker).
 const STYLES = {
   jig: { bass: [0, 3], pluck: [1, 2, 4, 5], lo: [[0, 0.5], [3, 0.28]], mid: [[3, 0.16]], hi: [2, 5], fill: [3, 4, 4.5, 5, 5.5] },

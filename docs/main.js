@@ -1,15 +1,15 @@
 // The screens, the controls, and what each device does with what the host tells it.
-import { machine } from './slots.js?v=2701010519';
-import { WEAPONS, INSTANT, weapon, MAPS, MEDIUM, SKIES, COLORS, GUIDES, path, newMatch, unpack, MAX_PITCH, lowest, points } from './sim.js?v=2701010519';
-import { note, pic, vitals, send as sendLog, on as logOn, setOn as setLog, BUILD } from './diag.js?v=2701010519';
-import { keepAwake, awakeState } from './awake.js?v=2701010519';
-import { freshen, newer, fetched, moveTo, settled, carry, carried } from './update.js?v=2701010519';
-import { View } from './view.js?v=2701010519';
-import { Host } from './host.js?v=2701010519';
-import { isPrivate, roomName, opens, HostRoom, joinRoom, takeLink, openRooms, sweepLeft, signIn, signedIn, who, invite, hasKey, canOnline, device, VERSION } from './net.js?v=2701010519';
-import { skinStart } from './skin.js?v=2701010519';
-import { fill, inApp, ios, needsHome, addHome, keepInvite, keptInvite } from './home.js?v=2701010519';
-import { play as sound, wake, muted, setMuted, music, setMusic, theme, inMatch, tuneState } from './sound.js?v=2701010519';
+import { machine } from './slots.js?v=2701010528';
+import { WEAPONS, INSTANT, weapon, MAPS, MEDIUM, LARGE, SKIES, COLORS, GUIDES, path, newMatch, unpack, MAX_PITCH, lowest, points } from './sim.js?v=2701010528';
+import { note, pic, vitals, send as sendLog, on as logOn, setOn as setLog, BUILD } from './diag.js?v=2701010528';
+import { keepAwake, awakeState } from './awake.js?v=2701010528';
+import { freshen, newer, fetched, moveTo, settled, carry, carried } from './update.js?v=2701010528';
+import { View } from './view.js?v=2701010528';
+import { Host } from './host.js?v=2701010528';
+import { isPrivate, roomName, opens, HostRoom, joinRoom, takeLink, openRooms, sweepLeft, signIn, signedIn, who, invite, hasKey, canOnline, device, VERSION } from './net.js?v=2701010528';
+import { skinStart } from './skin.js?v=2701010528';
+import { fill, inApp, ios, needsHome, addHome, keepInvite, keptInvite } from './home.js?v=2701010528';
+import { play as sound, wake, muted, setMuted, music, setMusic, theme, inMatch, tuneState } from './sound.js?v=2701010528';
 
 const $ = id => document.getElementById(id), el = (tag, text, cls) => { const e = document.createElement(tag); if (text != null) e.textContent = text; if (cls) e.className = cls; return e; };
 const SCREENS = ['home', 'menu', 'sign', 'online', 'list', 'lobby', 'hud', 'over', 'ask'], show = id => { for (const s of SCREENS) $(s).hidden = s !== id; $('arms').hidden = $('locked').hidden = true; };
@@ -124,7 +124,7 @@ const peek = on => { $('lobby').classList.toggle('peek', on); $('eye').setAttrib
 $('eye').onclick = () => peek(!$('lobby').classList.contains('peek'));
 /** The maps, by size: three buttons that each open a list below them. Closed to begin with; the one the chosen map is in shows its name. */
 let size = '';
-const SIZES = [['small', 'Small', ([id]) => !MEDIUM[id]], ['medium', 'Medium', ([id]) => MEDIUM[id]], ['large', 'Large', () => false]];
+const SIZES = [['small', 'Small', ([id]) => !MEDIUM[id] && !LARGE[id]], ['medium', 'Medium', ([id]) => MEDIUM[id]], ['large', 'Large', ([id]) => LARGE[id]]];
 function sizes(r) {
   $('oSizes').replaceChildren(...SIZES.map(([id, name, fits]) => { const maps = MAPS.filter(fits), on = maps.find(([m]) => m === r.map), b = el('button'); b.append(el('span', name + (maps.length ? size === id ? ' ▴' : ' ▾' : '')), el('small', on ? on[1] : maps.length ? maps.length + (maps.length > 1 ? ' maps' : ' map') : 'None yet')); b.setAttribute('aria-pressed', !!on); b.setAttribute('aria-expanded', size === id); b.setAttribute('aria-controls', 'oMap'); b.disabled = !maps.length; b.onclick = () => { size = size === id ? '' : id; sizes(r); }; return b; }));
   const now = SIZES.find(([id]) => id === size); $('oMap').hidden = !now; if (now) picks('oMap', MAPS.filter(now[2]), r.map, v => { r.map = v; keep('cannonMap', v); size = ''; });
