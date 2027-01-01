@@ -1,5 +1,5 @@
 // Every sound but the song is made here, so there are no other sound files. Nothing plays before the first tap: browsers do not allow it.
-import { note } from './diag.js?v=2701012051';
+import { note } from './diag.js?v=2701012054';
 // Songs (tools/song.js): one for the menu and one for each map, loaded when needed. Each file holds half a second of itself before and after one
 // full round, so the jump back is never heard. Here: the seconds of one round.
 export const ROUNDS = { menu: 69.888, cove: 47.52, twins: 51.2, ring: 53.76, isles: 55.2, ridge: 51.2, volcano: 52.8, desert: 60.8, frost: 57.6, tide: 48, wreck: 57.6, fort: 57.6, twister: 66.304, trench: 104.34782608695653, glitch: 576 / 7 }; const LEAD = 0.5;
@@ -58,7 +58,27 @@ function noise(long, loud, from, to, kind = 'lowpass') { if (!ctx || muted) retu
 function tone(from, to, long, loud, shape = 'sine', wait = 0) { if (!ctx || muted) return; const o = ctx.createOscillator(), g = ctx.createGain(), t = ctx.currentTime + wait; o.type = shape; o.frequency.setValueAtTime(from, t); o.frequency.exponentialRampToValueAtTime(to, t + long); g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(loud, t + 0.01); g.gain.exponentialRampToValueAtTime(0.001, t + long); o.connect(g); g.connect(into || out); o.start(t); o.stop(t + long + 0.02); }
 /** Where sounds go while the battle makes one: a place to the left or right, quieter than the match itself. */
 let into = null, places = null; function war(v, make) { if (v < 0.04 || !ctx || muted || document.hidden) return; if (!places || places.ctx !== ctx) { places = { ctx, l: [-0.8, -0.4, 0, 0.4, 0.8].map(p => { const g = ctx.createGain(); g.connect(out); if (!ctx.createStereoPanner) return g; const s = ctx.createStereoPanner(); s.pan.value = p; s.connect(g); return { in: s, g }; }) }; } const q = places.l[Math.round(((war.to || 0) + 0.8) / 0.4)] || places.l[2]; (q.g || q).gain.value = calm ? 0.62 : 0.12; into = q.in || q; try { make(); } finally { into = null; } }
+/** The Terrain Laser: one sound that winds up, holds for as long as it burns, and winds down. */
+let held = null;
+function humOn(hit) {
+  if (held && held.c !== ctx) { clearTimeout(held.dog); held = null; } if (!ctx) return;
+  if (!held) {
+    const c = ctx, t = c.currentTime, all = c.createGain(), low = c.createBiquadFilter(), tones = [], srcs = []; all.gain.setValueAtTime(0.0001, t); all.gain.exponentialRampToValueAtTime(0.5, t + 0.18); all.connect(out); low.type = 'lowpass'; low.Q.value = 5; low.frequency.setValueAtTime(220, t); low.frequency.exponentialRampToValueAtTime(1500, t + 0.45); low.connect(all);
+    const osc = (shape, f, loud, to) => { const o = c.createOscillator(), g = c.createGain(); o.type = shape; o.frequency.setValueAtTime(f * 0.3, t); o.frequency.exponentialRampToValueAtTime(f, t + 0.4); g.gain.value = loud; o.connect(g); g.connect(to); o.start(t); tones.push([o, f]); srcs.push(o); };
+    osc('sawtooth', 98, 0.3, low); osc('sawtooth', 98.9, 0.3, low); osc('sawtooth', 147.4, 0.16, low); osc('sine', 49, 0.6, all); osc('triangle', 784, 0.05, all); osc('triangle', 789, 0.05, all);
+    const swing = (f, much, where) => { const o = c.createOscillator(), g = c.createGain(); o.frequency.value = f; g.gain.value = much; o.connect(g); g.connect(where); o.start(t); srcs.push(o); }; swing(7.3, 380, low.frequency); swing(0.9, 260, low.frequency);
+    const s = c.createBufferSource(), band = c.createBiquadFilter(), sizzle = c.createGain(); s.buffer = hiss; s.loop = true; band.type = 'bandpass'; band.frequency.value = 2400; band.Q.value = 0.8; sizzle.gain.setValueAtTime(0.0001, t); s.connect(band); band.connect(sizzle); sizzle.connect(all); s.start(t); srcs.push(s); swing(23, 500, band.frequency);
+    held = { c, all, low, tones, srcs, sizzle, dog: 0 }; noise(0.2, 0.4, 600, 5000, 'bandpass');
+  }
+  held.sizzle.gain.setTargetAtTime(hit ? 0.42 : 0.07, ctx.currentTime, 0.08); clearTimeout(held.dog); held.dog = setTimeout(humOff, 1500);      // (also goes out if nobody says so)
+}
+function humOff() {
+  const q = held; if (!q) return; held = null; clearTimeout(q.dog); const t = q.c.currentTime, set = (p, to, long) => { const v = Math.max(0.0001, p.value); p.cancelScheduledValues(t); p.setValueAtTime(v, t); p.exponentialRampToValueAtTime(to, t + long); };
+  for (const [o, f] of q.tones) set(o.frequency, f * 0.12, 1.15); set(q.low.frequency, 90, 1.1); set(q.sizzle.gain, 0.0001, 0.18); set(q.all.gain, 0.0001, 1.25); for (const s of q.srcs) s.stop(t + 1.3); q.srcs[0].onended = () => q.all.disconnect();
+  if (q.c === ctx) { noise(0.9, 0.16, 3200, 200, 'bandpass'); tone(140, 45, 0.16, 0.35, 'square', 0.95); }      // steam, and the clunk at the end
+}
 export const play = {
+  laser: humOn, laserOff: humOff,
   shot() { noise(0.5, 0.9, 2400, 120); tone(150, 38, 0.4, 0.9); },
   boom(r) { noise(0.6 + r * 0.1, 1, 1400, 50); tone(95, 26, 0.5 + r * 0.06, 1); },
   splash() { noise(0.7, 0.5, 3500, 500, 'bandpass'); tone(420, 120, 0.2, 0.2); },
