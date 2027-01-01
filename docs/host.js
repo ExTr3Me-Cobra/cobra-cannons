@@ -1,7 +1,9 @@
 // Runs a match: whose turn it is, what a shot does, who has won. It runs on one device, the host's (also when playing alone against
 // the computer), and tells every device, its own included, through [tell].
-import { kill, KILL_S, newMatch, unpack, pack, standing, fire, think, weapon, SKIES, TURN_MS, MAX_PITCH, MIN_PITCH, lowest, spin, pays } from './sim.js?v=2701010516';
+import { kill, KILL_S, newMatch, unpack, pack, standing, fire, think, weapon, SKIES, TURN_MS, MAX_PITCH, MIN_PITCH, lowest, spin, pays } from './sim.js?v=2701010519';
 const num = (v, a, b) => typeof v === 'number' && Number.isFinite(v) ? Math.max(a, Math.min(b, v)) : null;
+/** How long a match waits for someone who went to another app on their own turn. */
+export const PAUSE = 120000;
 export class Host {
   constructor(seats, { map, lives, skill = 1, teams = false, sky = 'any' }, tell, from = null) { this.tell = tell; this.skill = skill; this.w = from ? unpack(from.d) : newMatch(Math.random() * 4294967296 >>> 0, map, seats, { lives, teams: teams && seats.length === 4, sky: sky === 'any' ? SKIES[Math.random() * SKIES.length | 0][0] : sky }); this.away = new Set(); this.tries = {}; this.n = from ? from.n : 0; if (from) { this.last = from.last; this.tries = from.tries; } this.turn = null; this.timers = new Set(); }
   after(ms, f) { const t = setTimeout(() => { this.timers.delete(t); if (!this.shut) f(); }, ms); this.timers.add(t); }
@@ -12,15 +14,15 @@ export class Host {
   /** Goes on as soon as everyone is back, and after [ms] without those who are not. */
   resume(ms = 30000) { const until = Date.now() + ms, look = () => { if (!this.away.size || Date.now() > until) this.after(600, () => this.next()); else this.after(150, look); }; look(); }
   /** For a device that comes in while the match is going. */
-  again() { return [{ t: 'start', d: pack(this.w) }, ...(this.turn ? [{ ...this.said, gold: this.w.players.find(p => p.id === this.turn).gold, left: Math.max(0, this.ends - Date.now()) }] : [])]; }
+  again() { return [{ t: 'start', d: pack(this.w) }, ...(this.turn ? [{ ...this.said, gold: this.w.players.find(p => p.id === this.turn).gold, left: Math.max(0, this.ends - Date.now()) }] : []), ...(this.turn && this.paused ? [{ t: 'pause', p: this.turn, on: true }] : [])]; }
   next() {
-    this.calm(); if (this.hold && this.hold()) return; const all = this.w.players, up = this.w.alive();
+    this.calm(); this.paused = false; if (this.hold && this.hold()) return; const all = this.w.players, up = this.w.alive();
     const sides = this.w.sides();
     if (sides.length < 2 || !all.some(p => !p.bot && !this.away.has(p.id))) { this.over = true; this.turn = null; return this.tell({ t: 'over', team: sides.length === 1 ? sides[0] : null }); }
     do this.last = (this.last + 1) % all.length; while (all[this.last].lives <= 0);
     const p = all[this.last], spawn = p.down ? this.w.spawn(p) : undefined; this.turn = p.id; if (this.n++ >= all.length) p.gold += 50; if (this.n % all.length === 1) this.w.blow();
     this.ends = Date.now() + TURN_MS; this.said = { t: 'turn', p: p.id, n: this.n, gold: p.gold, wind: this.w.wind, left: TURN_MS, spawn }; this.tell(this.said);
-    if (p.bot) this.after(900, () => this.#bot(p)); else this.after(this.away.has(p.id) ? 2500 : TURN_MS + 1500, () => this.next());
+    if (p.bot) this.after(900, () => this.#bot(p)); else if (this.#waits(p.id)) this.#pause(p.id); else this.after(this.away.has(p.id) ? 2500 : TURN_MS + 1500, () => this.next());
   }
   #bot(p) {
     this.tries[p.id] = (this.tries[p.id] || 0) + 1; const a = think(this.w, p.id, this.skill, this.tries[p.id]); if (!a) return this.next();
@@ -37,8 +39,13 @@ export class Host {
     const p = this.w.players.find(p => p.id === id), now = Date.now(), n = m.n; if (!p) return; if (this.over || !Number.isInteger(n) || n < 1 || n > p.gold || now - (this.spun?.[id] || 0) < 900) return this.tell({ t: 'slot', p: id });
     (this.spun ||= {})[id] = now; const r = spin(), win = n * pays(r); p.gold += win - n; this.tell({ t: 'slot', p: id, r, bet: n, win });
   }
-  gone(id) { this.away.add(id); if (this.turn === id) { this.calm(); this.after(2500, () => this.next()); } }
+  /** Someone left for another app (on), or is back. Their turn waits for them, and then starts afresh. */
+  nap(id, on) { this.naps ||= new Map(); if (on) { if (!this.naps.has(id)) this.naps.set(id, Date.now()); if (this.turn === id && !this.paused) this.#pause(id); } else { this.naps.delete(id); if (this.turn === id && this.paused && !this.away.has(id)) this.#go(id); } }
+  #waits(id) { return this.naps && this.naps.has(id) ? Math.max(0, PAUSE - Date.now() + this.naps.get(id)) : 0; }
+  #pause(id) { this.calm(); this.paused = true; this.tell({ t: 'pause', p: id, on: true }); this.after(this.#waits(id), () => this.next()); }
+  #go(id) { this.calm(); this.paused = false; this.ends = Date.now() + TURN_MS; this.tell({ t: 'pause', p: id, on: false, left: TURN_MS }); this.after(TURN_MS + 1500, () => this.next()); }
+  gone(id) { this.away.add(id); if (this.turn === id && this.#waits(id)) { if (!this.paused) this.#pause(id); } else if (this.turn === id) { this.calm(); this.after(2500, () => this.next()); } }
   /** Back in time for the own turn: it goes on, for as long as it still had. */
-  back(id) { this.away.delete(id); if (this.turn === id) { this.calm(); this.after(Math.max(0, this.ends - Date.now()) + 1500, () => this.next()); } }
+  back(id) { this.away.delete(id); if (this.naps) this.naps.delete(id); if (this.turn === id && this.paused) this.#go(id); else if (this.turn === id) { this.calm(); this.after(Math.max(0, this.ends - Date.now()) + 1500, () => this.next()); } }
   stop() { this.shut = true; this.calm(); }
 }

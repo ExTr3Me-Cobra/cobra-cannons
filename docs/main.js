@@ -1,15 +1,15 @@
 // The screens, the controls, and what each device does with what the host tells it.
-import { machine } from './slots.js?v=2701010516';
-import { WEAPONS, INSTANT, weapon, MAPS, MEDIUM, SKIES, COLORS, GUIDES, path, newMatch, unpack, MAX_PITCH, lowest, points } from './sim.js?v=2701010516';
-import { note, pic, vitals, send as sendLog, on as logOn, setOn as setLog, BUILD } from './diag.js?v=2701010516';
-import { keepAwake, awakeState } from './awake.js?v=2701010516';
-import { freshen, newer, fetched, moveTo, settled, carry, carried } from './update.js?v=2701010516';
-import { View } from './view.js?v=2701010516';
-import { Host } from './host.js?v=2701010516';
-import { isPrivate, roomName, opens, HostRoom, joinRoom, takeLink, openRooms, sweepLeft, signIn, signedIn, who, invite, hasKey, canOnline, device, VERSION } from './net.js?v=2701010516';
-import { skinStart } from './skin.js?v=2701010516';
-import { fill, inApp, ios, needsHome, addHome, keepInvite, keptInvite } from './home.js?v=2701010516';
-import { play as sound, wake, muted, setMuted, music, setMusic, theme, inMatch, tuneState } from './sound.js?v=2701010516';
+import { machine } from './slots.js?v=2701010519';
+import { WEAPONS, INSTANT, weapon, MAPS, MEDIUM, SKIES, COLORS, GUIDES, path, newMatch, unpack, MAX_PITCH, lowest, points } from './sim.js?v=2701010519';
+import { note, pic, vitals, send as sendLog, on as logOn, setOn as setLog, BUILD } from './diag.js?v=2701010519';
+import { keepAwake, awakeState } from './awake.js?v=2701010519';
+import { freshen, newer, fetched, moveTo, settled, carry, carried } from './update.js?v=2701010519';
+import { View } from './view.js?v=2701010519';
+import { Host } from './host.js?v=2701010519';
+import { isPrivate, roomName, opens, HostRoom, joinRoom, takeLink, openRooms, sweepLeft, signIn, signedIn, who, invite, hasKey, canOnline, device, VERSION } from './net.js?v=2701010519';
+import { skinStart } from './skin.js?v=2701010519';
+import { fill, inApp, ios, needsHome, addHome, keepInvite, keptInvite } from './home.js?v=2701010519';
+import { play as sound, wake, muted, setMuted, music, setMusic, theme, inMatch, tuneState } from './sound.js?v=2701010519';
 
 const $ = id => document.getElementById(id), el = (tag, text, cls) => { const e = document.createElement(tag); if (text != null) e.textContent = text; if (cls) e.className = cls; return e; };
 const SCREENS = ['home', 'menu', 'sign', 'online', 'list', 'lobby', 'hud', 'over', 'ask'], show = id => { for (const s of SCREENS) $(s).hidden = s !== id; $('arms').hidden = $('locked').hidden = true; };
@@ -95,7 +95,9 @@ function fromGuest(r, m, link) {
 }
 function guestGone(r, link) { const s = link.seat; if (moving || r !== room || !s || s.link !== link) return; s.link = null; if (r.engine && !r.engine.over) { s.away = true; r.engine.gone(s.id); feed(s.name + ' lost the connection'); } else r.seats.splice(r.seats.indexOf(s), 1); seatsNow(); }
 /** What a player does reaches the engine of the match, on the host's device only. */
-function act(id, m) { const e = room.engine; if (!e) return; if (m.t === 'aim') e.aim(id, m); else if (m.t === 'fire') e.shoot(id, m); else if (m.t === 'bet') e.bet(id, m); }
+function act(id, m) { const e = room.engine; if (!e) return; if (m.t === 'aim') e.aim(id, m); else if (m.t === 'fire') e.shoot(id, m); else if (m.t === 'bet') e.bet(id, m); else if (m.t === 'nap') e.nap(id, m.on === true); }
+/** Home, or another app for a moment: the others are told, so nobody hangs up and the match waits. */
+document.addEventListener('visibilitychange', () => { const r = room, m = { t: 'nap', on: document.hidden }; if (!r || moving) return; if (r.host) { if (r.net) r.net.send(m); act('p0', m); } else if (r.link) r.link.send(m); });
 const plain = r => ({ t: 'room', seats: r.seats.map(({ id, name, bot, away }) => ({ id, name, bot, away })), map: r.map, lives: r.lives, skill: r.skill, sky: r.sky, teams: r.teams, guide: r.guide, code: r.code, title: r.net ? roomName(r.net.dir) : '' });
 function seatsNow() { if (room.net) room.net.send(plain(room)); if (!$('lobby').hidden) lobby(); if (G) people(); }
 async function join(code) {
@@ -104,16 +106,16 @@ async function join(code) {
   if (turn === joining) { busy(false); if (room !== r && !$('list').hidden) lookForRooms(false); } return room === r;
 }
 /** After a break in the connection, such as a phone call or another app for a moment: back into the same room without a tap. The button in the menu stays for when that does not work. */
-async function getBack(code, why) {
+async function getBack(code, why, nap = false) {
   back = code; online(); const from = menus, gone = () => menus !== from || !!room; tellAll('Getting you back in');
-  for (let n = 0; n < 4; n++) {
+  for (let n = 0; n < (nap ? 12 : 4); n++) {
     while (document.hidden) await new Promise(ok => setTimeout(ok, 300)); if (gone()) return; if (await join(code)) return; if (gone()) return;
     if (n > 1 && /no open room/.test($('onNote').textContent)) { back = ''; return menu('The host closed the room.'); } await new Promise(ok => setTimeout(ok, 2000)); if (gone()) return;
   }
   menu(why);
 }
-function lost(r, why = 'The connection was lost. If the match is still going, you can rejoin it.', going = true) { if (moving || room !== r) return; if (r.soon) return guestMoves(r); note('lost', why); const again = going && r.me && r.code; if (again && G) mine = { ...own(), seed: G.w.seed }; leave(); back = ''; if (again) getBack(r.code, why); else menu(why); }
-function fromHost(r, m) { if (r !== room) { if (!room) room = r; else return; } if (m.t === 'no') return lost(r, String(m.why), false); if (m.t === 'bye') return lost(r, 'The host closed the room.', false); if (m.t === 'you') { r.me = m.id; r.code = m.code; } else if (m.t === 'soon') fetched(String(m.build)).then(ok => { if (ok && r.link) r.link.send({ t: 'ready', build: m.build }); }); else if (m.t === 'update') { r.soon = String(m.build); fetched(r.soon); setTimeout(() => guestMoves(r), 9000); } else if (m.t === 'now') guestMoves(r); else if (m.t === 'lobby') { G = null; queue = []; lobby(); } else if (m.t === 'room') { Object.assign(r, { seats: m.seats, map: m.map, lives: m.lives, skill: m.skill, sky: m.sky, teams: m.teams, guide: m.guide, title: m.title }); if (G && !$('hud').hidden) people(); else if ($('over').hidden) lobby(); } else hear(m); }
+function lost(r, why = 'The connection was lost. If the match is still going, you can rejoin it.', going = true) { if (moving || room !== r) return; if (r.soon) return guestMoves(r); note('lost', why); const again = going && r.me && r.code; if (again && G) mine = { ...own(), seed: G.w.seed }; leave(); back = ''; if (again) getBack(r.code, why, r.nap); else menu(why); }
+function fromHost(r, m) { if (r !== room) { if (!room) room = r; else return; } if (m.t === 'no') return lost(r, String(m.why), false); if (m.t === 'bye') return lost(r, 'The host closed the room.', false); if (m.t === 'you') { r.me = m.id; r.code = m.code; } else if (m.t === 'soon') fetched(String(m.build)).then(ok => { if (ok && r.link) r.link.send({ t: 'ready', build: m.build }); }); else if (m.t === 'update') { r.soon = String(m.build); fetched(r.soon); setTimeout(() => guestMoves(r), 9000); } else if (m.t === 'now') guestMoves(r); else if (m.t === 'nap') { r.nap = m.on === true; } else if (m.t === 'lobby') { G = null; queue = []; lobby(); } else if (m.t === 'room') { Object.assign(r, { seats: m.seats, map: m.map, lives: m.lives, skill: m.skill, sky: m.sky, teams: m.teams, guide: m.guide, title: m.title }); if (G && !$('hud').hidden) people(); else if ($('over').hidden) lobby(); } else hear(m); }
 function leave() { roomLook++; const r = room; room = null; G = null; queue = []; if (!r) return; if (r.engine) r.engine.stop(); if (r.net) r.net.close(); if (r.link) r.link.close(); }
 function picks(id, list, now, set) { $(id).replaceChildren(...list.map(([v, name]) => { const b = el('button', name); b.setAttribute('aria-pressed', v === now); b.disabled = !room.host; b.onclick = () => { set(v); seatsNow(); lobby(); }; return b; })); }
 let shownMap = '';
@@ -189,11 +191,13 @@ function next() {
     const m = queue.shift(), p = m.p && G.w.players.find(p => p.id === m.p);
     if (m.t === 'aim') { if (!(m.p === room.me && G.turn === room.me)) { view.aim(m.p, m.yaw, m.pitch); G.theirs = m.s ? { q: m.q, w: m.w } : null; } }
     else if (m.t === 'turn') {
-      G.turn = m.p; G.ends = Date.now() + m.left; G.w.wind = m.wind; p.gold = m.gold; if (m.spawn) { Object.assign(p, { hp: 100 }); delete p.down; view.arrive(p, m.spawn); } G.state = m.p === room.me ? 'aim' : 'wait'; view.mode = 'aim'; view.focus = m.p; view.above = false; view.seen = null; G.theirs = null; sentAs = '';
+      G.paused = false; G.turn = m.p; G.ends = Date.now() + m.left; G.w.wind = m.wind; p.gold = m.gold; if (m.spawn) { Object.assign(p, { hp: 100 }); delete p.down; view.arrive(p, m.spawn); } G.state = m.p === room.me ? 'aim' : 'wait'; view.mode = 'aim'; view.focus = m.p; view.above = false; view.seen = null; G.theirs = null; sentAs = '';
       if (G.state === 'aim') { const c = view.cannons.get(room.me); G.yaw = c.yaw; G.pitch = c.pitch; turnBy(0, 0); if (weapon(G.arm).cost > p.gold) G.arm = 'ball'; sound.turn(); if (navigator.vibrate) try { navigator.vibrate(60); } catch (e) {} if (!slots.open) banner('Your turn'); } else banner(p.name + '\'s turn'); people(); controls();
     } else if (m.t === 'shot') {
       G.state = 'show'; G.by = m.o.by; G.shown = m; G.turn = null; const by = G.w.players.find(p => p.id === m.o.by), c = view.cannons.get(by.id); view.aim(by.id, m.yaw, m.pitch); c.yaw = m.yaw; c.pitch = m.pitch; by.gold -= weapon(m.o.w).cost; controls(); if (m.o.w !== 'ball') feed(by.name + (by.name === 'You' ? ' use ' : ' uses ') + weapon(m.o.w).name);
       view.above = false; if (by.id === room.me) { const b = m.o.ev.find(e => e.k === 'ball'); if (b) { const q = b.pts, n = q.length; view.flag({ x: q[n - 3], z: q[n - 1] }); G.lastDeg = degOf(m.yaw, m.pitch); } } view.show(m.o, told); view.photo(180, d => pic('shot ' + m.o.w, d), 1); view.run.done = () => { if (!G) return; G.shown = null; settle(m.now); note('sum', sum()); next(); };
+    } else if (m.t === 'pause') {
+      if (G.turn !== m.p) continue; G.paused = m.on; if (m.on) { if (m.p !== room.me) banner(p.name + ' stepped away. The match waits'); } else { G.ends = Date.now() + m.left; if (m.p === room.me && G.state === 'wait') { G.state = 'aim'; controls(); } banner(m.p === room.me ? 'Your turn' : p.name + ' is back'); }
     } else if (m.t === 'over') finish(m.team);
   }
 }
@@ -289,7 +293,7 @@ function frame(now) {
     if (G.state === 'aim' && now - sentAim > 130) { const as = G.yaw.toFixed(3) + G.pitch.toFixed(3) + (view.sights ? 's' + G.power + G.arm : ''); if (as !== sentAs) { sentAs = as; sentAim = now; tell({ t: 'aim', yaw: G.yaw, pitch: G.pitch, s: view.sights, q: G.power, w: G.arm }); } }
     if (G.state === 'aim') { const t = (d => Math.abs(d) + (d < 0 ? '° down' : '° up'))(degOf(G.yaw, G.pitch)) + (INSTANT.has(weapon(G.arm).kind) ? '' : ', ' + Math.round(G.power * 100) + '% power') + (G.lastDeg != null ? '\nlast shot ' + G.lastDeg + '°, ' + Math.round(G.last * 100) + '%' : ''); if (t !== degWas) $('deg').textContent = degWas = t; }
     guide();
-    const left = G.turn ? Math.max(0, Math.ceil((G.ends - Date.now()) / 1000)) : -1; if (left !== clockWas) { clockWas = left; $('clock').textContent = left + ' s'; $('clock').style.visibility = left < 0 ? 'hidden' : ''; $('clock').style.color = left < 11 ? '#ff9a8a' : ''; if (G.state === 'aim' && left < 6 && left > 0) sound.tick(); if (left === 0 && G.state === 'aim') { G.state = 'wait'; controls(); banner('Too slow!'); } }
+    const left = G.paused ? Infinity : G.turn ? Math.max(0, Math.ceil((G.ends - Date.now()) / 1000)) : -1; if (left !== clockWas) { clockWas = left; $('clock').textContent = G.paused ? 'Paused' : left + ' s'; $('clock').style.visibility = left < 0 ? 'hidden' : ''; $('clock').style.color = left < 11 ? '#ff9a8a' : ''; if (G.state === 'aim' && left < 6 && left > 0) sound.tick(); if (left === 0 && G.state === 'aim') { G.state = 'wait'; controls(); banner('Too slow!'); } }
     const { x, z } = G.w.wind; $('wind').querySelector('span').textContent = Math.round(Math.hypot(x, z) * 10); view.drawMap($('map').firstChild, G.turn);
   }
   const live = !!G && !!room && !$('hud').hidden; slots.frame(live && (G.state === 'wait' && !!G.turn && G.turn !== room.me || G.state === 'show' && G.by !== room.me), live); { const on = live && slots.open && G.state === 'aim'; if ($('yours').hidden === on) $('yours').hidden = !on; }

@@ -1,7 +1,7 @@
 // Signing in, and links between phones. This game has a key of its own. Cobra Keys is on the same github.io address and so shares the browser's
 // storage: its name (who) is only read, as a suggestion, and its key (libKey) is never touched. The key is never on the page itself.
 // Phones find each other through small files in the game's own private library, on a branch of its own, and then talk directly.
-import { note } from './diag.js?v=2701010516';
+import { note } from './diag.js?v=2701010519';
 const REPO = 'ExTr3Me-Cobra/cobra-cannons-library', BRANCH = 'rooms', ROOM_AGE = 45 * 60000;
 export const VERSION = 3;
 const ICE = { iceServers: [{ urls: 'stun:stun.l.google.com:19302' }, { urls: 'stun:stun.cloudflare.com:3478' }] };
@@ -71,8 +71,8 @@ const gathered = pc => new Promise(ok => { if (pc.iceGatheringState === 'complet
 class Link {
   constructor(on, pc) { this.on = on; this.pc = pc || new RTCPeerConnection(ICE); this.heard = Date.now(); this.pc.addEventListener('connectionstatechange', () => { if (this.pc.connectionState === 'failed' || this.pc.connectionState === 'closed') this.close(); }); }
   wire(ch) {
-    this.ch = ch; const up = () => { this.heard = Date.now(); this.live = true; this.beat = setInterval(() => { if (Date.now() - this.heard > 15000) return this.close(); this.send({ t: 'ping' }); }, 3000); this.on.open && this.on.open(this); };
-    ch.onmessage = ev => { this.heard = Date.now(); let m; try { m = JSON.parse(ev.data); } catch (e) { return; } if (m && m.t !== 'ping') this.on.message(m, this); }; ch.onclose = () => this.close(); if (ch.readyState === 'open') up(); else ch.onopen = up;
+    this.ch = ch; const up = () => { this.heard = this.last = Date.now(); this.live = true; this.beat = setInterval(() => { const now = Date.now(); if (now - this.last > 9000) this.heard = Math.max(this.heard, now - 3000); this.last = now;      /* this phone slept: that says nothing about the other one */ if (now - this.heard > (this.nap ? 150000 : 15000)) return this.close(); this.send({ t: 'ping' }); }, 3000); this.on.open && this.on.open(this); };
+    ch.onmessage = ev => { this.heard = Date.now(); let m; try { m = JSON.parse(ev.data); } catch (e) { return; } if (m && m.t === 'nap') this.nap = m.on === true; if (m && m.t !== 'ping') this.on.message(m, this); }; ch.onclose = () => this.close(); if (ch.readyState === 'open') up(); else ch.onopen = up;
   }
   send(m) { if (this.ch && this.ch.readyState === 'open') try { this.ch.send(typeof m === 'string' ? m : JSON.stringify(m)); } catch (e) {} }
   /** Gives the living connection to the next version of the game; what comes in meanwhile is kept. */
