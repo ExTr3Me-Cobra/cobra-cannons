@@ -1,18 +1,19 @@
 // The screens, the controls, and what each device does with what the host tells it.
-import { machine } from './slots.js?v=2701011612';
-import { cost, WEAPONS, INSTANT, weapon, MAPS, MEDIUM, LARGE, SKIES, COLORS, GUIDES, path, newMatch, unpack, MAX_PITCH, lowest, points } from './sim.js?v=2701011612';
-import { note, pic, vitals, send as sendLog, on as logOn, setOn as setLog, BUILD } from './diag.js?v=2701011612';
-import { keepAwake, awakeState } from './awake.js?v=2701011612';
-import { freshen, newer, fetched, moveTo, settled, carry, carried } from './update.js?v=2701011612';
-import { View } from './view.js?v=2701011612';
-import { Host } from './host.js?v=2701011612';
-import { isPrivate, roomName, opens, HostRoom, joinRoom, takeLink, openRooms, sweepLeft, signIn, signedIn, who, invite, hasKey, canOnline, device, VERSION } from './net.js?v=2701011612';
-import { skinStart } from './skin.js?v=2701011612';
-import { fill, inApp, ios, needsHome, addHome, keepInvite, keptInvite, tall } from './home.js?v=2701011612';
-import { play as sound, wake, muted, setMuted, music, setMusic, theme, inMatch, tuneState } from './sound.js?v=2701011612';
+import { machine } from './slots.js?v=2701011629';
+import { cost, WEAPONS, INSTANT, weapon, MAPS, MEDIUM, LARGE, SKIES, COLORS, GUIDES, path, newMatch, unpack, MAX_PITCH, lowest, points } from './sim.js?v=2701011629';
+import { note, pic, vitals, send as sendLog, on as logOn, setOn as setLog, BUILD } from './diag.js?v=2701011629';
+import { keepAwake, awakeState } from './awake.js?v=2701011629';
+import { freshen, newer, fetched, moveTo, settled, carry, carried } from './update.js?v=2701011629';
+import { View } from './view.js?v=2701011629';
+import { Host } from './host.js?v=2701011629';
+import { isPrivate, roomName, opens, HostRoom, joinRoom, takeLink, openRooms, sweepLeft, signIn, signedIn, who, invite, hasKey, canOnline, device, VERSION } from './net.js?v=2701011629';
+import { bells, enlist, people as crewOf, send as sendInvite, allow } from './invite.js?v=2701011629';
+import { skinStart } from './skin.js?v=2701011629';
+import { fill, inApp, ios, needsHome, addHome, keepInvite, keptInvite, tall } from './home.js?v=2701011629';
+import { play as sound, wake, muted, setMuted, music, setMusic, theme, inMatch, tuneState } from './sound.js?v=2701011629';
 
 const $ = id => document.getElementById(id), el = (tag, text, cls) => { const e = document.createElement(tag); if (text != null) e.textContent = text; if (cls) e.className = cls; return e; };
-const SCREENS = ['home', 'menu', 'sign', 'online', 'list', 'lobby', 'hud', 'over', 'ask'], show = id => { for (const s of SCREENS) $(s).hidden = s !== id; $('arms').hidden = $('locked').hidden = true; };
+const SCREENS = ['home', 'menu', 'sign', 'online', 'list', 'lobby', 'hud', 'over', 'ask'], show = id => { for (const s of SCREENS) $(s).hidden = s !== id; $('arms').hidden = $('locked').hidden = $('alms').hidden = $('guests').hidden = $('bell').hidden = true; };
 const keep = (k, v) => { try { localStorage[k] = v; } catch (e) {} }, had = k => { try { return localStorage[k]; } catch (e) { return undefined; } };
 const view = new View($('sea')); let screenAt = performance.now();
 let G = null;          // the match on this screen: { w, me, turn, ends, ... }
@@ -24,7 +25,7 @@ let back = '';         // the room this device dropped out of, if its match may 
 const musicText = () => { for (const b of document.querySelectorAll('[data-music]')) b.textContent = music ? 'Music on' : 'Music off'; }; musicText(); for (const b of document.querySelectorAll('[data-music]')) b.onclick = () => { setMusic(!music); musicText(); };
 $('mBack').onclick = () => { const code = back; online(); join(code); };
 let joining = 0, menus = 0;
-function menu(note = '') { menus++; joining++; $('mNote').textContent = note; $('mNote').hidden = !note; $('mBack').hidden = !back; inMatch(false); view.mode = 'spin'; view.focus = null; view.above = false; if (view.w && view.w.N > 161) { shownMap = 'coveday'; view.open(newMatch(7, 'cove', [])); }      /* a big map is a lot for the phone to hold behind a menu */ show('menu'); theme('menu'); freshen(() => !$('menu').hidden && $('report').hidden && !room); }
+function menu(note = '') { menus++; joining++; $('mNote').textContent = note; $('mNote').hidden = !note; $('mBack').hidden = !back; inMatch(false); view.mode = 'spin'; view.focus = null; view.above = false; if (view.w && view.w.N > 161) { shownMap = 'coveday'; view.open(newMatch(7, 'cove', [])); }      /* a big map is a lot for the phone to hold behind a menu */ show('menu'); theme('menu'); ring(); freshen(() => !$('menu').hidden && $('report').hidden && !room); }
 document.addEventListener('visibilitychange', () => { if (!document.hidden && !$('menu').hidden) freshen(() => !$('menu').hidden && $('report').hidden && !room); });
 // ---- a report: the person's own words, a picture, and the log
 let shotNow = '';
@@ -40,7 +41,7 @@ $('mPlay').onclick = () => { if (!canOnline) return menu('The game works on its 
 /** Comes up by itself when it is needed: the first time, and when the key does not work any more (badKey). */
 function signUp(name, key = '') { roomLook++; $('nameIn').value = name || (who() === 'You' ? '' : who()); $('keyIn').value = key; $('signNote').textContent = ''; show('sign'); }
 const badKey = e => { if (e.status !== 401) return false; signUp(); $('signNote').textContent = 'The key does not work any more. Enter the new one.'; return true; };
-$('signGo').onclick = async () => { $('signGo').disabled = true; $('signNote').textContent = 'Checking'; try { await signIn($('nameIn').value, $('keyIn').value); $('keyIn').value = ''; keepInvite(null); online(); } catch (e) { $('signNote').textContent = 'Could not sign in: ' + e.message + '.'; } $('signGo').disabled = false; };
+$('signGo').onclick = async () => { $('signGo').disabled = true; $('signNote').textContent = 'Checking'; try { await signIn($('nameIn').value, $('keyIn').value); $('keyIn').value = ''; keepInvite(null); online(); ring(); } catch (e) { $('signNote').textContent = 'Could not sign in: ' + e.message + '.'; } $('signGo').disabled = false; };
 let roomLook = 0;
 /** What is going on, under both lists. */
 const tellAll = t => { $('onNote').textContent = $('listNote').textContent = t; };
@@ -62,6 +63,24 @@ async function lookForRooms(first) {
   }
 }
 const busy = on => { for (const b of document.querySelectorAll('#online button:not([data-back]), #rooms button')) b.disabled = on; };
+// ---- invites
+/** Puts this device on the list of players; asks once a day, in the menu, whether notifications may come, for as long as nobody has said yes or no. */
+function ring() { if (!canOnline || !signedIn()) return; enlist().catch(e => note('bell', e)); if (!bells() || Notification.permission !== 'default' || !$('knock').hidden || new URLSearchParams(location.search).get('room') || Date.now() - (+had('cannonBell') || 0) < 86400000) return; $('bNote').textContent = 'Allow notifications, so your friends can invite you to a match while the game is closed.'; $('bYes').hidden = false; $('bNo').textContent = 'Not now'; $('bell').hidden = false; }
+$('bNo').onclick = () => { keep('cannonBell', Date.now()); $('bell').hidden = true; };
+$('bYes').onclick = async () => { keep('cannonBell', Date.now()); let said; try { said = await allow(); } catch (e) { said = e.message; } note('bell', said); if (said === 'on') { $('bell').hidden = true; return; } $('bYes').hidden = true; $('bNo').textContent = 'OK'; $('bNote').textContent = said === 'denied' ? 'Notifications are blocked. You can allow them in the settings of your phone, under Cobra Cannon!' : said === 'default' ? 'Nothing was changed. The game asks again tomorrow.' : 'They are allowed, but this phone did not finish setting them up. The game tries again the next time you open it.'; };
+/** Everyone with the game, to pick from. */
+let crew = [], picked = new Set(), crewLook = 0;
+function crewNow() { const r = room, here = new Set(r ? r.seats.filter(s => !s.bot).map(s => s.name.toLowerCase()) : []); $('crew').replaceChildren(...crew.filter(p => !here.has(p.name.toLowerCase())).map(p => { const b = el('button'), on = picked.has(p.slug); b.append(el('span', p.name), el('em', p.on ? on ? '✓' : '' : 'Notifications are off')); b.disabled = !p.on; b.setAttribute('aria-pressed', on); b.onclick = () => { if (on) picked.delete(p.slug); else picked.add(p.slug); crewNow(); }; return b; })); $('gGo').disabled = !picked.size; $('gGo').textContent = picked.size > 1 ? 'Invite ' + picked.size : 'Invite'; }
+async function guests() { const look = ++crewLook; crew = []; picked = new Set(); $('gNote').textContent = 'Looking who has the game'; $('guests').hidden = false; crewNow(); try { const all = await crewOf(); if (look !== crewLook) return; crew = all; $('gNote').textContent = !all.length ? 'Nobody else is on the list yet. Someone shows up here once they have opened the newest version of the game.' : all.some(p => !p.on) ? 'Someone with notifications off gets asked to turn them on when they open the game.' : ''; crewNow(); if (!$('crew').children.length && all.length) $('gNote').textContent = 'Everyone on the list is here already.'; } catch (e) { if (look === crewLook) $('gNote').textContent = 'Could not look: ' + e.message + '.'; } }
+$('gBack').onclick = () => { crewLook++; $('guests').hidden = true; };
+$('gGo').onclick = async () => { const r = room, look = ++crewLook, names = crew.filter(p => picked.has(p.slug)).map(p => p.name); if (!r || !r.net || !names.length) return; $('gGo').disabled = true; $('gNote').textContent = 'Sending'; try { await sendInvite([...picked], r.code, roomName(r.net.dir)); note('invited', names.join()); if (room === r && look === crewLook) { $('guests').hidden = true; $('lNote').textContent = 'Invited ' + names.join(', ') + '. It takes a few seconds to reach them.'; } } catch (e) { if (look === crewLook) { $('gNote').textContent = 'Could not send it: ' + e.message + '.'; $('gGo').disabled = false; } } };
+/** An invite reached this device while the game is open, or its notification was tapped. */
+let knocked = null;
+function knock(m, tapped) { if (!m || !/^(\d{4}|[A-Z]{4})$/.test(m.code) || Date.now() - m.at > 45 * 60000 || (room && room.code === m.code)) return; note('knock', m.code + (tapped ? ' tapped' : '')); knocked = String(m.code); if (!signedIn()) return; if (tapped && !room) return accept(); $('nTitle').textContent = String(m.from || 'A friend').slice(0, 9) + ' invites you'; $('nNote').textContent = 'To ' + String(m.room || 'a room').slice(0, 40) + '.' + (room ? ' You leave this ' + (G ? 'match' : 'room') + ' if you join.' : ''); $('knock').hidden = false; sound.coin(); }
+const accept = () => { $('knock').hidden = true; if (room) leave(); back = ''; online(); join(knocked); };
+$('nNo').onclick = () => { $('knock').hidden = true; }; $('nYes').onclick = accept;
+if (navigator.serviceWorker) navigator.serviceWorker.onmessage = ev => { if (ev.data && ev.data.invite) knock(ev.data.invite, ev.data.tapped === true); };
+
 let asked = null;
 function askCode(r) { asked = r; $('kTitle').textContent = roomName(r.dir); $('kNote').textContent = ''; $('codeIn').value = ''; $('locked').hidden = false; $('codeIn').focus(); }
 $('kBack').onclick = () => { $('locked').hidden = true; };
@@ -97,10 +116,10 @@ function fromGuest(r, m, link) {
 }
 function guestGone(r, link) { const s = link.seat; if (moving || r !== room || !s || s.link !== link) return; s.link = null; if (r.engine && !r.engine.over) { s.away = true; r.engine.gone(s.id); feed(s.name + ' lost the connection'); } else r.seats.splice(r.seats.indexOf(s), 1); seatsNow(); }
 /** What a player does reaches the engine of the match, on the host's device only. */
-function act(id, m) { const e = room.engine; if (!e) return; if (m.t === 'aim') e.aim(id, m); else if (m.t === 'fire') e.shoot(id, m); else if (m.t === 'bet') e.bet(id, m); else if (m.t === 'nap') e.nap(id, m.on === true); }
+function act(id, m) { const e = room.engine; if (!e) return; if (m.t === 'aim') e.aim(id, m); else if (m.t === 'fire') e.shoot(id, m); else if (m.t === 'bet') e.bet(id, m); else if (m.t === 'deal') e.deal(id); else if (m.t === 'give') e.give(id, m); else if (m.t === 'nap') e.nap(id, m.on === true); }
 /** Home, or another app for a moment: the others are told, so nobody hangs up and the match waits. */
 document.addEventListener('visibilitychange', () => { const r = room, m = { t: 'nap', on: document.hidden }; if (!r || moving) return; if (r.host) { if (r.net) r.net.send(m); act('p0', m); } else if (r.link) r.link.send(m); });
-const plain = r => ({ t: 'room', seats: r.seats.map(({ id, name, bot, away }) => ({ id, name, bot, away })), map: r.map, lives: r.lives, skill: r.skill, sky: r.sky, teams: r.teams, guide: r.guide, code: r.code, title: r.net ? roomName(r.net.dir) : '' });
+const plain = r => ({ t: 'room', seats: r.seats.map(({ id, name, bot, away, team }) => ({ id, name, bot, away, team })), map: r.map, lives: r.lives, skill: r.skill, sky: r.sky, teams: r.teams, guide: r.guide, code: r.code, title: r.net ? roomName(r.net.dir) : '' });
 function seatsNow() { if (room.net) room.net.send(plain(room)); if (!$('lobby').hidden) lobby(); if (G) people(); }
 async function join(code) {
   leave(); busy(true); const turn = ++joining, r = { seats: [], me: null }, say = t => { if (turn === joining) tellAll(t); };
@@ -132,17 +151,19 @@ function sizes(r) {
   const now = SIZES.find(([id]) => id === size); $('oMap').hidden = !now; if (now) picks('oMap', MAPS.filter(now[2]), r.map, v => { r.map = v; keep('cannonMap', v); size = ''; });
 }
 $('lobby').addEventListener('pointerdown', e => { if (size && room && !e.target.closest('#mapBox')) { size = ''; sizes(room); } });
+/** With three or four, the host can put each on the red or the blue side. Whoever is new goes to the smaller one. */
+const sided = r => r.teams && r.seats.length > 2, fair = r => !sided(r) || new Set(r.seats.map(s => s.team)).size > 1;
 function lobby() {
-  const r = room; if ($('lobby').hidden) { peek(false); size = ''; } show('lobby'); $('lobby').classList.toggle('guest', !r.host); $('wait').hidden = r.host; theme(r.map); $('lTitle').textContent = r.solo ? 'You against a bot' : r.host ? roomName(r.net.dir) : r.title || 'Waiting for the host'; $('codeBox').hidden = !isPrivate(r.code); $('code').textContent = r.code || '';
-  const seats = r.seats.map((s, i) => { const d = el('div', null, 'seat'), dot = el('i'); dot.style.background = COLORS[i]; d.append(dot, el('span', s.name + (s.id === r.me && s.name !== 'You' ? ' (you)' : ''))); if (r.teams && r.seats.length === MOST) { const t = el('em', i % 2 ? 'Blue' : 'Red'); t.style.color = i % 2 ? '#1f66c9' : '#c9262c'; d.append(t); } if (r.host && s.bot) { const k = el('div', null, 'pick level'); k.setAttribute('role', 'group'); k.setAttribute('aria-label', 'How good ' + s.name + ' is'); k.append(...LEVELS.map(([v, name]) => { const b = el('button', name); b.setAttribute('aria-pressed', (s.skill ?? 1) === v); b.onclick = () => { s.skill = v; seatsNow(); lobby(); }; return b; })); d.append(k); } if (r.host && s.bot) { const x = el('button', '×'); x.setAttribute('aria-label', 'Remove ' + s.name); x.onclick = () => { r.seats.splice(r.seats.indexOf(s), 1); seatsNow(); lobby(); }; d.append(x); } return d; });
-  if (r.host && r.seats.length < MOST) { const d = el('div', null, 'seat add'), b = el('button', 'Add bot'); b.onclick = () => { r.seats.push(newBot(r.seats)); r.seats.sort((a, b) => a.id < b.id ? -1 : 1); seatsNow(); lobby(); }; d.append(b); seats.push(d); }
-  $('seats').replaceChildren(...seats); sizes(r); picks('oSky', [['any', 'Any'], ...SKIES], r.sky, v => r.sky = v); $('teamBox').hidden = r.seats.length < MOST; picks('oTeams', [[false, 'Free for all'], [true, '2 against 2']], !!r.teams, v => r.teams = v); picks('oGuide', GUIDES, r.guide ?? 1, v => r.guide = v); picks('oLives', [[1, '1'], [2, '2'], [3, '3']], r.lives, v => r.lives = v);
-  $('lStart').hidden = !r.host; $('lStart').disabled = r.seats.length < 2; $('lNote').textContent = r.host ? r.seats.length < 2 ? isPrivate(r.code) ? 'Give the code to your friends, or add a bot.' : 'Your friends see this room in their list. Or add a bot.' : '' : 'The match starts when the host presses Start.';
+  const r = room; if (r.host) for (const s of r.seats) if (s.team == null) s.team = r.seats.filter(q => q.team === 0).length <= r.seats.filter(q => q.team === 1).length ? 0 : 1; if ($('lobby').hidden) { peek(false); size = ''; } show('lobby'); $('lobby').classList.toggle('guest', !r.host); $('wait').hidden = r.host; theme(r.map); $('lTitle').textContent = r.solo ? 'You against a bot' : r.host ? roomName(r.net.dir) : r.title || 'Waiting for the host'; $('codeBox').hidden = !isPrivate(r.code); $('code').textContent = r.code || '';
+  const seats = r.seats.map((s, i) => { const d = el('div', null, 'seat'), dot = el('i'); dot.style.background = COLORS[i]; d.append(dot, el('span', s.name + (s.id === r.me && s.name !== 'You' ? ' (you)' : ''))); if (r.host && sided(r)) { const t = el('button', s.team ? 'Blue' : 'Red', 'side' + (s.team ? ' blue' : '')); t.setAttribute('aria-label', s.name + ' is on the ' + t.textContent.toLowerCase() + ' team. Change it'); t.onclick = () => { s.team = s.team ? 0 : 1; seatsNow(); lobby(); }; d.append(t); } if (r.host && s.bot) { const k = el('div', null, 'pick level'); k.setAttribute('role', 'group'); k.setAttribute('aria-label', 'How good ' + s.name + ' is'); k.append(...LEVELS.map(([v, name]) => { const b = el('button', name); b.setAttribute('aria-pressed', (s.skill ?? 1) === v); b.onclick = () => { s.skill = v; seatsNow(); lobby(); }; return b; })); d.append(k); } if (r.host && s.bot) { const x = el('button', '×'); x.setAttribute('aria-label', 'Remove ' + s.name); x.onclick = () => { r.seats.splice(r.seats.indexOf(s), 1); seatsNow(); lobby(); }; d.append(x); } return d; });
+  if (r.host && r.seats.length < MOST) { const d = el('div', null, 'seat add'), b = el('button', 'Add bot'); b.onclick = () => { r.seats.push(newBot(r.seats)); r.seats.sort((a, b) => a.id < b.id ? -1 : 1); seatsNow(); lobby(); }; d.append(b); if (r.net) { const g = el('button', 'Invite'); g.onclick = guests; d.append(g); } seats.push(d); }
+  $('seats').replaceChildren(...seats); sizes(r); picks('oSky', [['any', 'Any'], ...SKIES], r.sky, v => r.sky = v); $('teamBox').hidden = r.seats.length < 3; picks('oTeams', [[false, 'Free for all'], [true, 'Teams']], !!r.teams, v => r.teams = v); picks('oGuide', GUIDES, r.guide ?? 1, v => r.guide = v); picks('oLives', [[1, '1'], [2, '2'], [3, '3']], r.lives, v => r.lives = v);
+  $('lStart').hidden = !r.host; $('lStart').disabled = r.seats.length < 2 || !fair(r); $('lNote').textContent = r.host ? r.seats.length < 2 ? isPrivate(r.code) ? 'Give the code to your friends, or add a bot.' : 'Your friends see this room in their list. Or add a bot.' : !fair(r) ? 'Everyone is on the same team. Tap a team to change it.' : sided(r) ? 'Tap a team to change it.' : '' : 'The match starts when the host presses Start.';
   const sky = r.sky && r.sky !== 'any' ? r.sky : 'day'; if (shownMap !== r.map + sky) { shownMap = r.map + sky; view.open(newMatch(r.map === 'glitch' ? Math.random() * 4294967296 >>> 0 : 7, r.map, [], { sky }));      /* The Glitch is another one every time */ } view.mode = 'spin'; view.focus = null;
 }
 $('wLeave').onclick = $('lLeave').onclick = () => { leave(); menu(); };
 $('lStart').onclick = start;
-function start() { const r = room; if (r.engine) r.engine.stop(); r.seats = r.seats.filter(s => !s.away); r.engine = new Host(r.seats.map(({ id, name, bot, skill }) => ({ id, name, bot: !!bot, skill })), r, m => { if (r.net) r.net.send(m); hear(m); }); r.engine.hold = hold; r.engine.start(); }
+function start() { const r = room; if (r.engine) r.engine.stop(); r.seats = r.seats.filter(s => !s.away); r.engine = new Host(r.seats.map(({ id, name, bot, skill, team }) => ({ id, name, bot: !!bot, skill, team })), r, m => { if (r.net) r.net.send(m); hear(m); }); r.engine.hold = hold; r.engine.start(); }
 
 // ---------------------------------------------------------------- a new version in the middle of a match
 let moving = false, fresh = '', mine = null;
@@ -157,7 +178,7 @@ async function carryOn(build, o, hand) { moving = true; await idle(); carry({ ..
 /** A guest changes over once the host has (the host says "now"), so it finds the match waiting and its picture never goes away. */
 function guestMoves(r) { if (moving || room !== r || !r.soon) return; carryOn(r.soon, { join: r.code }, () => ({ link: r.link && r.link.hand() })); }
 /** All of a match that its host needs to go on with it. */
-const all = r => { const { solo, map, lives, skill, sky, teams, guide, code } = r; return { room: { solo, map, lives, skill, sky, teams, guide, code, seats: r.seats.map(({ id, name, bot, dev, skill }) => ({ id, name, bot, dev, skill })) }, engine: r.engine.save(), net: r.net && r.net.leaveOpen() }; };
+const all = r => { const { solo, map, lives, skill, sky, teams, guide, code } = r; return { room: { solo, map, lives, skill, sky, teams, guide, code, seats: r.seats.map(({ id, name, bot, dev, skill, team }) => ({ id, name, bot, dev, skill, team })) }, engine: r.engine.save(), net: r.net && r.net.leaveOpen() }; };
 // After a long time in the background a phone may not draw the game any more, though it still runs: the picture stands still and the phone
 // calls the page unresponsive. So on the menu a long time away starts the page afresh, and anywhere else it does if no picture comes.
 let drawnAt = performance.now(), hiddenAt = 0, shownAt = 0, tickAt = 0;
@@ -179,7 +200,7 @@ async function takeUp(c) {
   const hand = (window.LIVE && LIVE.hand) || {}; note('update', 'taking the match up again'); mine = c.my;
   if (c.engine) {
     const r = room = { ...c.room, host: true, me: 'p0' }; for (const s of r.seats) if (!s.bot && s.id !== 'p0') s.away = true; if (c.net) { r.net = hostNet(r); r.net.reopen(c.net); }
-    r.engine = new Host(r.seats.map(({ id, name, bot, skill }) => ({ id, name, bot: !!bot, skill })), r, m => { if (r.net) r.net.send(m); hear(m); }, c.engine); r.engine.hold = hold; for (const s of r.seats) if (s.away) r.engine.away.add(s.id);
+    r.engine = new Host(r.seats.map(({ id, name, bot, skill, team }) => ({ id, name, bot: !!bot, skill, team })), r, m => { if (r.net) r.net.send(m); hear(m); }, c.engine); r.engine.hold = hold; for (const s of r.seats) if (s.away) r.engine.away.add(s.id);
     hear({ t: 'start', d: r.engine.save().d }); feed('New version, the match goes on'); if (r.net) r.net.adopt(hand.links || []); r.engine.resume();
   } else {
     const r = { seats: [], me: null, code: c.join }; r.link = takeLink(hand.link, { message: m => fromHost(r, m), close: () => lost(r) }); if (r.link) { room = r; r.link.send({ t: 'hi', name: who(), dev: device(), v: VERSION, code: c.join }); await new Promise(ok => setTimeout(ok, 8000)); if (room !== r || G) return; leave(); }
@@ -191,13 +212,27 @@ async function takeUp(c) {
 let queue = [];
 keepAwake(() => !!room);      // in the lobby, in a match, and while the others play
 /** Things happen on the screen one after the other, so what comes while a shot is still being shown waits for it. */
-function hear(m) { if (m.t !== 'aim') note('game', m.t === 'start' ? { t: 'start', seed: m.d.seed, map: m.d.map, sky: m.d.sky, players: m.d.players, edits: (m.d.edits || []).length } : m); if (m.t === 'start') { queue = []; return begin(m); } if (!G) return; if (m.t === 'slot') return luck(m); queue.push(m); next(); }
+function hear(m) { if (m.t !== 'aim') note('game', m.t === 'start' ? { t: 'start', seed: m.d.seed, map: m.d.map, sky: m.d.sky, players: m.d.players, edits: (m.d.edits || []).length } : m); if (m.t === 'start') { queue = []; return begin(m); } if (!G) return; if (m.t === 'slot') return luck(m); if (m.t === 'deal') return deals(m); if (m.t === 'gave') return gave(m); queue.push(m); next(); }
+const gild = (p, by) => { p.gold += by; for (const q of [G.shown, ...queue]) { if (!q || !by) continue; if (q.t === 'turn' && q.p === p.id) q.gold += by; if (q.t === 'shot') q.now.players.find(x => x.id === p.id).gold += by; } };
+const myself = () => G && G.w.players.find(p => p.id === room.me), news = (text, kind) => { const d = el('div', text, kind); $('news').append(d); setTimeout(() => d.remove(), 5000); }, coinsOf = n => n + (n === 1 ? ' coin' : ' coins');
+/** Someone who is out spins with the devil. Only their own screen shows the reels; everyone hears of it if it works (risen). */
+function deals(m) { const p = G.w.players.find(p => p.id === m.p); p.soul = true; if (m.p === room.me) slots.fate(m); }
+/** Gold from someone who is out. */
+function gave(m) { const [p, q] = [m.p, m.to].map(id => G.w.players.find(p => p.id === id)); gild(p, -m.n); gild(q, m.n); news(p.name + ' gave ' + (m.to === room.me ? 'you' : q.name) + ' ' + coinsOf(m.n) + ' from the grave', 'gift'); if (m.to === room.me) slots.treat(m.n); people(); }
 /** The slot machine paid or took. It does not wait for the shot that is being shown, so what is still to come gets it added too: those numbers were written down before. */
 function luck(m) {
-  const p = G.w.players.find(p => p.id === m.p), by = m.r ? m.win - m.bet + (m.gift || 0) : 0; p.gold += by; for (const q of [G.shown, ...queue]) { if (!q || !by) continue; if (q.t === 'turn' && q.p === m.p) q.gold += by; if (q.t === 'shot') q.now.players.find(x => x.id === m.p).gold += by; }
+  const p = G.w.players.find(p => p.id === m.p); gild(p, m.r ? m.win - m.bet + (m.gift || 0) : 0);
   if (m.p === room.me) { G.unseen = (m.win || 0) + (m.gift || 0); slots.result(m); } else if (m.r && m.win >= m.bet * 8) feed(p.name + ' wins ' + m.win + ' gold at the slots!'); people();
 }
-const slots = machine({ gold: () => { const p = G && G.w.players.find(p => p.id === room.me); return p ? Math.max(0, p.gold - (G.unseen || 0)) : 0; }, bet: n => tell({ t: 'bet', n }), shown: (m, seen) => { if (!G) return; G.unseen = 0; people(); const me = G.w.players.find(p => p.id === room.me); if (me && cost(G.w, weapon(G.arm)) > me.gold) { G.arm = 'ball'; controls(); } if (m && !seen) feed('Slots: ' + (m.win ? '+' + m.win : '-' + m.bet) + ' gold'); } });
+const slots = machine({ gold: () => { const p = G && G.w.players.find(p => p.id === room.me); return p ? Math.max(0, p.gold - (G.unseen || 0)) : 0; }, bet: n => tell({ t: 'bet', n }), deal: () => tell({ t: 'deal' }), dealt: () => {}, shown: (m, seen) => { if (!G) return; G.unseen = 0; people(); const me = G.w.players.find(p => p.id === room.me); if (me && cost(G.w, weapon(G.arm)) > me.gold) { G.arm = 'ball'; controls(); } if (m && !seen) feed('Slots: ' + (m.win ? '+' + m.win : '-' + m.bet) + ' gold'); } });
+/** The devil's button: there for whoever is out and has not had their spin. It fades away once the machine is down again. */
+let fading = 0; function devil(on) { const b = $('devil'), busy = slots.hell && (slots.open || slots.busy); if (on || busy) { clearTimeout(fading); fading = 0; if (b.hidden || b.classList.contains('gone')) { b.hidden = false; b.classList.remove('gone'); } } else if (!b.hidden && !fading) { void b.offsetWidth; b.classList.add('gone'); fading = setTimeout(() => { b.hidden = true; fading = 0; }, 700); } }
+$('devil').onclick = () => { slots.toggle(!slots.open, true); note('devil', slots.open ? 'open' : 'closed'); };
+// Out of the match, but not out of gold: some of it for someone who still plays.
+let heir = '', alms = 0; const almsSet = n => { const me = myself(), most = me ? Math.max(0, me.gold - (G.unseen || 0)) : 0; alms = Math.max(Math.min(1, most), Math.min(most, Math.round(n))); $('almsBar').max = Math.max(1, most); $('almsBar').value = alms; $('almsGo').textContent = 'Give ' + coinsOf(alms); $('almsGo').disabled = !alms || !heir; };
+function heirs() { if ($('alms').hidden) return; const me = myself(), up = G ? G.w.players.filter(p => p.lives > 0) : []; if (!me || me.lives > 0 || !up.length) { $('alms').hidden = true; return; } if (!up.some(p => p.id === heir)) heir = up.length === 1 ? up[0].id : (up.find(p => p.team === me.team) || { id: '' }).id; $('heirs').replaceChildren(...up.map(p => { const b = el('button'), i = el('i'); i.style.background = COLORS[p.color]; b.append(i, el('span', p.name), el('em', coinsOf(p.gold))); b.setAttribute('aria-pressed', p.id === heir); b.onclick = () => { heir = p.id; heirs(); }; return b; })); almsSet(alms); }
+$('give').onclick = () => { heir = ''; $('alms').hidden = false; const me = myself(); alms = me ? Math.max(1, Math.round(me.gold / 20) * 10) : 0; heirs(); }; $('almsNo').onclick = () => { $('alms').hidden = true; }; $('alms').onclick = ev => { if (ev.target === $('alms')) $('alms').hidden = true; };
+$('almsBar').oninput = () => almsSet(+$('almsBar').value); $('almsLess').onclick = () => almsSet(alms - 10); $('almsMore').onclick = () => almsSet(alms + 10); $('almsAll').onclick = () => almsSet(1e9); $('almsGo').onclick = () => { if (!alms || !heir) return; tell({ t: 'give', to: heir, n: alms }); $('alms').hidden = true; };
 $('gamble').onclick = () => { slots.toggle(); note('slots', slots.open ? 'open' : 'closed'); };
 function next() {
   while (queue.length && G) {
@@ -205,7 +240,7 @@ function next() {
     const m = queue.shift(), p = m.p && G.w.players.find(p => p.id === m.p);
     if (m.t === 'aim') { if (!(m.p === room.me && G.turn === room.me)) { view.aim(m.p, m.yaw, m.pitch); G.theirs = m.s ? { q: m.q, w: m.w } : null; G.near = m.z || 1; if (!!m.v !== !!G.high) view.above = G.high = !!m.v; /* the island from above and the zoom too; in between, whoever watches can still look for themselves */ } }
     else if (m.t === 'turn') {
-      G.paused = false; G.high = false; G.near = 1; G.turn = m.p; G.ends = Date.now() + m.left; G.w.wind = m.wind; G.env = m.env; if (m.calm != null) G.w.calm = m.calm; G.w.blizzard = !!m.blizzard; if (G.w.twist) G.w.twist.off = !!m.still;      /* what the host says counts, so no screen keeps either a turn too long */ p.gold = m.gold; if (m.spawn) { Object.assign(p, { hp: 100 }); delete p.down; const e = m.spawn.e; if (e && !G.w.edits.some(q => q.k === 'level' && q.x === e.x && q.z === e.z && q.d === e.d)) { G.w.edit(e); view.ground(e); } view.arrive(p, m.spawn); } G.state = m.p === room.me ? 'aim' : 'wait'; view.mode = 'aim'; view.focus = m.p; view.above = false; view.seen = null; G.theirs = null; sentAs = '';
+      G.paused = false; G.call = 0; G.high = false; G.near = 1; G.turn = m.p; G.ends = Date.now() + m.left; G.w.wind = m.wind; G.env = m.env; if (m.calm != null) G.w.calm = m.calm; G.w.blizzard = !!m.blizzard; if (G.w.twist) G.w.twist.off = !!m.still;      /* what the host says counts, so no screen keeps either a turn too long */ p.gold = m.gold; if (m.spawn) { Object.assign(p, { hp: 100 }); delete p.down; const e = m.spawn.e; if (e && !G.w.edits.some(q => q.k === 'level' && q.x === e.x && q.z === e.z && q.d === e.d)) { G.w.edit(e); view.ground(e); } view.arrive(p, m.spawn); } G.state = m.p === room.me ? 'aim' : 'wait'; view.mode = 'aim'; view.focus = m.p; view.above = false; view.seen = null; G.theirs = null; sentAs = '';
       if (G.state === 'aim') { const c = view.cannons.get(room.me); G.yaw = c.yaw; G.pitch = c.pitch; turnBy(0, 0); if (cost(G.w, weapon(G.arm)) > p.gold) G.arm = 'ball'; sound.turn(); if (navigator.vibrate) try { navigator.vibrate(60); } catch (e) {} if (!slots.open) banner('Your turn'); } else banner(p.name + '\'s turn'); people(); controls();
     } else if (m.t === 'shot') {
       G.state = 'show'; G.by = m.o.by; G.shown = m; G.turn = null;
@@ -217,6 +252,9 @@ function next() {
       view.above = false; if (by.id === room.me) { const b = m.o.ev.find(e => e.k === 'ball'); if (b) { const q = b.pts, n = q.length; view.flag({ x: q[n - 3], y: q[n - 2], z: q[n - 1] }); G.lastDeg = degOf(m.yaw, m.pitch); } } view.show(m.o, told); view.photo(180, d => pic('shot ' + m.o.w, d), 1); view.run.done = () => { if (!G) return; G.shown = null; settle(m.now); note('sum', sum()); next(); };
     } else if (m.t === 'pause') {
       if (G.turn !== m.p) continue; G.paused = m.on; if (m.on) { if (m.p !== room.me) banner(p.name + ' stepped away. The match waits'); } else { G.ends = Date.now() + m.left; if (m.p === room.me && G.state === 'wait') { G.state = 'aim'; controls(); } banner(m.p === room.me ? 'Your turn' : p.name + ' is back'); }
+    } else if (m.t === 'risen') { Object.assign(p, { lives: 1, hp: 0, down: true, shield: false }); G.call = 0; news(p.name + ' made a deal with the devil', 'devil'); sound.broadside(); sound.howl(); people(); }
+    else if (m.t === 'last') {      // the match is decided, but for the devil's deal
+      G.turn = null; G.state = 'wait'; G.call = Date.now() + m.left; controls(); people(); banner(m.ids.includes(room.me) ? 'One last chance!' : G.w.players.filter(p => m.ids.includes(p.id)).map(p => p.name).join(' and ') + (m.ids.length > 1 ? ' have' : ' has') + ' one last chance');
     } else if (m.t === 'over') finish(m.team);
   }
 }
@@ -245,7 +283,7 @@ function omen() {
 }
 function people() {
   if (!G) return; $('who').replaceChildren(...G.w.players.map(p => { const s = room.seats.find(s => s.id === p.id), d = el('div', null, 'p plate' + (p.id === G.turn ? ' now' : '') + (p.lives <= 0 ? ' out' : '')), i = el('i'), hp = el('s'); hp.append(el('em')); i.style.background = COLORS[p.color]; hp.style.setProperty('--hp', p.hp + '%'); const hearts = el('u', '♥'.repeat(Math.max(0, p.lives))); hearts.setAttribute('aria-label', p.lives + ' lives'); d.append(i, el('b', p.name + (p.shield ? ' ◆' : '') + (s && s.away ? ' (away)' : '')), hearts, hp); return d; }), ...omen());
-  const me = G.w.players.find(p => p.id === room.me); $('gold').replaceChildren(el('i'), String(me ? me.gold - (G.unseen || 0) : '')); $('arm').disabled = !me || me.lives <= 0;
+  const me = G.w.players.find(p => p.id === room.me); $('gold').replaceChildren(el('i'), String(me ? me.gold - (G.unseen || 0) : '')); $('arm').disabled = !me || me.lives <= 0; heirs();
 }
 function controls() { const a = weapon(G.arm), mine = G.state === 'aim'; $('ctl').style.visibility = mine ? '' : 'hidden'; $('deg').hidden = $('sights').hidden = !mine; $('arm').children[0].textContent = a.name; $('arm').children[1].textContent = a.cost ? cost(G.w, a) + ' gold' : 'Free'; $('pow').style.visibility = INSTANT.has(a.kind) ? 'hidden' : ''; $('fire').textContent = INSTANT.has(a.kind) ? 'Use' : 'Fire'; $('mark').hidden = G.last == null; $('mark').style.left = (G.last ?? 0) * 100 + '%'; showPower(); if (!mine) $('arms').hidden = true; }
 function trigger() {
@@ -320,10 +358,10 @@ function frame(now) {
     if (G.state === 'aim' && now - sentAim > 130) { const as = G.yaw.toFixed(3) + G.pitch.toFixed(3) + (view.sights ? 's' + G.power + G.arm : '') + (view.above ? 'v' : '') + 'z' + pinched.toFixed(2); if (as !== sentAs) { sentAs = as; sentAim = now; tell({ t: 'aim', yaw: G.yaw, pitch: G.pitch, s: view.sights, q: G.power, w: G.arm, v: view.above, z: Math.round(pinched * 100) / 100 }); } }
     if (G.state === 'aim') { const t = (d => Math.abs(d) + (d < 0 ? '° down' : '° up'))(degOf(G.yaw, G.pitch)) + (INSTANT.has(weapon(G.arm).kind) ? '' : ', ' + Math.round(G.power * 100) + '% power') + (G.lastDeg != null ? '\nlast shot ' + G.lastDeg + '°, ' + Math.round(G.last * 100) + '%' : ''); if (t !== degWas) $('deg').textContent = degWas = t; }
     guide();
-    const left = G.paused ? Infinity : G.turn ? Math.max(0, Math.ceil((G.ends - Date.now()) / 1000)) : -1; if (left !== clockWas) { clockWas = left; $('clock').textContent = G.paused ? 'Paused' : left + ' s'; $('clock').style.visibility = left < 0 ? 'hidden' : ''; $('clock').style.color = left < 11 ? '#ff9a8a' : ''; if (G.state === 'aim' && left < 6 && left > 0) sound.tick(); if (left === 0 && G.state === 'aim') { G.state = 'wait'; controls(); banner('Too slow!'); } }
+    const left = G.paused ? Infinity : G.turn ? Math.max(0, Math.ceil((G.ends - Date.now()) / 1000)) : G.call ? Math.max(0, Math.ceil((G.call - Date.now()) / 1000)) : -1; if (left !== clockWas) { clockWas = left; $('clock').textContent = G.paused ? 'Paused' : left + ' s'; $('clock').style.visibility = left < 0 ? 'hidden' : ''; $('clock').style.color = left < 11 ? '#ff9a8a' : ''; if (G.state === 'aim' && left < 6 && left > 0) sound.tick(); if (left === 0 && G.state === 'aim') { G.state = 'wait'; controls(); banner('Too slow!'); } }
     const { x, z } = view.windHere(); $('wind').querySelector('span').textContent = Math.round(Math.hypot(x, z) * 10); view.drawMap($('map').firstChild, G.turn);
   }
-  const live = !!G && !!room && !$('hud').hidden; slots.frame(live && (G.state === 'wait' && !!G.turn && G.turn !== room.me || G.state === 'show' && G.by !== room.me), live); { const on = live && slots.open && G.state === 'aim'; if ($('yours').hidden === on) $('yours').hidden = !on; }
+  const live = !!G && !!room && !$('hud').hidden; const me_ = live && myself(), dead = !!me_ && me_.lives <= 0; devil(dead && !me_.soul); { const on = dead && me_.gold - (G.unseen || 0) > 0 && G.w.players.some(p => p.lives > 0); if ($('give').hidden === on) $('give').hidden = !on; } slots.frame(live && (dead || G.state === 'wait' && !!G.turn && G.turn !== room.me || G.state === 'show' && G.by !== room.me), live); { const on = live && slots.open && G.state === 'aim'; if ($('yours').hidden === on) $('yours').hidden = !on; }
   view.magnify = G && G.state === 'aim' && !view.sights ? pinched : G && G.state === 'wait' && G.turn && !view.sights ? G.near || 1 : 1;      /* or whoever is being watched */
   view.frame(dt); if (G && !$('hud').hidden) { $('arrow').style.visibility = (w => Math.hypot(w.x, w.z) < 0.05)(view.windHere()) ? 'hidden' : ''; $('arrow').setAttribute('transform', `rotate(${(view.windTurn() * 57.3).toFixed(1)})`); } if (view.frozen !== cine) { cine = view.frozen; $('hud').classList.toggle('cine', cine); note('kill', cine ? 'time stops' : 'time goes on'); }
 }

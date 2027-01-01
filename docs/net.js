@@ -1,9 +1,9 @@
 // Signing in, and links between phones. This game has a key of its own. Cobra Keys is on the same github.io address and so shares the browser's
 // storage: its name (who) is only read, as a suggestion, and its key (libKey) is never touched. The key is never on the page itself.
 // Phones find each other through small files in the game's own private library, on a branch of its own, and then talk directly.
-import { note } from './diag.js?v=2701011612';
+import { note } from './diag.js?v=2701011629';
 const REPO = 'ExTr3Me-Cobra/cobra-cannons-library', BRANCH = 'rooms', ROOM_AGE = 45 * 60000;
-export const VERSION = 9;
+export const VERSION = 10;
 const ICE = { iceServers: [{ urls: 'stun:stun.l.google.com:19302' }, { urls: 'stun:stun.cloudflare.com:3478' }] };
 const wait = ms => new Promise(ok => setTimeout(ok, ms)), box = (() => { try { localStorage.x_ = '1'; localStorage.removeItem('x_'); return localStorage; } catch (e) { return {}; } })();
 /** Online play needs the game's own site: elsewhere (a preview) nothing asks for the key. */
@@ -12,7 +12,7 @@ export const signedIn = () => !!(box.cannonKey && box.cannonWho), who = () => bo
 export const slugOf = name => (name || '').trim().toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 24) || 'player';
 export const device = () => box.cannonDev || (box.cannonDev = Math.random().toString(36).slice(2, 10));
 
-async function gh(path, opt = {}) {
+export async function gh(path, opt = {}) {
   let r; const stop = new AbortController(), timer = setTimeout(() => stop.abort(), 20000);
   try { r = await fetch('https://api.github.com/repos/' + REPO + path, { method: opt.method, body: opt.body && JSON.stringify(opt.body), cache: 'no-store', keepalive: !!opt.keepalive, signal: opt.keepalive ? undefined : stop.signal,
     headers: { Authorization: 'Bearer ' + (opt.key || box.cannonKey), Accept: opt.raw ? 'application/vnd.github.raw' : 'application/vnd.github+json', ...(opt.tag ? { 'If-None-Match': opt.tag } : {}) } }); }
@@ -30,7 +30,7 @@ export async function signIn(name, key) {
 export function invite() { const q = new URLSearchParams(location.hash.slice(1)); if (!q.get('key')) return null; history.replaceState(null, '', location.pathname + location.search); return { name: q.get('name') || '', key: q.get('key') }; }
 
 // ---------------------------------------------------------------- the files two phones meet through
-const enc = o => btoa(unescape(encodeURIComponent(JSON.stringify(o))));
+export const enc = o => btoa(unescape(encodeURIComponent(JSON.stringify(o))));
 /** The branch, made the first time anyone plays: it starts empty, with nothing of the library in it. */
 async function makeBranch() {
   const tree = await (await gh('/git/trees', { method: 'POST', body: { tree: [{ path: 'README.md', mode: '100644', type: 'blob', content: 'Rooms of the cannon game. Small files two phones find each other through. Nothing here is worth keeping.\n' }] } })).json();

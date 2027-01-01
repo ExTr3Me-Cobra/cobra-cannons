@@ -1,8 +1,8 @@
 // Draws the island, the sea, the cannons and the explosions, and shows the list of events the host sends (see sim.js).
 import * as T from './lib/three.js?h=865732442';
-import { Built, mast as rig } from './built.js?v=2701011612';
-import { N, SIZE, CELL, HALF, COLORS, BED, seat, points, muzzle, lowest, rng, INSTANT, weapon, kill, KILL_S, REAL_TWISTER } from './sim.js?v=2701011612';
-import { play as sound } from './sound.js?v=2701011612';
+import { Built, mast as rig } from './built.js?v=2701011629';
+import { N, SIZE, CELL, HALF, COLORS, BED, seat, points, muzzle, lowest, rng, INSTANT, weapon, kill, KILL_S, REAL_TWISTER } from './sim.js?v=2701011629';
+import { play as sound } from './sound.js?v=2701011629';
 
 // The three kinds of weather: the sky from top to horizon, the three layers of a cloud, the haze, the light, and the sea (shallow, deep).
 const LOOKS = {
@@ -181,7 +181,7 @@ export class View {
   // ------------------------------------------------ a match
   /** Shows [w], this device's own copy of the match. */
   open(w) { this.flagged = null; this.dotted.visible = this.faint.visible = false;
-    if (this.stage) { this.scene.remove(this.stage); this.stage.traverse(m => { if (m.geometry && !m.isSprite) m.geometry.dispose(); }); } this.stage = new T.Group(); this.scene.add(this.stage); this.w = w; this.teams = w.players.length === 4 && w.players[0].team === w.players[2].team; this.cannons.clear(); this.balls = []; this.run = null; this.focus = null;
+    if (this.stage) { this.scene.remove(this.stage); this.stage.traverse(m => { if (m.geometry && !m.isSprite) m.geometry.dispose(); }); } this.stage = new T.Group(); this.scene.add(this.stage); this.w = w; this.teams = new Set(w.players.map(p => p.team)).size < w.players.length; this.cannons.clear(); this.balls = []; this.run = null; this.focus = null;
     const { N, SIZE } = w, geo = this.geo = new T.BufferGeometry(), at = new Float32Array(N * N * 3), uv = new Float32Array(N * N * 2); for (let j = 0, k = 0; j < N; j++) for (let i = 0; i < N; i++, k++) { at[k * 3] = i * CELL - SIZE / 2; at[k * 3 + 2] = j * CELL - SIZE / 2; uv[k * 2] = i / (N - 1); uv[k * 2 + 1] = 1 - j / (N - 1); }
     for (const [name, a, n] of [['position', at, 3], ['normal', new Float32Array(N * N * 3), 3], ['color', new Float32Array(N * N * 3), 3], ['uv', uv, 2]]) geo.setAttribute(name, new T.BufferAttribute(a, n));
     const grain = new T.CanvasTexture(paint(128, 128, g => { const r = rng(4); g.fillStyle = '#e9e9e9'; g.fillRect(0, 0, 128, 128); for (let i = 0; i < 1500; i++) { const v = 200 + r() * 55 | 0; g.fillStyle = `rgb(${v},${v},${v})`; g.fillRect(r() * 128, r() * 128, 1 + r() * 3, 1 + r() * 5); } })); grain.wrapS = grain.wrapT = T.RepeatWrapping; grain.repeat.set(26 * SIZE / 128, 26 * SIZE / 128); grain.colorSpace = T.SRGBColorSpace;
@@ -213,6 +213,8 @@ export class View {
   }
   setKegs() { const o = new T.Object3D(), w = this.w; if (!this.kegs) return; w.kegs.forEach((k, i) => { const y = w.at(k.x, k.z); o.position.set(k.x, y + 0.85, k.z); o.rotation.y = i * 2.1; o.scale.setScalar(k.up && y > -0.5 ? 1 : 0); o.updateMatrix(); for (const m of this.kegs) m.setMatrixAt(i, o.matrix); }); for (const m of this.kegs) m.instanceMatrix.needsUpdate = true; }
 
+  /** What had nothing left to stand on comes down: splinters, or rock and snow. */
+  #crash(fell) { sound.rumble(); for (let i = 0; i < Math.min(60, fell.length * 2); i++) { const f = fell[Math.random() * fell.length | 0], k = i % 3; this.bit(f.x + Math.random() - 0.5, f.y - Math.random() * 0.6, f.z + Math.random() - 0.5, { c: f.wood ? ['#8a6240', '#5f4029', '#b58a5c'][k] : ['#8b97a5', '#eef6ff', '#6d7884'][k], look: k ? 'hard' : 'soft', a: 0.35 + Math.random() * 0.5, b: k ? 0.3 : 1.8, life: 1.2, g: 14, vx: (Math.random() - 0.5) * 4, vy: Math.random() * 2, vz: (Math.random() - 0.5) * 4 }); } }
   /** The ground as it is now. e: only what this change to it touched. */
   ground(e) {
     const part = e && e.r && !this.rise && this.w.N > 161; this.rise = null;
@@ -343,7 +345,7 @@ export class View {
     } else if (e.k === 'splash') { const hot = e.y > 0; if (hot) sound.sizzle(); else { sound.splash(); this.ripple(e.x, e.z); } this.seen = V(e.x, e.y, e.z); for (let i = 0; i < 26; i++) this.bit(e.x, e.y + 0.1, e.z, { c: hot ? i % 3 ? '#ffb02e' : '#ff5a1f' : i % 3 ? '#eafcff' : '#8fdcf0', a: 0.4, b: 0.9, life: 1.1, g: 16, vx: (Math.random() - 0.5) * 5, vy: 5 + Math.random() * 8, vz: (Math.random() - 0.5) * 5 }); }
     else if (e.k === 'puff') { sound.puff(); for (let i = 0; i < 14; i++) this.bit(e.x, e.y + 1, e.z, { c: i % 2 ? '#e9dcff' : '#ffffff', a: 0.6, b: 2.4, life: 0.8, vx: (Math.random() - 0.5) * 7, vy: Math.random() * 4, vz: (Math.random() - 0.5) * 7 }); }
     else if (e.k === 'edit') { const old = e.e.k === 'column' && w.h.slice(), was = old && w.players.map(p => w.at(p.x, p.z, p.y)); if (e.e.k === 'tide') { w.edit(e.e); for (const q of w.players) { q.y += e.e.d; const a = this.cannons.get(q.id); a.y += e.e.d; } this.ground(); this.swell = -e.e.d; this.stage.position.y = this.swell; this.run.told(e, p); return; }
-      const dry = e.e.k === 'hole' && w.at(e.e.x, e.e.z) > 0; w.edit(e.e); this.ground(e.e); if ((e.e.k === 'rock' || e.e.k === 'lava') && this.flow) this.flow.cool = 0;
+      const dry = e.e.k === 'hole' && w.at(e.e.x, e.e.z) > 0; w.edit(e.e); const wide = w.fell.length ? { ...e.e, r: Math.max(e.e.r, ...w.fell.map(f => Math.hypot(f.x - e.e.x, f.z - e.e.z) + 1)) } : e.e; this.ground(wide); if (w.fell.length) this.#crash(w.fell); if ((e.e.k === 'rock' || e.e.k === 'lava') && this.flow) this.flow.cool = 0;
       if (dry && w.at(e.e.x, e.e.z) < 0) { this.ripple(e.e.x, e.e.z); for (let i = 0; i < 16; i++) { const a = i * 0.39, r = e.e.r * 0.8; this.bit(e.e.x + Math.sin(a) * r, 0.2, e.e.z + Math.cos(a) * r, { c: i % 2 ? '#eafcff' : '#8fdcf0', a: 0.5, b: 1.1, life: 0.9, g: 9, vx: -Math.sin(a) * 4, vy: 3 + Math.random() * 2, vz: -Math.cos(a) * 4 }); } }      // the sea rushes in
       if (old) { sound.rumble(); this.rise = { f: 0, at: e.e, spots: [], gain: w.players.map((p, i) => w.at(p.x, p.z, p.y) - was[i]) }; for (let k = 0; k < old.length; k++) if (old[k] !== w.h[k]) this.rise.spots.push([k, old[k]]); this.#grow(0); } }
     else if (e.k === 'tide') { sound.rumble(); sound.splash(); }

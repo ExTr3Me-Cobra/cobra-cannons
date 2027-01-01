@@ -153,12 +153,12 @@ export class World {
   #ships() {
     const { N, HALF, h, stuff } = this, r = rng(this.seed ^ 4242), fleet = []; this.masts = [];
     for (let n = 0; n < 600 && fleet.length < 13; n++) { const a = r() * 6.283, d = fleet.length ? 30 + Math.sqrt(r()) * 78 : r() * 12, x = Math.sin(a) * d, z = Math.cos(a) * d; if (fleet.every(s => Math.hypot(s.x - x, s.z - z) > 41)) fleet.push({ x, z, a: r() * 6.283, long: 18 + r() * 5, wide: 6.2 + r() * 1.4, roll: (r() - 0.5) * 0.2, lean: (r() - 0.5) * 0.14, gap: r() < 0.4 ? (r() - 0.5) * 0.5 : null, y: 3.3 + r() * 1.6 }); }
-    this.fleet = fleet; this.hold = h.slice();      /* the sea floor under them */ this.sand = h.slice();      /* and the sand that has gathered in them: they are hollow above it */ for (const s of fleet) {
+    this.fleet = fleet; this.hold = h.slice();      /* the sea floor under them */ this.hull = new Uint8Array(N * N);      /* where a side of the ship carries the deck */ this.sand = h.slice();      /* and the sand that has gathered in them: they are hollow above it */ for (const s of fleet) {
       s.y += Math.max(0, this.at(s.x, s.z)) * 0.7; const sin = Math.sin(s.a), cos = Math.cos(s.a), R = s.long + 1, lo = v => Math.max(0, Math.floor((v - R + HALF) / CELL)), hi = v => Math.min(N - 1, Math.ceil((v + R + HALF) / CELL));
       for (let j = lo(s.z); j <= hi(s.z); j++) for (let i = lo(s.x); i <= hi(s.x); i++) {
         const x = i * CELL - HALF - s.x, z = j * CELL - HALF - s.z, u = (x * sin + z * cos) / s.long, v = x * cos - z * sin; if (Math.abs(u) >= 1) continue; const b = s.wide * (u > 0 ? 1 - u ** 2.4 : 1 - 0.4 * u ** 4), edge = b - Math.abs(v); if (edge < 0) continue;
         if (s.gap != null && Math.abs(u - s.gap + Math.sin(v * 1.7) * 0.03) < 0.1) continue; const half = s.gap != null && u > s.gap ? -1.3 : 0, k = j * N + i;
-        const y = s.y + s.roll * v + s.lean * u * s.long + half + (u < -0.56 ? 2.3 : u > 0.66 ? 1.2 : 0) + (edge < 0.9 ? 0.9 : 0); if (y > h[k]) { const deep = smooth(0.7, 3, s.gap == null ? edge : Math.min(edge, (Math.abs(u - s.gap + Math.sin(v * 1.7) * 0.03) - 0.1) * s.long)), fill = Math.max(0.8 + Math.sin(x * 0.5 + s.x) * Math.cos(z * 0.45) * 0.35, Math.min(h[k], y - 2.4)); this.sand[k] = Math.min(y - 0.6, h[k] + (fill - h[k]) * deep); h[k] = y; stuff[k] = 2; }
+        const y = s.y + s.roll * v + s.lean * u * s.long + half + (u < -0.56 ? 2.3 : u > 0.66 ? 1.2 : 0) + (edge < 0.9 ? 0.9 : 0); if (y > h[k]) { const deep = smooth(0.7, 3, s.gap == null ? edge : Math.min(edge, (Math.abs(u - s.gap + Math.sin(v * 1.7) * 0.03) - 0.1) * s.long)), fill = Math.max(0.8 + Math.sin(x * 0.5 + s.x) * Math.cos(z * 0.45) * 0.35, Math.min(h[k], y - 2.4)); this.sand[k] = Math.min(y - 0.6, h[k] + (fill - h[k]) * deep); h[k] = y; stuff[k] = 2; if (edge < 1.7 || u < -0.94 || u > 0.93) this.hull[k] = 1; }
       }
       for (const u of [-0.28, 0.32]) if (s.gap == null || Math.abs(u - s.gap) > 0.2) this.masts.push({ x: s.x + sin * u * s.long, z: s.z + cos * u * s.long, s: 0.85 + r() * 0.4, turn: s.a, up: true, m: true, tip: (r() - 0.5) * 0.3 });
     }
@@ -199,12 +199,12 @@ export class World {
     }
     // What comes along: the squares as they are, and the things on them
     const clear = (n, x, z, R) => { for (let a = 0; a < 16; a++) for (const f of [1, 0.6]) { const i = Math.round((x + Math.sin(a * 0.3927) * R * f + HALF) / CELL), j = Math.round((z + Math.cos(a * 0.3927) * R * f + HALF) / CELL); if (!(i >= 0 && j >= 0 && i < N && j < N) || !whole[j * N + i] || from[j * N + i] !== n) return false; } return true; };
-    this.ice = new Uint8Array(N * N); this.stuff = new Uint8Array(N * N); this.hold = h.slice(); this.sand = new Float32Array(N * N).fill(NaN); this.fleet = []; this.towers = []; this.masts = []; this.palms = []; const trees = [];
+    this.ice = new Uint8Array(N * N); this.stuff = new Uint8Array(N * N); this.hull = new Uint8Array(N * N); this.hold = h.slice(); this.sand = new Float32Array(N * N).fill(NaN); this.fleet = []; this.towers = []; this.masts = []; this.palms = []; const trees = [];
     parts.forEach((p, n) => {
       const { w } = p, built = []; for (const s of w.fleet || []) if (clear(n, s.x + p.x, s.z + p.z, s.long + 1)) { this.fleet.push({ ...s, x: s.x + p.x, z: s.z + p.z }); built.push([s.x, s.z, s.long + 1]); } for (const s of w.towers || []) if (clear(n, s.x + p.x, s.z + p.z, s.r)) { this.towers.push({ ...s, x: s.x + p.x, z: s.z + p.z }); built.push([s.x, s.z, s.r]); }
       for (let j = 0; j < w.N; j++) for (let i = 0; i < w.N; i++) {
         const g = j * w.N + i, ice = w.ice && w.ice[g], st = w.stuff && w.stuff[g]; if (!ice && !st) continue; const x = i * CELL - w.HALF, z = j * CELL - w.HALF, a = Math.round((x + p.x + HALF) / CELL), b = Math.round((z + p.z + HALF) / CELL), k = b * N + a; if (a < 0 || b < 0 || a >= N || b >= N || from[k] !== n || !whole[k]) continue;
-        if (ice) this.ice[k] = 1; else if (built.some(s => (s[0] - x) ** 2 + (s[1] - z) ** 2 < s[2] * s[2])) { h[k] = w.h[g]; this.stuff[k] = st; if (w.sand) this.sand[k] = w.sand[g]; }
+        if (ice) this.ice[k] = 1; else if (built.some(s => (s[0] - x) ** 2 + (s[1] - z) ** 2 < s[2] * s[2])) { h[k] = w.h[g]; this.stuff[k] = st; if (w.sand) { this.sand[k] = w.sand[g]; this.hull[k] = w.hull[g]; } }
       }
       const on = (x, z) => { const k = idx(this, x + p.x, z + p.z); return k >= 0 && from[k] === n; }, held = (x, z) => built.some(s => Math.hypot(s[0] - x, s[1] - z) < s[2]);
       for (const t of w.palms) if (on(t.x, t.z)) { const y = this.at(t.x + p.x, t.z + p.z), g = idx(w, t.x, t.z), deck = w.stuff && w.stuff[g]; if (deck ? held(t.x, t.z) : t.m ? y < 0 : y > 0.9) trees.push({ ...t, x: t.x + p.x, z: t.z + p.z }); }
@@ -240,7 +240,8 @@ export class World {
   }
   normal(x, z, y) { const e = 0.6, nx = this.at(x - e, z, y) - this.at(x + e, z, y), nz = this.at(x, z - e, y) - this.at(x, z + e, y), l = Math.sqrt(nx * nx + nz * nz + 4 * e * e); return { x: nx / l, y: 2 * e / l, z: nz / l }; }
   /** Changes the ground. shape: hole, mound, column (steep sides) or level (flat, at height d). */
-  edit(e) {
+  edit(e) { this.fell = []; this.#edit(e); if (e.k === 'hole') this.#loose(); }
+  #edit(e) {
     const { N, HALF } = this; if (e.k === 'tide') { this.edits.push(e); this.tide.step = e.step; this.sunk -= e.d; for (let k = 0; k < this.h.length; k++) this.h[k] += e.d; return; }
     if (e.k === 'rock' || e.k === 'lava') {      // lava that has run out: it lies there from now on, with the ground singed around it, and there is less of it in the crater. In the sea it goes hard (rock, everywhere: matches from before it stayed)
       this.edits.push(e); if (this.lava) this.lava.y = e.y;
@@ -259,6 +260,13 @@ export class World {
       if (e.k !== 'level') this.dirt[k] = Math.max(this.dirt[k], smooth(1, 0.6, f));
     }
     if (e.k !== 'level' || e.d) for (const p of this.palms) if (p.up && (p.x - e.x) ** 2 + (p.z - e.z) ** 2 < e.r * e.r) p.up = false;
+  }
+  /** Whatever is not joined to the ground any more comes down as well: pieces of deck with no way to the hull (the ships are hollow), and pieces of the roof of the cave that touch none of its walls. */
+  #loose() {
+    const { N, HALF, h, stuff, sand, hull, roof, under, over } = this, near = [1, -1, N, -N], flood = (is, firm) => { const seen = new Uint8Array(N * N), todo = []; for (let k = 0; k < seen.length; k++) if (is(k) && firm(k)) { seen[k] = 1; todo.push(k); } while (todo.length) { const k = todo.pop(); for (const d of near) { const n = k + d; if (n >= 0 && n < seen.length && !seen[n] && is(n)) { seen[n] = 1; todo.push(n); } } } const out = []; for (let k = 0; k < seen.length; k++) if (is(k) && !seen[k]) out.push(k); return out; }, gone = new Set(), fall = (k, y, wood) => { gone.add(k); this.dirt[k] = 1; this.fell.push({ x: (k % N) * CELL - HALF, y, z: Math.floor(k / N) * CELL - HALF, wood }); };
+    if (hull) for (const k of flood(k => stuff[k] > 0 && h[k] > sand[k] + 0.1, k => hull[k] > 0)) { fall(k, h[k], true); h[k] = sand[k]; }
+    if (roof) for (const k of flood(k => roof[k] > 0, k => near.some(d => !roof[k + d] && h[k + d] > under[k] - 0.5))) { fall(k, over[k], false); roof[k] = 0; h[k] = Math.min(h[k] + 0.6, Math.max(h[k], under[k] - 1)); }
+    if (gone.size) for (const p of this.palms) if (p.up && gone.has(Math.round((p.z + HALF) / CELL) * N + Math.round((p.x + HALF) / CELL))) p.up = false;
   }
   /** A change to the ground (at height e.y; u: inside the cave) where there is a roof, or in the wall of the cave. true: that was all for this spot. */
   #dig(e, k, f) {
@@ -389,7 +397,7 @@ export function touches(w, p, x, y, z) {
 /** Sets up a fresh match: seats is [{ id, name, bot }]. */
 export function newMatch(seed, map, seats, { lives = 2, gold = 1000, teams = false, sky = 'day' } = {}) {
   const w = new World(seed, map, sky), r = rng(seed ^ 77);
-  w.players = seats.map((s, i) => ({ ...s, color: i, team: teams ? i % 2 : i, lives, hp: 100, gold, x: null, y: 0, z: null, yaw: 0, pitch: 0.7, hits: 0, shots: 0, good: 0, hurt: 0, found: 0, shield: false }));
+  w.players = seats.map((s, i) => ({ ...s, color: i, team: teams ? s.team ?? i % 2 : i, lives, hp: 100, gold, x: null, y: 0, z: null, yaw: 0, pitch: 0.7, hits: 0, shots: 0, good: 0, hurt: 0, found: 0, shield: false }));
   w.place(r); for (const p of w.players) { p.yaw = round(Math.atan2(-p.x, -p.z)); }
   if (w.den) { const s = w.lair(r, 4); if (s) w.chests.push({ ...s, gold: 400 }); }      // there is always something in the cave
   for (let i = w.chests.length; i < (w.N > 331 ? 18 : w.N > 161 ? 14 : 6); i++) w.chests.push(w.chest(r));
@@ -619,6 +627,9 @@ export function think(w, id, skill = 1, tries = 0, r = Math.random) {
 // The slot machine for whoever is watching, played with the gold of the match.
 /** The symbols: name, how many of the 20 stops on a reel it has, what three pay and what two pay, times the bet. */
 export const SYMBOLS = [['cobra', 1, 50, 6], ['skull', 2, 25, 3], ['chest', 3, 12, 2], ['rum', 4, 8, 2], ['anchor', 5, 5, 1], ['swords', 5, 4, 1]], STOPS = SYMBOLS.flatMap(([, n], i) => Array(n).fill(i));
+/** The devil's deal: one spin for whoever is out of the match, free, once. One in ten comes back with one life. Gives { won, r }: three devils, or anything else. */
+export const DEVIL = 0.1;
+export function deal(r = Math.random) { const won = r() < DEVIL; let s = [0, 0, 0]; if (!won) do s = [0, 1, 2].map(() => Math.floor(r() * 6)); while (s[0] === s[1] && s[1] === s[2]); return { won, r: s }; }
 export const spin = (r = Math.random) => [0, 1, 2].map(() => STOPS[Math.floor(r() * STOPS.length)]);
 /** How big a show a result gets: 0 nothing, 1 the bet back, 2 a small win, 3 a big one, 4 a huge one, 5 the jackpot. */
 export const tier = times => times >= 50 ? 5 : times >= 12 ? 4 : times >= 4 ? 3 : times > 1 ? 2 : times ? 1 : 0;

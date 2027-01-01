@@ -1,11 +1,13 @@
 // Runs a match: whose turn it is, what a shot does, who has won. It runs on one device, the host's (also when playing alone against
 // the computer), and tells every device, its own included, through [tell].
-import { nature, cost, kill, KILL_S, newMatch, unpack, pack, standing, fire, think, weapon, SKIES, TURN_MS, MAX_PITCH, MIN_PITCH, lowest, spin, pays } from './sim.js?v=2701011612';
+import { nature, cost, kill, KILL_S, newMatch, unpack, pack, standing, fire, think, weapon, SKIES, TURN_MS, MAX_PITCH, MIN_PITCH, lowest, spin, pays, deal } from './sim.js?v=2701011629';
 const num = (v, a, b) => typeof v === 'number' && Number.isFinite(v) ? Math.max(a, Math.min(b, v)) : null;
 /** How long a match waits for someone who went to another app on their own turn. */
 export const PAUSE = 120000;
+/** The devil's deal: how long the reels of it turn (nobody hears how it went before they stop), and how long a match that is decided waits for whoever can still make one. */
+export const FATE = 4800, LAST = 15000;
 export class Host {
-  constructor(seats, { map, lives, skill = 1, teams = false, sky = 'any' }, tell, from = null) { this.tell = tell; this.skills = Object.fromEntries(seats.map(s => [s.id, s.skill ?? skill])); this.w = from ? unpack(from.d) : newMatch(Math.random() * 4294967296 >>> 0, map, seats, { lives, teams: teams && seats.length === 4, sky: sky === 'any' ? SKIES[Math.random() * SKIES.length | 0][0] : sky }); this.away = new Set(); this.tries = {}; this.n = from ? from.n : 0; if (from) { this.last = from.last; this.tries = from.tries; } this.since = from ? from.since || 0 : 0; this.turn = null; this.timers = new Set(); }
+  constructor(seats, { map, lives, skill = 1, teams = false, sky = 'any' }, tell, from = null) { this.tell = tell; this.skills = Object.fromEntries(seats.map(s => [s.id, s.skill ?? skill])); this.w = from ? unpack(from.d) : newMatch(Math.random() * 4294967296 >>> 0, map, seats, { lives, teams: teams && seats.length > 2 && new Set(seats.map((s, i) => s.team ?? i % 2)).size > 1, sky: sky === 'any' ? SKIES[Math.random() * SKIES.length | 0][0] : sky }); this.away = new Set(); this.tries = {}; this.n = from ? from.n : 0; if (from) { this.last = from.last; this.tries = from.tries; } this.since = from ? from.since || 0 : 0; this.turn = null; this.timers = new Set(); this.fates = 0; for (const p of this.w.players) if (p.rise) this.#rise(p); }
   after(ms, f) { const t = setTimeout(() => { this.timers.delete(t); if (!this.shut) f(); }, ms); this.timers.add(t); }
   calm() { for (const t of this.timers) clearTimeout(t); this.timers.clear(); }
   start() { this.tell({ t: 'start', d: pack(this.w) }); this.last = Math.floor(Math.random() * this.w.players.length); this.after(2600, () => this.next()); }
@@ -14,10 +16,17 @@ export class Host {
   /** Goes on as soon as everyone is back, and after [ms] without those who are not. */
   resume(ms = 30000) { const until = Date.now() + ms, look = () => { if (!this.away.size || Date.now() > until) this.after(600, () => this.next()); else this.after(150, look); }; look(); }
   /** For a device that comes in while the match is going. */
-  again() { return [{ t: 'start', d: pack(this.w) }, ...(this.turn ? [{ ...this.said, gold: this.w.players.find(p => p.id === this.turn).gold, left: Math.max(0, this.ends - Date.now()) }] : []), ...(this.turn && this.paused ? [{ t: 'pause', p: this.turn, on: true }] : [])]; }
+  again() { return [{ t: 'start', d: pack(this.w) }, ...(this.turn ? [{ ...this.said, gold: this.w.players.find(p => p.id === this.turn).gold, left: Math.max(0, this.ends - Date.now()) }] : []), ...(this.turn && this.paused ? [{ t: 'pause', p: this.turn, on: true }] : []), ...(this.call ? [{ ...this.call, left: Math.max(0, this.until - Date.now()) }] : [])]; }
   next() {
     this.calm(); this.paused = false; if (this.hold && this.hold()) return; const all = this.w.players, up = this.w.alive();
-    const sides = this.w.sides();
+    const sides = this.w.sides(), out = all.filter(p => p.lives <= 0), someone = all.some(p => !p.bot && !this.away.has(p.id));
+    if (someone) { for (const p of out) if (p.bot && !p.soul) this.deal(p.id); if (this.fates) { this.due = true; return; } }
+    for (const p of out) { const pal = p.bot && p.gold > 0 && all.filter(q => q.team === p.team && q.lives > 0)[0]; if (pal) this.give(p.id, { to: pal.id, n: p.gold }); }      // a computer that is out leaves its gold to its own side
+    if (sides.length < 2 && someone) {      // decided, unless someone gets a life back from the devil
+      const may = out.filter(p => !p.bot && !p.soul && !this.away.has(p.id) && p.team !== sides[0]);
+      if (may.length && !this.call) { this.until = Date.now() + LAST; this.turn = null; this.call = { t: 'last', ids: may.map(p => p.id), left: LAST }; this.tell(this.call); }
+      if (may.length && Date.now() < this.until - 20) return this.after(this.until - Date.now(), () => this.next());
+    } else this.call = null;
     if (sides.length < 2 || !all.some(p => !p.bot && !this.away.has(p.id))) { this.over = true; this.turn = null; return this.tell({ t: 'over', team: sides.length === 1 ? sides[0] : null }); }
     if (this.w.env && this.since >= up.length) { this.since = 0; this.turn = null; const o = nature(this.w); if (o) { this.tell({ t: 'shot', yaw: 0, pitch: 0, o, now: standing(this.w) }); return this.after(o.end * 1000 + 700 + (kill(o) ? KILL_S * 1000 : 0), () => this.next()); } }
     this.since++; do this.last = (this.last + 1) % all.length; while (all[this.last].lives <= 0);
@@ -40,6 +49,14 @@ export class Host {
     const p = this.w.players.find(p => p.id === id), now = Date.now(), n = m.n; if (!p) return; if (this.over || !Number.isInteger(n) || n < 1 || n > p.gold || now - (this.spun?.[id] || 0) < 900) return this.tell({ t: 'slot', p: id });
     (this.spun ||= {})[id] = now; const r = spin(), win = n * pays(r); p.gold += win - n; const gift = p.gold < 1 ? 1 : undefined; if (gift) p.gold = 1; this.tell({ t: 'slot', p: id, r, bet: n, win, gift });      // whoever has lost everything gets a single coin
   }
+  /** The devil's deal of someone who is out. */
+  deal(id) {
+    const p = this.w.players.find(p => p.id === id); if (!p || this.over || p.lives > 0 || p.soul) return; const { won, r } = deal(); p.soul = true; if (won) p.rise = true; this.tell({ t: 'deal', p: id, r, won }); this.fates++;
+    setTimeout(() => { if (this.shut) return; this.fates--; if (p.rise) this.#rise(p); if ((this.due || this.call) && !this.fates) { this.due = false; this.next(); } }, p.bot ? 900 : FATE);      // (not one of the timers that end with a turn)
+  }
+  #rise(p) { delete p.rise; p.lives = 1; p.hp = 0; p.down = true; p.shield = false; this.tell({ t: 'risen', p: p.id }); }
+  /** Gold from someone who is out to someone who is not. */
+  give(id, m) { const p = this.w.players.find(p => p.id === id), q = this.w.players.find(p => p.id === m.to), n = m.n; if (!p || !q || this.over || p.lives > 0 || q.lives <= 0 || !Number.isInteger(n) || n < 1 || n > p.gold) return; p.gold -= n; q.gold += n; this.tell({ t: 'gave', p: id, to: q.id, n }); }
   /** Someone left for another app (on), or is back. Their turn waits for them, and then starts afresh. */
   nap(id, on) { this.naps ||= new Map(); if (on) { if (!this.naps.has(id)) this.naps.set(id, Date.now()); if (this.turn === id && !this.paused) this.#pause(id); } else { this.naps.delete(id); if (this.turn === id && this.paused && !this.away.has(id)) this.#go(id); } }
   #waits(id) { return this.naps && this.naps.has(id) ? Math.max(0, PAUSE - Date.now() + this.naps.get(id)) : 0; }

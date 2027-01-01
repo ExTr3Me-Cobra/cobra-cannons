@@ -112,8 +112,21 @@ export class Built {
   }
   /** After a change to the ground: whatever it touches, without what is gone. Without [e]: all of them. */
   set(e) { for (const q of this.all) if (!e || !e.r || Math.hypot(e.x - q.s.x, e.z - q.s.z) < q.s.long + e.r + 2) this.#make(q); }
-  #make({ m, b }) {
-    const { h, deck, stuff } = this.w, P = [], C = [], U = []; for (const o of b) { const { k } = o; if (stuff[k] && h[k] < deck[k] - 0.12 && o.y > h[k] + 0.1) continue; for (const i of [0, 3, 2, 0, 2, 1]) { P.push(...o.p[i]); U.push(...o.t[i]); for (const c of o.c) C.push(c * c); } }
+  /** The boards that are still there and hang on to the ground, by way of one another. Each knows the small cubes of space it runs through. */
+  #held(q, left, h) {
+    const { N, HALF } = this.w, sand = this.w.sand && this.w.sand[q.b[0].k] === this.w.sand[q.b[0].k], D = 0.6, n = left.length, at = new Map(), ground = this.under(h), todo = [], seen = new Uint8Array(n);
+    for (let i = 0; i < n; i++) {
+      const o = left[i]; if (!o.in) { o.in = []; const lo = [0, 1, 2].map(a => Math.min(...o.p.map(p => p[a]))), hi = [0, 1, 2].map(a => Math.max(...o.p.map(p => p[a]))), [A, B, E, F] = o.p, had = new Set(), su = Math.max(1, Math.ceil(Math.max(Math.hypot(B[0] - A[0], B[1] - A[1], B[2] - A[2]), Math.hypot(E[0] - F[0], E[1] - F[1], E[2] - F[2])) / 0.35)), sv = Math.max(1, Math.ceil(Math.max(Math.hypot(F[0] - A[0], F[1] - A[1], F[2] - A[2]), Math.hypot(E[0] - B[0], E[1] - B[1], E[2] - B[2])) / 0.35));
+        for (let u = 0; u <= su; u++) for (let v = 0; v <= sv; v++) { const c = [0, 1, 2].map(a => (A[a] * (1 - u / su) + B[a] * u / su) * (1 - v / sv) + (F[a] * (1 - u / su) + E[a] * u / su) * v / sv); for (const e of [-0.2, 0.2]) for (let a = 0; a < 3; a++) { const d = [0, 0, 0]; d[a] = e; had.add(((Math.floor((c[0] + d[0] + 200) / D) * 800 + Math.floor((c[2] + d[2] + 200) / D)) * 200) + Math.floor((c[1] + d[1] + 20) / D)); } }
+        o.in = [...had]; o.low = lo[1]; o.mid = Math.round(((lo[2] + hi[2]) / 2 + HALF) / 0.8) * N + Math.round(((lo[0] + hi[0]) / 2 + HALF) / 0.8); }
+      for (const c of o.in) { const l = at.get(c); if (l) l.push(i); else at.set(c, [i]); } if (o.low < ground(o.mid) + 0.25 || (!sand && o.low < h[o.k] + 0.6)) {      /* (a fort is solid: what its stones carry stands) */ seen[i] = 1; todo.push(i); }
+    }
+    while (todo.length) for (const c of left[todo.pop()].in) { const l = at.get(c); if (!l) continue; at.delete(c); for (const i of l) if (!seen[i]) { seen[i] = 1; todo.push(i); } }
+    const loose = left.filter((o, i) => !seen[i]); if (!q.free) { q.free = new Set(loose); return; }
+    return loose.length ? left.filter((o, i) => seen[i] || q.free.has(o)) : left;
+  }
+  #make(q) {
+    const { m, b } = q, { h, deck, stuff } = this.w, P = [], C = [], U = [], left = b.filter(({ k, y }) => !(stuff[k] && h[k] < deck[k] - 0.12 && y > h[k] + 0.1)); if (!q.free && left.length < b.length) this.#held(q, b, deck);      /* as it was built nothing hangs in the air: what this finds then it cannot judge */ for (const o of left.length < b.length ? this.#held(q, left, h) : left) { for (const i of [0, 3, 2, 0, 2, 1]) { P.push(...o.p[i]); U.push(...o.t[i]); for (const c of o.c) C.push(c * c); } }
     m.geometry.dispose(); const g = m.geometry = new T.BufferGeometry(); for (const [name, a, n] of [['position', P, 3], ['color', C, 3], ['uv', U, 2]]) g.setAttribute(name, new T.BufferAttribute(new Float32Array(a), n)); g.computeVertexNormals();
   }
 }
