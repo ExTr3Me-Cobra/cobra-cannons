@@ -40,6 +40,8 @@ export const CAVE = 0.1;
 export const REACH = 108;
 export const SKIES = [['day', 'Sunny'], ['dusk', 'Sunset'], ['storm', 'Storm']];
 export const TURN_MS = 45000;
+/** Driving on the own turn: what it costs, how far that goes (ten feet), and how fast with the stick all the way up. */
+export const DRIVE = { id: 'drive', cost: 250 }, DRIVE_FAR = 3.05, DRIVE_FAST = 1.6;
 
 // blast: how wide, hurt: damage at the centre, dig: how deep the hole is. kind says how it behaves (see fly below).
 export const WEAPONS = [
@@ -143,6 +145,18 @@ export class World {
   /** Which thing of the armies is at this spot: its number in props, or -1. */
   propAt(x, y, z, room = 0) {
     const all = this.props; for (let i = 0; i < all.length; i++) { const p = all[i]; if (!p.up) continue; const dx = x - p.x, dz = z - p.z; if (dx > 5 || dx < -5 || dz > 5 || dz < -5) continue; const s = Math.sin(p.a), c = Math.cos(p.a), [w, l, t] = PROPS[p.k]; if (Math.abs(dx * c - dz * s) > w + room || Math.abs(dx * s + dz * c) > l + room) continue; const g = this.high(p); if (y < g + t + room && y > g - 2) return i; } return -1;
+  }
+  /** Drives a cannon d metres on (below 0: back), the way it looks, along the ground. It stops before water, lava, cliffs, walls and whatever stands there. How far it got. */
+  creep(p, yaw, d) {
+    const q = points(this, p, yaw, 0), l = (Math.hypot(q.x, q.z) || 1) * Math.sign(d || 1), ux = q.x / l, uz = q.z / l, E = this.HALF - 2, all = Math.abs(d); let gone = 0;
+    const near = (o, r, x, z) => { const a = (o.x - x) ** 2 + (o.z - z) ** 2; return a < r * r && a < (o.x - p.x) ** 2 + (o.z - p.z) ** 2; };      // (away from something it may always go)
+    while (gone < all - 1e-6) {
+      const s = Math.min(0.1, all - gone), x = p.x + ux * s, z = p.z + uz * s, y = this.at(x, z, p.y + 0.3), g = this.ground(x, z, p.y + 0.3);
+      if (Math.abs(x) > E || Math.abs(z) > E || y < 0.3 || this.liquid(x, z, y) != null || Math.abs(y - p.y) > s * 1.9 + 0.02 || g.y > y + 0.5 || g.c - y < 1.8 || this.solid(x + ux, y + 2.1, z + uz)) break;
+      if (this.up().some(o => o !== p && near(o, 2.6, x, z)) || this.kegs.some(o => o.up && near(o, 1.8, x, z)) || this.palms.some(o => o.up && near(o, 1.4, x, z)) || this.rods.some(o => near(o, 2, x, z)) || (this.props && this.props.some(o => o.up && near(o, 3.4, x, z)))) break;
+      p.x = x; p.z = z; p.y = y; gone += s;
+    }
+    if (gone) { p.x = round(p.x); p.z = round(p.z); p.y = this.at(p.x, p.z, p.y + 0.3); } return gone;
   }
   /** What a tank or a gun stands on: a trench is narrower than a tank is long. */
   high(p) { if (p.k !== 'tank') return this.at(p.x, p.z); const s = Math.sin(p.a) * 2.4, c = Math.cos(p.a) * 2.4; return Math.max(this.at(p.x, p.z), (this.at(p.x + s, p.z + c) + this.at(p.x - s, p.z - c)) / 2); }

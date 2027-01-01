@@ -1,10 +1,10 @@
 // Draws the island, the sea, the cannons and the explosions, and shows the list of events the host sends (see sim.js).
 import * as T from './lib/three.js?h=865732442';
-import { Shots } from './shots.js?v=2701012212';
-import { Built, mast as rig } from './built.js?v=2701012212';
-import { War } from './war.js?v=2701012212';
-import { N, SIZE, CELL, HALF, color, sides, BED, seat, points, muzzle, lowest, rng, INSTANT, weapon, kill, KILL_S, QUICK, REAL_TWISTER, sandstorm } from './sim.js?v=2701012212';
-import { play as sound } from './sound.js?v=2701012212';
+import { Shots } from './shots.js?v=2701012226';
+import { Built, mast as rig } from './built.js?v=2701012226';
+import { War } from './war.js?v=2701012226';
+import { N, SIZE, CELL, HALF, color, sides, BED, seat, points, muzzle, lowest, rng, INSTANT, weapon, kill, KILL_S, QUICK, REAL_TWISTER, sandstorm } from './sim.js?v=2701012226';
+import { play as sound } from './sound.js?v=2701012226';
 
 // The three kinds of weather: the sky from top to horizon, the three layers of a cloud, the haze, the light, and the sea (shallow, deep).
 const LOOKS = {
@@ -411,6 +411,8 @@ export class View {
   photo(wide, tell, after = 0) { this.snap = { wide, tell, at: this.time + after }; }
   /** Where your last shot came down. */
   flag(at) { this.flagged = at; }
+  /** Somebody drove a bit: the cannon rolls after where the host has it. */
+  drove(p) { const c = this.cannons.get(p.id); c.goal = { x: p.x, z: p.z }; this.#clear(p.x, p.z); this.mapOld = true; const u = Math.random() * 2 - 1; if (Math.random() < 0.6) this.bit(c.x + u, c.y + 0.2, c.z - u, { c: '#d8c49a', a: 0.3, b: 1.1, life: 0.6, vy: 0.7, vx: u }); }
   aim(id, yaw, pitch) { const c = this.cannons.get(id); if (c) { c.toYaw = yaw; c.toPitch = pitch; } }
 
   // ------------------------------------------------ showing a shot
@@ -418,7 +420,7 @@ export class View {
   #way(c) { const d = points(this.w, c, c.yaw, 0), l = Math.hypot(d.x, d.z) || 1; return [d.x / l, d.z / l]; }
   /** One step of the Terrain Laser: everything in it happens at once, and the camera stays with the cannon. */
   burn(o, told) { const seen = this.seen; this.run = { ...o, t: 0, at: 0, told, quick: true, kill: null }; this.cutting = true; try { for (const e of o.ev) this.#event(e); } finally { this.cutting = false; this.run = null; this.seen = seen; } const now = performance.now(); if (this.owed && now - this.rested > 1000) this.rest(); else if (this.chips && now - (this.chipped || 0) > 450) this.#chip(); }
-  show(shot, told, quick) { this.run = { ...shot, t: 0, at: 0, told, quick, kill: quick ? null : kill(shot) }; this.balls = []; if (!quick) { this.mode = 'shot'; this.focus = null; } else if (shot.by) this.focus = shot.by; this.track = null; const from = this.cannons.get(shot.by); if (from) this.way = this.#way(from); this.watch = INSTANT.has(weapon(shot.w).kind) && shot.w !== 'push' && shot.w !== 'quake' ? shot.by : null; this.wide_ = shot.env === 'tide' ? { x: 0, z: 0, r: 66, y: 34, at: 0 } : shot.env === 'twister' ? { x: this.w.twist.x, z: this.w.twist.z, r: 88, y: 30, at: 22 } : shot.env === 'raid' ? { ...over(shot), r: 100, y: 64, at: 6 } : null; if (shot.env === 'frost' || shot.env === 'desert') this.seen = V(this.look.x, this.look.y, this.look.z); }      // with nothing flying, the camera stays with the cannon
+  show(shot, told, quick) { for (const c of this.cannons.values()) if (c.goal) { c.x = c.goal.x; c.z = c.goal.z; c.goal = null; } this.run = { ...shot, t: 0, at: 0, told, quick, kill: quick ? null : kill(shot) }; this.balls = []; if (!quick) { this.mode = 'shot'; this.focus = null; } else if (shot.by) this.focus = shot.by; this.track = null; const from = this.cannons.get(shot.by); if (from) this.way = this.#way(from); this.watch = INSTANT.has(weapon(shot.w).kind) && shot.w !== 'push' && shot.w !== 'quake' ? shot.by : null; this.wide_ = shot.env === 'tide' ? { x: 0, z: 0, r: 66, y: 34, at: 0 } : shot.env === 'twister' ? { x: this.w.twist.x, z: this.w.twist.z, r: 88, y: 30, at: 22 } : shot.env === 'raid' ? { ...over(shot), r: 100, y: 64, at: 6 } : null; if (shot.env === 'frost' || shot.env === 'desert') this.seen = V(this.look.x, this.look.y, this.look.z); }      // with nothing flying, the camera stays with the cannon
   #event(e) {
     const w = this.w, p = e.p && w.players.find(p => p.id === e.p), c = e.p && this.cannons.get(e.p); if (this.shots.event(e, p, c)) { this.run.told(e, p); return; }
     if (e.k === 'ball') { const raid = this.run.env === 'raid', b = this.shots.ball(e, raid ? 'bomb' : this.run.w, this.count = (this.count || 0) + 1); if (raid) { b.m.scale.setScalar(1.5); sound.fall(); } this.stage.add(b.m); this.balls.push({ ...b, e, from: this.run.t, puff: 0 }); }
@@ -494,6 +496,7 @@ export class View {
     if (this.rise) this.#grow(Math.min(raw, 0.25)); if (this.flow) this.#flowing(Math.min(raw, 0.25) * pace); if (this.sheet) this.#glow(dt); if (this.w && this.w.parts && this.mere && this.mere.live.length) this.#seep(dt);
     if (this.w) for (const p of this.w.players) {
       const c = this.cannons.get(p.id); if (c.toYaw != null) { c.yaw = turnTo(c.yaw, c.toYaw, Math.min(1, dt * 14)); c.pitch = mix(c.pitch, c.toPitch, Math.min(1, dt * 14)); }
+      if (c.goal) { const k = Math.min(1, dt * 11); c.x = mix(c.x, c.goal.x, k); c.z = mix(c.z, c.goal.z, k); if (Math.hypot(c.x - c.goal.x, c.z - c.goal.z) < 0.004) { c.x = c.goal.x; c.z = c.goal.z; c.goal = null; } }
       if (this.shots.glides.has(p.id)) c.kick = 0; else if (c.y > p.y + 0.02) { c.fall = (c.fall || 0) + 22 * dt; c.y = Math.max(p.y, c.y - c.fall * dt); } else { c.fall = 0; c.y = mix(c.y, p.y, Math.min(1, dt * 8)); } c.kick = Math.max(0, c.kick - dt * 3); c.g.visible = !c.gone; if (p.lives > 0 && p.hp > 0) c.gone = false;
       const u = seat(this.w, c.x, c.z, c.y); c.tilt = Math.max(c.pitch, lowest(this.w, c, c.yaw)); c.g.position.set(c.x, c.y, c.z); c.g.quaternion.setFromUnitVectors(V(0, 1, 0), V(u.x, u.y, u.z)); if (c.spin) c.g.rotateX(c.spin); c.base.rotation.y = c.yaw; c.arm.rotation.x = -c.tilt; c.arm.position.set(0, 1.3 - 0.55 * c.kick * c.kick * Math.sin(c.tilt), -0.55 * c.kick * c.kick * Math.cos(c.tilt));      // the whole cannon tilts with the ground, and the shot with it
       c.tag.visible = !(this.mode === 'aim' && this.focus === p.id); if (c.tag.visible) this.#fade(c, dt);

@@ -1,16 +1,16 @@
 // The screens, the controls, and what each device does with what the host tells it.
-import { machine, party } from './slots.js?v=2701012212';
-import { cost, reach, PUSH, WORLD, resettle, WEAPONS, INSTANT, weapon, MAPS, MEDIUM, LARGE, SKIES, COLORS, color, PUFFY, PUFFY_GOLD, path, newMatch, decoy, unpack, MAX_PITCH, lowest, points, sandstorm } from './sim.js?v=2701012212';
-import { note, pic, vitals, send as sendLog, on as logOn, setOn as setLog, BUILD } from './diag.js?v=2701012212';
-import { keepAwake, awakeState } from './awake.js?v=2701012212';
-import { freshen, newer, fetched, moveTo, settled, carry, carried } from './update.js?v=2701012212';
-import { View } from './view.js?v=2701012212';
-import { Host } from './host.js?v=2701012212';
-import { isPrivate, roomName, opens, HostRoom, joinRoom, takeLink, openRooms, sweepLeft, signIn, signedIn, who, invite, hasKey, canOnline, device, VERSION } from './net.js?v=2701012212';
-import { bells, enlist, people as crewOf, send as sendInvite, allow } from './invite.js?v=2701012212';
-import { skinStart } from './skin.js?v=2701012212';
-import { fill, inApp, ios, needsHome, addHome, keepInvite, keptInvite, tall } from './home.js?v=2701012212';
-import { play as sound, wake, muted, setMuted, music, setMusic, theme, inMatch, tuneState } from './sound.js?v=2701012212';
+import { machine, party } from './slots.js?v=2701012226';
+import { cost, DRIVE, DRIVE_FAR, DRIVE_FAST, reach, PUSH, WORLD, resettle, WEAPONS, INSTANT, weapon, MAPS, MEDIUM, LARGE, SKIES, COLORS, color, PUFFY, PUFFY_GOLD, path, newMatch, decoy, unpack, MAX_PITCH, lowest, points, sandstorm } from './sim.js?v=2701012226';
+import { note, pic, vitals, send as sendLog, on as logOn, setOn as setLog, BUILD } from './diag.js?v=2701012226';
+import { keepAwake, awakeState } from './awake.js?v=2701012226';
+import { freshen, newer, fetched, moveTo, settled, carry, carried } from './update.js?v=2701012226';
+import { View } from './view.js?v=2701012226';
+import { Host } from './host.js?v=2701012226';
+import { isPrivate, roomName, opens, HostRoom, joinRoom, takeLink, openRooms, sweepLeft, signIn, signedIn, who, invite, hasKey, canOnline, device, VERSION } from './net.js?v=2701012226';
+import { bells, enlist, people as crewOf, send as sendInvite, allow } from './invite.js?v=2701012226';
+import { skinStart } from './skin.js?v=2701012226';
+import { fill, inApp, ios, needsHome, addHome, keepInvite, keptInvite, tall } from './home.js?v=2701012226';
+import { play as sound, wake, muted, setMuted, music, setMusic, theme, inMatch, tuneState } from './sound.js?v=2701012226';
 
 const $ = id => document.getElementById(id), el = (tag, text, cls) => { const e = document.createElement(tag); if (text != null) e.textContent = text; if (cls) e.className = cls; return e; };
 const SCREENS = ['home', 'menu', 'sign', 'online', 'list', 'lobby', 'hud', 'over', 'ask'], show = id => { for (const s of SCREENS) $(s).hidden = s !== id; $('arms').hidden = $('locked').hidden = $('alms').hidden = $('guests').hidden = $('bell').hidden = true; };
@@ -116,7 +116,7 @@ function fromGuest(r, m, link) {
 }
 function guestGone(r, link) { const s = link.seat; if (moving || r !== room || !s || s.link !== link) return; s.link = null; if (r.engine && !r.engine.over) { s.away = true; r.engine.gone(s.id); feed(s.name + ' lost the connection'); } else r.seats.splice(r.seats.indexOf(s), 1); seatsNow(); }
 /** What a player does reaches the engine of the match, on the host's device only. */
-function act(id, m) { const e = room.engine; if (!e) return; if (m.t === 'aim') e.aim(id, m); else if (m.t === 'fire') e.shoot(id, m); else if (m.t === 'beam') e.beam(id, m); else if (m.t === 'bet') e.bet(id, m); else if (m.t === 'deal') e.deal(id); else if (m.t === 'give') e.give(id, m); else if (m.t === 'nap') e.nap(id, m.on === true); }
+function act(id, m) { const e = room.engine; if (!e) return; if (m.t === 'aim') e.aim(id, m); else if (m.t === 'fire') e.shoot(id, m); else if (m.t === 'beam') e.beam(id, m); else if (m.t === 'drive') e.drive(id, m); else if (m.t === 'bet') e.bet(id, m); else if (m.t === 'deal') e.deal(id); else if (m.t === 'give') e.give(id, m); else if (m.t === 'nap') e.nap(id, m.on === true); }
 /** Home, or another app for a moment: the others are told, so nobody hangs up and the match waits. */
 document.addEventListener('visibilitychange', () => { const r = room, m = { t: 'nap', on: document.hidden }; if (!r || moving) return; if (r.host) { if (r.net) r.net.send(m); act('p0', m); } else if (r.link) r.link.send(m); });
 const plain = r => ({ t: 'room', seats: r.seats.map(({ id, name, bot, away, team }) => ({ id, name, bot, away, team })), map: r.map, lives: r.lives, skill: r.skill, sky: r.sky, teams: r.teams, free: r.free, code: r.code, title: r.net ? roomName(r.net.dir) : '' });
@@ -219,7 +219,7 @@ async function takeUp(c) {
 let queue = [];
 keepAwake(() => !!room);      // in the lobby, in a match, and while the others play
 /** Things happen on the screen one after the other, so what comes while a shot is still being shown waits for it. */
-function hear(m) { if (m.t !== 'aim' && (m.t !== 'beam' || m.off)) note('game', m.t === 'start' ? { t: 'start', seed: m.d.seed, map: m.d.map, sky: m.d.sky, players: m.d.players, edits: (m.d.edits || []).length } : m); if (m.t === 'start') { queue = []; return begin(m); } if (!G) return; if (m.t === 'slot') return luck(m); if (m.t === 'deal') return deals(m); if (m.t === 'gave') return gave(m); queue.push(m); next(); }
+function hear(m) { if (m.t !== 'aim' && (m.t !== 'drove' || m.buy || !m.left) && (m.t !== 'beam' || m.off)) note('game', m.t === 'start' ? { t: 'start', seed: m.d.seed, map: m.d.map, sky: m.d.sky, players: m.d.players, edits: (m.d.edits || []).length } : m); if (m.t === 'start') { queue = []; return begin(m); } if (!G) return; if (m.t === 'slot') return luck(m); if (m.t === 'deal') return deals(m); if (m.t === 'gave') return gave(m); queue.push(m); next(); }
 const gild = (p, by) => { p.gold += by; for (const q of [G.shown, ...queue]) { if (!q || !by) continue; if (q.t === 'turn' && q.p === p.id) q.gold += by; if (q.t === 'shot') q.now.players.find(x => x.id === p.id).gold += by; } };
 const myself = () => G && G.w.players.find(p => p.id === room.me), news = (text, kind) => { const d = el('div', text, kind); $('news').append(d); setTimeout(() => d.remove(), 5000); }, coinsOf = n => n + (n === 1 ? ' coin' : ' coins');
 /** Someone who is out spins with the devil. Only their own screen shows the reels; everyone hears of it if it works (risen). */
@@ -252,10 +252,10 @@ function next() {
     const m = queue.shift(), p = m.p && G.w.players.find(p => p.id === m.p);
     if (m.t === 'aim') { if (!(m.p === room.me && G.turn === room.me)) { view.aim(m.p, m.yaw, m.pitch); G.theirs = { q: m.q, w: m.w, s: m.s === true }; G.near = m.z || 1; view.above = G.high = !!m.v; /* the island from above and the zoom too */ } }
     else if (m.t === 'turn') {
-      G.paused = false; G.call = 0; G.high = false; G.near = 1; G.turn = m.p; G.ends = m.free ? Infinity : Date.now() + m.left; G.w.wind = m.wind; G.env = m.env; if (m.calm != null) G.w.calm = m.calm; G.w.blizzard = m.blizzard || false; if (m.front) G.w.front = m.front; if (G.w.props) { G.w.roll(1); G.w.drive(m.tanks); } if (G.w.twist) G.w.twist.off = !!m.still;      /* what the host says counts, so no screen keeps either a turn too long */ p.gold = m.gold; if (m.spawn) { Object.assign(p, { hp: 100 }); delete p.down; const e = m.spawn.e; if (e && !G.w.edits.some(q => q.k === 'level' && q.x === e.x && q.z === e.z && q.d === e.d)) { G.w.edit(e); view.ground(e); } view.arrive(p, m.spawn); } G.state = m.p === room.me ? 'aim' : 'wait'; view.mode = 'aim'; view.focus = m.p; view.above = false; view.seen = null; G.theirs = null; sentAs = '';
+      G.paused = false; G.call = 0; G.high = false; G.near = 1; G.turn = m.p; G.fare = { n: 0, left: 0 }; park(); G.ends = m.free ? Infinity : Date.now() + m.left; G.w.wind = m.wind; G.env = m.env; if (m.calm != null) G.w.calm = m.calm; G.w.blizzard = m.blizzard || false; if (m.front) G.w.front = m.front; if (G.w.props) { G.w.roll(1); G.w.drive(m.tanks); } if (G.w.twist) G.w.twist.off = !!m.still;      /* what the host says counts, so no screen keeps either a turn too long */ p.gold = m.gold; if (m.spawn) { Object.assign(p, { hp: 100 }); delete p.down; const e = m.spawn.e; if (e && !G.w.edits.some(q => q.k === 'level' && q.x === e.x && q.z === e.z && q.d === e.d)) { G.w.edit(e); view.ground(e); } view.arrive(p, m.spawn); } G.state = m.p === room.me ? 'aim' : 'wait'; view.mode = 'aim'; view.focus = m.p; view.above = false; view.seen = null; G.theirs = null; sentAs = '';
       if (G.state === 'aim') { const c = view.cannons.get(room.me); G.yaw = c.yaw; G.pitch = c.pitch; turnBy(0, 0); if (cost(G.w, weapon(G.arm)) > p.gold) G.arm = 'ball'; sound.turn(); if (navigator.vibrate) try { navigator.vibrate(60); } catch (e) {} if (!slots.open) banner('Your turn'); } else banner(p.name + '\'s turn'); people(); controls();
     } else if (m.t === 'shot') {
-      G.state = 'show'; G.by = m.o.by; G.shown = m; G.turn = null;
+      park(); G.state = 'show'; G.by = m.o.by; G.shown = m; G.turn = null;
       if (m.o.tanks && G.w.props) { G.w.ways.clear(); for (const [i, x, z, a] of m.o.tanks) Object.assign(G.w.props[i], { x, z, a }); }      // where the host had them when it was fired
       if (m.o.env) {      // the turn of the sea, of the blizzard, of the twister or of the bombers
         G.env = 0; controls(); people(); view.above = false; const t = m.o.ev.find(e => e.k === 'tide'), z = m.o.ev.find(e => e.k === 'blizzard'), y = m.o.ev.find(e => e.k === 'twister'); banner(m.o.env === 'raid' ? 'Bombers overhead!' : y ? y.on ? 'The twister is back!' : 'The twister dies down' : z ? (z.on ? z.on === 'sand' : sandstorm(G.w)) ? z.on ? 'A sandstorm blows in!' : 'The sandstorm clears' : z.on ? 'A blizzard blows in!' : 'The blizzard clears' : 'The tide rises');
@@ -263,6 +263,9 @@ function next() {
       }
       const by = G.w.players.find(p => p.id === m.o.by), c = view.cannons.get(by.id); view.aim(by.id, m.yaw, m.pitch); c.yaw = m.yaw; c.pitch = m.pitch; by.gold -= cost(G.w, weapon(m.o.w)); people(); controls(); if (m.o.w !== 'ball') feed(by.name + (by.name === 'You' ? ' use ' : ' uses ') + weapon(m.o.w).name);
       view.above = false; if (by.id === room.me) { const b = m.o.ev.find(e => e.k === 'ball'); if (b) { const q = b.pts, n = q.length; view.flag({ x: q[n - 3], y: q[n - 2], z: q[n - 1] }); G.lastDeg = degOf(m.yaw, m.pitch); } } view.show(m.o, told, m.quick); view.photo(180, d => pic('shot ' + m.o.w, d), 1); view.run.done = () => { if (!G) return; G.shown = null; settle(m.now); note('sum', sum()); next(); };
+    } else if (m.t === 'drove') {
+      if (m.tanks && G.w.props) { G.w.ways.clear(); for (const [i, x, z, a] of m.tanks) Object.assign(G.w.props[i], { x, z, a }); } const went = p.x !== m.x || p.z !== m.z; Object.assign(p, { x: m.x, y: m.y, z: m.z }); if (went) { view.drove(p); sound.roll(); } if (p.gold !== m.gold) { p.gold = m.gold; people(); } if (m.buy) feed(p.name + (p.name === 'You' ? ' drive' : ' drives'));
+      if (p.id === room.me && G.fare) { G.fare = { n: m.n, left: m.left }; if (m.stop) wheels.stuck = performance.now(); if (G.state === 'aim') turnBy(0, 0); if (went && !m.left) { park(); controls(); } }
     } else if (m.t === 'beam') {      // the Terrain Laser: a step of it, or its end
       if (m.off) { G.lit = 0; view.burn(m.o, told); settle(m.now); view.shots.dark(); G.turn = null; if (G.state === 'aim') G.state = 'wait'; note('sum', sum()); controls(); people(); continue; }
       const first = !lit(); if (first) { feed(p.name + (p.name === 'You' ? ' fire up the laser' : ' fires up the laser')); G.steps = 0; } G.lit = Date.now(); G.w.ways.clear(); if (m.o.tanks && G.w.props) for (const [i, x, z, a] of m.o.tanks) Object.assign(G.w.props[i], { x, z, a }); view.burn(m.o, told);
@@ -278,7 +281,7 @@ function next() {
 /** After a shot everything is set to what the host has, so no two screens can ever differ for longer than one shot. */
 /** The state of this screen in a few numbers. After the same shot they must be the same on every device. */
 function sum() { let t = 0; for (const y of G.w.h) t += y; return { ground: Math.round(t), edits: (G.w.edits || []).length, players: G.w.players.map(p => [p.id, Math.round(p.x * 10) / 10, Math.round(p.z * 10) / 10, p.hp, p.lives]) }; }
-function settle(now) { if (!G) return; now.players.forEach((q, i) => Object.assign(G.w.players[i], q)); G.w.chests = now.chests; if (now.kegs) { G.w.kegs = now.kegs; view.setKegs(); } view.setChests(); for (const p of G.w.players) { const c = view.cannons.get(p.id); c.x = p.x; c.z = p.z; view.tag(p); } people(); }
+function settle(now) { if (!G) return; now.players.forEach((q, i) => Object.assign(G.w.players[i], q)); G.w.chests = now.chests; if (now.kegs) { G.w.kegs = now.kegs; view.setKegs(); } view.setChests(); for (const p of G.w.players) { const c = view.cannons.get(p.id); c.x = p.x; c.z = p.z; c.goal = null; view.tag(p); } people(); }
 function begin(m) { slots.reset(); G = { w: unpack(m.d), state: 'wait', arm: 'ball', turn: null, power: 0.6, last: null }; view.open(G.w); shownMap = ''; view.mode = 'aim'; view.focus = room.me; view.above = false; show('hud'); $('feed').replaceChildren(); banner(MAPS.find(x => x[0] === G.w.map)[1]); if (mine && mine.seed && mine.seed !== G.w.seed) mine = null; const was = mine; if (mine) { G.power = mine.power ?? 0.6; G.last = mine.last; G.lastDeg = mine.lastDeg; G.arm = mine.arm || 'ball'; view.flag(mine.flag); mine = null; } people(); controls(); theme(G.w.map); inMatch(true); if (was && was.cam) { view.eye.fromArray(was.cam[0]); view.look.fromArray(was.cam[1]); } view.frame(0.001); settled(); }
 function told(e, p) {
   if (!G || !room) return;      // the person left while the shot was still being shown
@@ -310,10 +313,10 @@ function people() {
 /** The host's switch in Creative Mode: whether the camera goes with every attack, on all screens. Without it they are over sooner (QUICK). */
 function chaser() { const b = $('chase'), on = !room.quick; b.hidden = !(room.host && G && G.w.free); b.setAttribute('aria-pressed', on); b.lastChild.textContent = on ? 'On' : 'Off'; }
 $('chase').onclick = () => { if (!room || !room.engine) return; room.quick = !room.quick; room.engine.quick = room.quick; chaser(); };
-function controls() { chaser();  const a = weapon(G.arm), mine = G.state === 'aim'; $('ctl').style.visibility = mine ? '' : 'hidden'; $('deg').hidden = $('sights').hidden = !mine; $('arm').children[0].textContent = a.name; $('arm').children[1].textContent = cost(G.w, a) ? a.rate ? a.rate + ' a second' : cost(G.w, a) + ' gold' : 'Free'; $('pow').style.visibility = INSTANT.has(a.kind) ? 'hidden' : ''; $('fire').textContent = a.rate ? lit() ? 'Stop' : 'Fire' : INSTANT.has(a.kind) ? 'Use' : 'Fire'; $('mark').hidden = G.last == null; $('mark').style.left = (G.last ?? 0) * 100 + '%'; showPower(); if (!mine) $('arms').hidden = true; }
+function controls() { chaser();  const a = weapon(G.arm), mine = G.state === 'aim'; $('ctl').style.visibility = mine ? '' : 'hidden'; $('deg').hidden = $('sights').hidden = $('drive').hidden = !mine; if (!mine) park(); $('drive').lastChild.textContent = G.fare && G.fare.left ? feet(G.fare.left) : cost(G.w, DRIVE) ? DRIVE.cost + ' gold' : 'Free'; $('arm').children[0].textContent = a.name; $('arm').children[1].textContent = cost(G.w, a) ? a.rate ? a.rate + ' a second' : cost(G.w, a) + ' gold' : 'Free'; $('pow').style.visibility = INSTANT.has(a.kind) ? 'hidden' : ''; $('fire').textContent = a.rate ? lit() ? 'Stop' : 'Fire' : INSTANT.has(a.kind) ? 'Use' : 'Fire'; $('mark').hidden = G.last == null; $('mark').style.left = (G.last ?? 0) * 100 + '%'; showPower(); if (!mine) $('arms').hidden = true; }
 /** The Terrain Laser burns (the last step of it was just now). */
 const lit = () => !!G && !!G.lit && Date.now() - G.lit < 1200;
-function trigger() {
+function trigger() { if (wheels.on) return;
   if (!G || slots.open || !$('arms').hidden || !$('ask').hidden) return; const a = weapon(G.arm);
   if (G.state === 'aim' && (a.rate || lit())) { view.above = false; return tell({ t: 'beam', on: !lit(), yaw: G.yaw, pitch: G.pitch, q: G.power, w: G.arm, z: Math.round(pinched * 100) / 100, s: view.sights }); }
   if (G.state === 'aim') { view.above = false; if (INSTANT.has(a.kind)) return send(0); G.last = G.power; send(G.power); }
@@ -338,6 +341,21 @@ const muteText = () => { $('mute').textContent = muted ? 'Sound off' : 'Sound on
 $('quit').onclick = () => { $('askNote').textContent = room.solo ? 'This match will be over.' : room.host ? 'You are the host, so it ends for everyone.' : 'You can join again with the same code while it is going.'; $('ask').hidden = false; };
 $('askNo').onclick = () => { $('ask').hidden = true; }; $('askYes').onclick = () => { leave(); menu(); };
 
+// Driving: two sticks as on a controller, in place of power and Fire. Left: forward and back. Right: the same as dragging on the picture. W and S drive too.
+const wheels = { on: false, go: 0, x: 0, y: 0, owed: 0, sent: 0, stuck: 0, was: '' }, feet = m => Math.max(1, Math.round(m / 0.305)) + ' ft';
+function park() { wheels.on = false; wheels.go = wheels.x = wheels.y = wheels.owed = 0; $('hud').classList.remove('driving'); $('sticks').hidden = true; $('drive').setAttribute('aria-pressed', false); for (const s of ['stickL', 'stickR']) $(s).firstElementChild.style.transform = ''; }
+$('drive').onclick = () => { if (wheels.on) return park(); if (!G || G.state !== 'aim' || lit()) return; const me = myself(); if (!G.fare.left && cost(G.w, DRIVE) > me.gold) return banner('Not enough gold'); wheels.on = true; view.above = false; $('arms').hidden = true; $('hud').classList.add('driving'); $('sticks').hidden = false; $('drive').setAttribute('aria-pressed', true); }; $('driven').onclick = () => { park(); if (G) controls(); };
+for (const [id, set] of [['stickL', (x, y) => { wheels.go = -y; }], ['stickR', (x, y) => { wheels.x = x; wheels.y = y; }]]) {
+  const s = $(id), knob = s.firstElementChild, left = id === 'stickL'; let held = null; const at = ev => { const b = s.getBoundingClientRect(), R = b.width * 0.36; let x = left ? 0 : (ev.clientX - b.left - b.width / 2) / R, y = (ev.clientY - b.top - b.height / 2) / R; const f = Math.hypot(x, y); if (f > 1) { x /= f; y /= f; } knob.style.transform = `translate(${x * R}px,${y * R}px)`; const soft = v => { const a = Math.hypot(x, y); return a < 0.12 ? 0 : v; }; set(soft(x), soft(y)); };
+  s.addEventListener('pointerdown', ev => { if (held != null) return; ev.preventDefault(); held = ev.pointerId; try { s.setPointerCapture(held); } catch (e) {} at(ev); }); s.addEventListener('pointermove', ev => { if (ev.pointerId === held) at(ev); }); for (const t of ['pointerup', 'pointercancel', 'lostpointercapture']) s.addEventListener(t, ev => { if (ev.pointerId !== held) return; held = null; knob.style.transform = ''; set(0, 0); });
+}
+/** Each picture while the sticks are there. */
+function steer(dt, now) {
+  const k = Math.min(dt, 0.05), c = v => v * Math.abs(v); if (wheels.x || wheels.y) turnBy(c(wheels.x) * 1.6 * k, -c(wheels.y) * 1.1 * k); const go = Math.max(-1, Math.min(1, wheels.go + keys.has('KeyW') - keys.has('KeyS'))); wheels.owed = go ? wheels.owed + go * DRIVE_FAST * k : 0;
+  if (now - wheels.sent > 80 && Math.abs(wheels.owed) > 0.004) { tell({ t: 'drive', n: G.fare.left ? G.fare.n : G.fare.n + 1, d: wheels.owed, yaw: G.yaw }); wheels.owed = 0; wheels.sent = now; }
+  const t = now - wheels.stuck < 500 ? 'Blocked' : feet(G.fare.left || DRIVE_FAR) + (G.fare.left ? ' left' : cost(G.w, DRIVE) ? '\n' + DRIVE.cost + ' gold' : ''); if (t !== wheels.was) $('fuel').textContent = wheels.was = t;
+}
+
 // Aiming: a finger or the mouse anywhere on the picture, or the arrow keys.
 let drag = null; const sea = $('sea'), keys = new Set(); let sentAim = 0, sentAs = '';
 /** How steeply a shot leaves, seen from the horizon, whatever the ground the cannon stands on. */
@@ -356,7 +374,7 @@ sea.addEventListener('pointermove', ev => {
   if (!drag || ev.pointerId !== drag.id) return; const dx = ev.clientX - drag.x, dy = ev.clientY - drag.y; drag.x = ev.clientX; drag.y = ev.clientY; const fine = (view.sights ? 0.6 : 1) / Math.max(1, view.magnify); turnBy(dx * 0.0042 * fine, -dy * 0.0036 * fine);
 });
 for (const t of ['pointerup', 'pointercancel', 'lostpointercapture']) sea.addEventListener(t, ev => { fingers.delete(ev.pointerId); if (fingers.size) { const [[id, f]] = fingers; drag = { id, ...f, at: 0 }; } else drag = null; });
-addEventListener('keydown', ev => { if (/^(INPUT|TEXTAREA)$/.test(ev.target.tagName) || !G || $('hud').hidden) return; if (/^Arrow/.test(ev.key)) { keys.add(ev.key); ev.preventDefault(); } if (/^Key[QE]$/.test(ev.code)) keys.add(ev.code); keys[ev.shiftKey ? 'add' : 'delete']('Shift'); if (ev.code === 'Space' && !ev.repeat) { ev.preventDefault(); trigger(); } if (ev.key === 'Escape') $('arms').hidden = $('ask').hidden = true; if (ev.key === 'm') $('map').click(); if (ev.key === 'v' && G.state === 'aim') $('sights').click(); if (ev.key === 'w') $('arm').click(); });
+addEventListener('keydown', ev => { if (/^(INPUT|TEXTAREA)$/.test(ev.target.tagName) || !G || $('hud').hidden) return; if (/^Arrow/.test(ev.key)) { keys.add(ev.key); ev.preventDefault(); } if (/^Key[QE]$/.test(ev.code) || (wheels.on && /^Key[WS]$/.test(ev.code))) keys.add(ev.code); keys[ev.shiftKey ? 'add' : 'delete']('Shift'); if (ev.code === 'Space' && !ev.repeat) { ev.preventDefault(); trigger(); } if (ev.key === 'Escape') $('arms').hidden = $('ask').hidden = true; if (ev.key === 'm') $('map').click(); if (ev.key === 'v' && G.state === 'aim') $('sights').click(); if (ev.key === 'w' && !wheels.on) $('arm').click(); if (ev.key === 'd') $('drive').click(); });
 addEventListener('keyup', ev => { keys.delete(ev.key); keys.delete(ev.code); }); addEventListener('blur', () => keys.clear());
 for (const t of ['gesturestart', 'contextmenu', 'dblclick']) document.addEventListener(t, ev => ev.preventDefault());
 
@@ -392,6 +410,7 @@ function frame(now) {
   if (G && !$('hud').hidden) {
     { const on = !view.above && (G.state === 'aim' ? sights : G.state === 'wait' && !!G.turn && !!G.theirs && G.theirs.s); /* whoever watches looks along with them */ if (on !== view.sights) { view.sights = on; $('sight').hidden = !on; } }
     if (G.state === 'aim' && keys.size) { const s = (keys.has('Shift') ? 0.12 : 0.75) * Math.min(dt, 0.05); turnBy((keys.has('ArrowRight') - keys.has('ArrowLeft')) * s, (keys.has('ArrowUp') - keys.has('ArrowDown')) * s); } const more = keys.has('KeyE') - keys.has('KeyQ'); if (G.state === 'aim' && more && now - stepped > (keys.has('Shift') ? 160 : 40)) { stepped = now; setPower(G.power + more * 0.01); }
+    if (wheels.on && G.state === 'aim') steer(dt, now);
     if (G.state === 'aim' && now - sentAim > 130) { const as = G.yaw.toFixed(3) + G.pitch.toFixed(3) + (view.sights ? 's' : '') + G.power + G.arm + (view.above ? 'v' : '') + 'z' + pinched.toFixed(2); if (as !== sentAs || now - sentAim > 2500 /* for whoever has just come back */) { sentAs = as; sentAim = now; tell({ t: 'aim', yaw: G.yaw, pitch: G.pitch, s: view.sights, q: G.power, w: G.arm, v: view.above, z: Math.round(pinched * 100) / 100 }); } }
     if (G.state === 'aim') { const t = (d => Math.abs(d) + (d < 0 ? '° down' : '° up'))(degOf(G.yaw, G.pitch)) + (INSTANT.has(weapon(G.arm).kind) ? '' : ', ' + Math.round(G.power * 100) + '% power') + (G.lastDeg != null ? '\nlast shot ' + G.lastDeg + '°, ' + Math.round(G.last * 100) + '%' : ''); if (t !== degWas) $('deg').textContent = degWas = t; }
     guide();
