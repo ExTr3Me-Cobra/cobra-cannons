@@ -1,13 +1,13 @@
 // The screens, the controls, and what each device does with what the host tells it.
-import { WEAPONS, INSTANT, weapon, MAPS, SKIES, COLORS, GUIDES, path, newMatch, unpack, MAX_PITCH, MIN_PITCH } from './sim.js?v=2701010338';
-import { note, pic, vitals, send as sendLog, on as logOn, setOn as setLog, BUILD } from './diag.js?v=2701010338';
-import { keepAwake, awakeState } from './awake.js?v=2701010338';
-import { freshen, newer, fetched, moveTo, settled, carry, carried } from './update.js?v=2701010338';
-import { View } from './view.js?v=2701010338';
-import { Host } from './host.js?v=2701010338';
-import { isPrivate, roomName, opens, HostRoom, joinRoom, takeLink, openRooms, sweepLeft, signIn, signedIn, who, invite, hasKey, canOnline, device, VERSION } from './net.js?v=2701010338';
-import { inApp, ios, needsHome, addHome, keepInvite, keptInvite } from './home.js?v=2701010338';
-import { play as sound, wake, muted, setMuted, music, setMusic, theme, inMatch, tuneState } from './sound.js?v=2701010338';
+import { WEAPONS, INSTANT, weapon, MAPS, SKIES, COLORS, GUIDES, path, newMatch, unpack, MAX_PITCH, MIN_PITCH } from './sim.js?v=2701010343';
+import { note, pic, vitals, send as sendLog, on as logOn, setOn as setLog, BUILD } from './diag.js?v=2701010343';
+import { keepAwake, awakeState } from './awake.js?v=2701010343';
+import { freshen, newer, fetched, moveTo, settled, carry, carried } from './update.js?v=2701010343';
+import { View } from './view.js?v=2701010343';
+import { Host } from './host.js?v=2701010343';
+import { isPrivate, roomName, opens, HostRoom, joinRoom, takeLink, openRooms, sweepLeft, signIn, signedIn, who, invite, hasKey, canOnline, device, VERSION } from './net.js?v=2701010343';
+import { inApp, ios, needsHome, addHome, keepInvite, keptInvite } from './home.js?v=2701010343';
+import { play as sound, wake, muted, setMuted, music, setMusic, theme, inMatch, tuneState } from './sound.js?v=2701010343';
 
 const $ = id => document.getElementById(id), el = (tag, text, cls) => { const e = document.createElement(tag); if (text != null) e.textContent = text; if (cls) e.className = cls; return e; };
 const SCREENS = ['home', 'menu', 'sign', 'online', 'list', 'lobby', 'hud', 'over', 'ask'], show = id => { for (const s of SCREENS) $(s).hidden = s !== id; $('arms').hidden = $('locked').hidden = true; };
