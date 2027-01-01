@@ -1,8 +1,8 @@
 // Draws the island, the sea, the cannons and the explosions, and shows the list of events the host sends (see sim.js).
 import * as T from './lib/three.js?h=865732442';
-import { Built, mast as rig } from './built.js?v=2701011513';
-import { N, SIZE, CELL, HALF, COLORS, BED, seat, points, muzzle, lowest, rng, INSTANT, weapon, kill, KILL_S, REAL_TWISTER } from './sim.js?v=2701011513';
-import { play as sound } from './sound.js?v=2701011513';
+import { Built, mast as rig } from './built.js?v=2701011537';
+import { N, SIZE, CELL, HALF, COLORS, BED, seat, points, muzzle, lowest, rng, INSTANT, weapon, kill, KILL_S, REAL_TWISTER } from './sim.js?v=2701011537';
+import { play as sound } from './sound.js?v=2701011537';
 
 // The three kinds of weather: the sky from top to horizon, the three layers of a cloud, the haze, the light, and the sea (shallow, deep).
 const LOOKS = {
@@ -85,8 +85,6 @@ export class View {
     this.veil = on ? Math.min(1, was + dt / 2.6) : Math.max(0, was - dt / 2.6); this.shroud.visible = this.veil > 0; this.shroud.position.copy(this.cam.position); if (was > 0 && !this.veil) { this.scene.fog.color.set(LOOKS[this.now].haze); this.water.material.uniforms.veil.value = 0; } this.#howl(dt);
   }
   #howl(dt) { if (this.veil > 0.5 && (this.gust = (this.gust || 0) - dt) < 0) { this.gust = 2.2 + Math.random() * 2.5; sound.howl(); } }
-  /** How much of something this far away the blizzard lets you see. */
-  clear(far) { return this.veil > 0 ? 1 - this.veil * clamp((far - 16) / 20, 0, 1) : 1; }
   /** What moves around the island: the ship that fires a Broadside, gulls, and the rain. */
   #life() {
     const wood = new T.MeshLambertMaterial({ color: 0x5b3519 }), trim = new T.MeshLambertMaterial({ color: 0xd9a22b }), sail = new T.MeshLambertMaterial({ color: 0xf3ead2, side: T.DoubleSide }), black = new T.MeshLambertMaterial({ color: 0x17171d, side: T.DoubleSide }), s = this.ship = new T.Group(), add = (geo, mat, x, y, z) => { const m = new T.Mesh(geo, mat); m.position.set(x, y, z); s.add(m); return m; };
@@ -185,15 +183,16 @@ export class View {
     if (w.twist) this.#twister(w.twist);
   }
   /** The twister: rings of torn cloud one on top of the other, each a little to the side and turning at its own speed, spray at the foot, and things it has picked up. */
-  #twister({ r, top }) {
-    const g = this.funnel = new T.Group(); g.parts = []; const cloud = seed => { const t = new T.CanvasTexture(paint(256, 64, (c, W, H) => { const q = rng(seed); for (let i = 0; i < 90; i++) { const x = q() * W, y = q() * H, l = 30 + q() * 90, a = 0.1 + q() * 0.3; for (const o of [0, -W, W]) { const s = c.createLinearGradient(x + o, 0, x + o + l, 0), v = 205 + q() * 50 | 0; s.addColorStop(0, `rgba(${v},${v},${v},0)`); s.addColorStop(0.5, `rgba(${v},${v},${v},${a})`); s.addColorStop(1, `rgba(${v},${v},${v},0)`); c.fillStyle = s; c.fillRect(x + o, y, l, 2 + q() * 7); } } })); t.wrapS = t.wrapT = T.RepeatWrapping; t.colorSpace = T.SRGBColorSpace; return t; }, skins = [cloud(3), cloud(8)], n = 13, tall = top / n;
+  #twister({ x: X, z: Z, r, top, off }) {
+    const g = this.funnel = new T.Group(); g.position.set(X, 0, Z); g.fade = off ? 0 : 1; g.parts = []; const cloud = seed => { const t = new T.CanvasTexture(paint(256, 64, (c, W, H) => { const q = rng(seed); for (let i = 0; i < 90; i++) { const x = q() * W, y = q() * H, l = 30 + q() * 90, a = 0.1 + q() * 0.3; for (const o of [0, -W, W]) { const s = c.createLinearGradient(x + o, 0, x + o + l, 0), v = 205 + q() * 50 | 0; s.addColorStop(0, `rgba(${v},${v},${v},0)`); s.addColorStop(0.5, `rgba(${v},${v},${v},${a})`); s.addColorStop(1, `rgba(${v},${v},${v},0)`); c.fillStyle = s; c.fillRect(x + o, y, l, 2 + q() * 7); } } })); t.wrapS = t.wrapT = T.RepeatWrapping; t.colorSpace = T.SRGBColorSpace; return t; }, skins = [cloud(3), cloud(8)], n = 13, tall = top / n;
     for (let layer = 0; layer < 2; layer++) for (let i = 0; i < n; i++) { const y = i * tall, wide = h => (r + h * 0.16) * (layer ? 0.72 : 0.95) * (1 + 0.45 * Math.max(0, h / top - 0.7)), m = new T.Mesh(new T.CylinderGeometry(wide(y + tall * 1.15), wide(y), tall * 1.15, 28, 1, true), new T.MeshBasicMaterial({ map: skins[layer], color: layer ? 0x6d7686 : 0xa4adba, transparent: true, opacity: layer ? 0.95 : 0.8, side: T.DoubleSide, depthWrite: false })); m.position.y = y + tall / 2; m.renderOrder = 1; g.add(m); g.parts.push({ m, i, turn: (layer ? 5.2 : 3.6) * (1.25 - i / n * 0.6) }); }
     const junk = g.junk = new T.InstancedMesh(new T.BoxGeometry(0.35, 0.2, 1.6), new T.MeshLambertMaterial({ color: 0x6b4526 }), 46); junk.frustumCulled = false; g.add(junk); const q = rng(6); g.bits = Array.from({ length: 46 }, () => [q() * 6.283, 1 + q() * top * 0.8, 0.9 + q() * 0.7, q() * 9]); this.stage.add(g);
   }
   #whirl(dt) {
-    const g = this.funnel, t = this.time, lean = i => [Math.sin(t * 0.7 + i * 0.35) * i * 0.16, Math.cos(t * 0.53 + i * 0.3) * i * 0.16]; for (const p of g.parts) { const [x, z] = lean(p.i); p.m.position.x = x; p.m.position.z = z; p.m.rotation.y -= p.turn * dt; }
-    const o = this.tmp, { r, top } = this.w.twist; g.bits.forEach((b, i) => { b[0] += dt * 3.4 / b[2]; b[1] += dt * 2.2; if (b[1] > top * 0.85) b[1] = 1; const R = (r + b[1] * 0.16) * b[2] * 1.05, [x, z] = lean(b[1] / top * 13); o.position.set(Math.cos(b[0]) * R + x, b[1], Math.sin(b[0]) * R + z); o.rotation.set(t * 2 + b[3], b[0], t * 1.7 + b[3]); o.scale.setScalar(0.6 + b[2] * 0.6); o.updateMatrix(); g.junk.setMatrixAt(i, o.matrix); }); g.junk.instanceMatrix.needsUpdate = true;
-    if ((this.spray = (this.spray || 0) - dt) < 0) { this.spray = 0.09; const a = Math.random() * 6.283, R = r * (0.8 + Math.random() * 0.5); this.bit(Math.cos(a) * R, 0.3, Math.sin(a) * R, { c: '#eaf6ff', a: 1.6, b: 5, life: 1.3, vx: -Math.sin(a) * 9, vy: 2, vz: Math.cos(a) * 9 }); }
+    const g = this.funnel, t = this.time, to = this.w.twist.off ? 0 : 1; g.fade += Math.max(-dt / 2.6, Math.min(dt / 2.6, to - g.fade)); g.visible = g.fade > 0.01; if (!g.visible) return; const thin = 0.35 + 0.65 * g.fade; g.scale.set(thin, 1, thin);      // it dies down and comes back bit by bit
+    const lean = i => [Math.sin(t * 0.7 + i * 0.35) * i * 0.16, Math.cos(t * 0.53 + i * 0.3) * i * 0.16]; for (const p of g.parts) { const [x, z] = lean(p.i); p.m.position.x = x; p.m.position.z = z; p.m.rotation.y -= p.turn * dt; p.m.material.opacity = g.fade * (p.m.material.color.r < 0.3 ? 0.95 : 0.8); }
+    const o = this.tmp, { x: X, z: Z, r, top } = this.w.twist; g.bits.forEach((b, i) => { b[0] += dt * 3.4 / b[2]; b[1] += dt * 2.2; if (b[1] > top * 0.85) b[1] = 1; const R = (r + b[1] * 0.16) * b[2] * 1.05, [x, z] = lean(b[1] / top * 13); o.position.set(Math.cos(b[0]) * R + x, b[1], Math.sin(b[0]) * R + z); o.rotation.set(t * 2 + b[3], b[0], t * 1.7 + b[3]); o.scale.setScalar((0.6 + b[2] * 0.6) * g.fade); o.updateMatrix(); g.junk.setMatrixAt(i, o.matrix); }); g.junk.instanceMatrix.needsUpdate = true;
+    if ((this.spray = (this.spray || 0) - dt) < 0) { this.spray = 0.09; const a = Math.random() * 6.283, R = r * (0.8 + Math.random() * 0.5); if (g.fade > 0.6) this.bit(X + Math.cos(a) * R, 0.3, Z + Math.sin(a) * R, { c: '#eaf6ff', a: 1.6, b: 5, life: 1.3, vx: -Math.sin(a) * 9, vy: 2, vz: Math.cos(a) * 9 }); }
   }
   setKegs() { const o = new T.Object3D(), w = this.w; if (!this.kegs) return; w.kegs.forEach((k, i) => { const y = w.at(k.x, k.z); o.position.set(k.x, y + 0.85, k.z); o.rotation.y = i * 2.1; o.scale.setScalar(k.up && y > -0.5 ? 1 : 0); o.updateMatrix(); for (const m of this.kegs) m.setMatrixAt(i, o.matrix); }); for (const m of this.kegs) m.instanceMatrix.needsUpdate = true; }
 
@@ -289,7 +288,7 @@ export class View {
   /** Name and health turn almost invisible while the middle of the screen points at them, so they do not hide where a shot goes. */
   #fade(c, dt) {
     const at = c.tag.getWorldPosition(V(0, 0, 0)).project(this.cam), half = Math.tan(this.cam.fov * Math.PI / 360), x = Math.max(0, Math.abs(at.x) * this.cam.aspect - 0.1 / half), y = Math.max(0, Math.abs(at.y) - 0.031 / half);
-    const want = this.mode !== 'aim' ? 1 : Math.min(1, Math.max(0.12, (Math.hypot(x, y) - 0.06) / 0.12)), m = c.tag.material; m.opacity += (want * this.clear(Math.hypot(c.x - this.eye.x, c.z - this.eye.z)) - m.opacity) * Math.min(1, dt * 10);
+    const want = this.mode !== 'aim' ? 1 : Math.min(1, Math.max(0.12, (Math.hypot(x, y) - 0.06) / 0.12)), m = c.tag.material; m.opacity += (want - m.opacity) * Math.min(1, dt * 10);
   }
   setChests() {
     const w = this.w; if (!this.chests) return;
@@ -310,7 +309,7 @@ export class View {
   // ------------------------------------------------ showing a shot
   /** Which way over the ground a cannon points: on a slope that is not just its yaw. */
   #way(c) { const d = points(this.w, c, c.yaw, 0), l = Math.hypot(d.x, d.z) || 1; return [d.x / l, d.z / l]; }
-  show(shot, told) { this.run = { ...shot, t: 0, at: 0, told, kill: kill(shot) }; this.balls = []; this.mode = 'shot'; this.focus = null; this.track = null; const from = this.cannons.get(shot.by); if (from) this.way = this.#way(from); this.watch = INSTANT.has(weapon(shot.w).kind) ? shot.by : null; this.wide_ = shot.env === 'tide'; if (shot.env === 'frost') this.seen = V(this.look.x, this.look.y, this.look.z); }      // with nothing flying, the camera stays with the cannon
+  show(shot, told) { this.run = { ...shot, t: 0, at: 0, told, kill: kill(shot) }; this.balls = []; this.mode = 'shot'; this.focus = null; this.track = null; const from = this.cannons.get(shot.by); if (from) this.way = this.#way(from); this.watch = INSTANT.has(weapon(shot.w).kind) ? shot.by : null; this.wide_ = shot.env === 'tide' ? { x: 0, z: 0, r: 66, y: 34, at: 0 } : shot.env === 'twister' ? { x: this.w.twist.x, z: this.w.twist.z, r: 88, y: 30, at: 22 } : null; if (shot.env === 'frost') this.seen = V(this.look.x, this.look.y, this.look.z); }      // with nothing flying, the camera stays with the cannon
   #event(e) {
     const w = this.w, p = e.p && w.players.find(p => p.id === e.p), c = e.p && this.cannons.get(e.p);
     if (e.k === 'ball') { const m = new T.Mesh(new T.SphereGeometry(e.kind === 'roller' ? 0.5 : 0.36, 14, 10), e.kind === 'rocket' || e.kind === 'broad' ? new T.MeshLambertMaterial({ color: 0xd8262c }) : e.kind === 'drill' ? new T.MeshPhongMaterial({ color: 0xa9b4c2, shininess: 90 }) : e.kind === 'warp' ? new T.MeshBasicMaterial({ color: 0xb070ff }) : new T.MeshPhongMaterial({ color: 0x23262e, shininess: 80 })); m.castShadow = true; this.stage.add(m); this.balls.push({ m, e, from: this.run.t, puff: 0 }); }
@@ -328,6 +327,7 @@ export class View {
       if (dry && w.at(e.e.x, e.e.z) < 0) { this.ripple(e.e.x, e.e.z); for (let i = 0; i < 16; i++) { const a = i * 0.39, r = e.e.r * 0.8; this.bit(e.e.x + Math.sin(a) * r, 0.2, e.e.z + Math.cos(a) * r, { c: i % 2 ? '#eafcff' : '#8fdcf0', a: 0.5, b: 1.1, life: 0.9, g: 9, vx: -Math.sin(a) * 4, vy: 3 + Math.random() * 2, vz: -Math.cos(a) * 4 }); } }      // the sea rushes in
       if (old) { sound.rumble(); this.rise = { f: 0, at: e.e, spots: [], gain: w.players.map((p, i) => w.at(p.x, p.z, p.y) - was[i]) }; for (let k = 0; k < old.length; k++) if (old[k] !== w.h[k]) this.rise.spots.push([k, old[k]]); this.#grow(0); } }
     else if (e.k === 'tide') { sound.rumble(); sound.splash(); }
+    else if (e.k === 'twister') { w.twist.off = !e.on; w.calm = e.on ? 9 : 0; w.wind = e.wind; sound.howl(); if (e.on) sound.rumble(); }
     else if (e.k === 'blizzard') { w.blizzard = e.on; w.calm = e.on ? 0 : 9; sound.howl(); if (e.on) sound.rumble(); }
     else if (e.k === 'keg') { w.kegs[e.i].up = 0; this.setKegs(); }
     else if (e.k === 'fling') { sound.whirl(); for (let i = 0; i < 12; i++) this.bit(e.x, e.y, e.z, { c: '#f1f6fa', a: 0.6, b: 2.4, life: 0.8, vx: (Math.random() - 0.5) * 12, vy: 3 + Math.random() * 6, vz: (Math.random() - 0.5) * 12 }); }
@@ -449,7 +449,7 @@ export class View {
       this.near = Math.min(1, this.near + dt * 2.5); const k = this.near >= 1 ? 1 : 1 - Math.exp(-20 * dt); this.eye.lerp(at, k); this.look.lerp(V(at.x + d.x * 40, at.y + d.y * 40, at.z + d.z * 40), k); this.cam.up.lerp(V(u.x, u.y, u.z), k).normalize(); this.cam.position.copy(this.eye); this.cam.lookAt(this.look); return;
     }
     if (this.above && this.w) { const [a, b] = c ? this.#way(c) : [0, 1], x = c ? c.x * 0.35 : 0, z = c ? c.z * 0.35 : 0, far = (innerWidth < innerHeight ? 95 : 72) * this.big; eye = V(x - a * far * 0.62, far, z - b * far * 0.62); look = V(x, 0, z); }
-    else if (this.run && this.wide_ && this.w) { const a = Math.atan2(this.eye.x, this.eye.z) + 0.12; eye = V(Math.sin(a) * 66, 34, Math.cos(a) * 66); look = V(0, 0, 0); pace = 1.6; }      // the sea comes or goes: seen from above the shore
+    else if (this.run && this.wide_ && this.w) { const q = this.wide_, a = Math.atan2(this.eye.x - q.x, this.eye.z - q.z) + 0.12; eye = V(q.x + Math.sin(a) * q.r, q.y, q.z + Math.cos(a) * q.r); look = V(q.x, q.at, q.z); pace = 1.6; }      // the sea comes or goes, or the twister: seen from above the shore
     else if (this.run && this.watch) { const q = this.cannons.get(this.watch), a = q.yaw + 2.3, y = this.w.at(q.x, q.z, q.y), far = this.w.inside(q.x, q.z, q.y) ? 8 : 15; eye = V(q.x + Math.sin(a) * far, y + 5, q.z + Math.cos(a) * far); look = V(q.x, q.y - 0.5, q.z); pace = 5; this.#clearWay(V(q.x, q.y + 1.5, q.z), eye); }
     else if (this.run && this.lead) {       // straight behind the ball on its way, at its height and level with the world, however the cannon leaned
       const { p, d } = this.lead, t = this.track, flat = Math.hypot(d.x, d.z), to = flat > 0.05 ? Math.atan2(d.x, d.z) : t ? t.a : Math.atan2(...this.way);
@@ -468,15 +468,15 @@ export class View {
     this.shake = Math.max(0, this.shake - dt * 1.6); const s = this.shake * 0.5; this.cam.up.lerp(head ? V(head.x, head.y, head.z) : V(0, 1, 0), 1 - Math.exp(-9 * dt)).normalize(); this.cam.position.copy(this.eye).add(V((Math.random() - 0.5) * s, (Math.random() - 0.5) * s, (Math.random() - 0.5) * s)); this.cam.lookAt(this.look);
   }
   /** The little map: north is up. [mine]: whose turn it is, shown with the way the barrel points. */
-  drawMap(canvas, mine, self) {
+  drawMap(canvas, mine) {
     const w = this.w; if (!w) return; const { N, SIZE, HALF } = w, desert = w.map === 'desert', frost = w.map === 'frost', odd = ODD.has(w.map), g = canvas.getContext('2d'), S = canvas.width, at = v => (v + HALF) / SIZE * S;
     if (this.mapOld || !this.mapPic) { this.mapOld = false; const M = (N - 1) / 2; this.mapPic = paint(M, M, g => { const d = g.createImageData(M, M); for (let j = 0; j < M; j++) for (let i = 0; i < M; i++) { const n = j * 2 * N + i * 2, y = w.roof && w.roof[n] ? w.over[n] : w.h[n], k = (j * M + i) * 4, s = Math.floor(clamp(y, 0, 14) / 2) * 7; const lava = w.lava && y < w.lava.y && ((i * 2 * CELL - HALF) ** 2 + (j * 2 * CELL - HALF) ** 2) < w.lava.r ** 2, c = lava || (y > 0 && w.molten[Math.floor(j * 2) * N + Math.floor(i * 2)]) ? [255, 98, 24] : w.ash[Math.floor(j * 2) * N + Math.floor(i * 2)] > 0.5 && y > 0 ? [62, 54, 58] : y < -1.5 ? [38, 116, 176] : y < 0 ? [72, 170, 200] : odd ? (w.stuff && w.stuff[n] ? w.stuff[n] === 1 ? [188, 182, 176] : [134, 88, 50] : w.map === 'twister' ? [70 + s, 118 + s, 84 + s] : w.map === 'fort' ? [96 + s, 142 + s, 72 + s * 0.6] : w.map === 'tide' ? y + w.sunk > 4.6 ? [104, 160, 70] : y + w.sunk > 3.2 ? [238, 212, 146] : [212, 184, 126] : [226 + s * 0.3, 206, 152]) : frost ? w.ice[Math.floor(j * 2) * N + Math.floor(i * 2)] ? [140, 205, 236] : y < 1.3 ? [150, 160, 175] : y > 30 ? [255, 255, 255] : y > 12 ? [176, 188, 208] : [214 + s, 226 + s, 240] : y < 1.3 ? [240, 214, 150] : desert ? Math.hypot(i * 2 * CELL - HALF, j * 2 * CELL - HALF) < 26 ? [104, 160, 62] : y > 9.5 ? [196, 120, 76] : [238 - s * 0.5, 196 - s, 118 - s] : [70 + s, 140 + s, 60 + s * 0.6]; d.data.set([...c, 255], k); } g.putImageData(d, 0, 0); }); }
     g.imageSmoothingEnabled = true; g.drawImage(this.mapPic, 0, 0, S, S); g.lineCap = 'round';
     if (w.twist && REAL_TWISTER) {      // the wind: arrows that go round with it, longer where it blows harder
-      for (const [R, n] of [[34, 4], [78, 7], [126, 10]]) for (let i = 0; i < n; i++) { const a = i / n * 6.283 + this.time * 9 / R, X = Math.cos(a) * R, Z = Math.sin(a) * R, v = w.windAt(X, Z), f = Math.hypot(v.x, v.z), l = S * (0.035 + Math.min(0.11, f * 0.011)), ux = v.x / f, uz = v.z / f, x = at(X) + ux * l / 2, z = at(Z) + uz * l / 2, q = S * 0.028; if (!f) continue; for (const [c, b] of [['#1b2136', 0.034], ['#fff', 0.015]]) { g.strokeStyle = c; g.lineWidth = S * b; g.beginPath(); g.moveTo(x - ux * l, z - uz * l); g.lineTo(x, z); g.moveTo(x - (ux - uz * 0.8) * q, z - (uz + ux * 0.8) * q); g.lineTo(x, z); g.lineTo(x - (ux + uz * 0.8) * q, z - (uz - ux * 0.8) * q); g.stroke(); } }
+      for (const [R, n] of [[34, 4], [78, 7], [126, 10]]) for (let i = 0; i < n; i++) { const a = i / n * 6.283 + this.time * 9 / R, X = w.twist.x + Math.cos(a) * R, Z = w.twist.z + Math.sin(a) * R, v = w.windAt(X, Z), f = Math.hypot(v.x, v.z), l = S * (0.035 + Math.min(0.11, f * 0.011)), ux = v.x / f, uz = v.z / f, x = at(X) + ux * l / 2, z = at(Z) + uz * l / 2, q = S * 0.028; if (!f) continue; for (const [c, b] of [['#1b2136', 0.034], ['#fff', 0.015]]) { g.strokeStyle = c; g.lineWidth = S * b; g.beginPath(); g.moveTo(x - ux * l, z - uz * l); g.lineTo(x, z); g.moveTo(x - (ux - uz * 0.8) * q, z - (uz + ux * 0.8) * q); g.lineTo(x, z); g.lineTo(x - (ux + uz * 0.8) * q, z - (uz - ux * 0.8) * q); g.stroke(); } }
     }
     for (const t of w.chests) { const x = at(t.x), z = at(t.z), q = S * 0.022; g.strokeStyle = '#d8262c'; g.lineWidth = S * 0.016; g.beginPath(); g.moveTo(x - q, z - q); g.lineTo(x + q, z + q); g.moveTo(x + q, z - q); g.lineTo(x - q, z + q); g.stroke(); }
     if (this.flagged && !this.run) { const x = at(this.flagged.x), z = at(this.flagged.z), a = S * 0.03; g.fillStyle = '#ffd23e'; g.strokeStyle = '#1b2136'; g.lineWidth = S * 0.012; g.beginPath(); g.moveTo(x, z); g.lineTo(x, z - a * 3); g.lineTo(x + a * 2.2, z - a * 2); g.lineTo(x, z - a); g.stroke(); g.fill(); }
-    for (const p of w.players) if (p.lives > 0 && p.hp > 0 && (this.veil < 0.5 || p.id === self)) { const c = this.cannons.get(p.id), x = at(c.x), z = at(c.z); if (p.id === mine) { g.strokeStyle = 'rgba(255,255,255,.85)'; g.lineWidth = S * 0.014; g.beginPath(); g.moveTo(x, z); const [a, b] = this.#way(c); g.lineTo(x + a * S * 0.2, z + b * S * 0.2); g.stroke(); } g.fillStyle = COLORS[p.color]; g.strokeStyle = '#fff'; g.lineWidth = S * 0.012; g.beginPath(); g.arc(x, z, S * 0.034, 0, 7); g.fill(); g.stroke(); }
+    for (const p of w.players) if (p.lives > 0 && p.hp > 0) { const c = this.cannons.get(p.id), x = at(c.x), z = at(c.z); if (p.id === mine) { g.strokeStyle = 'rgba(255,255,255,.85)'; g.lineWidth = S * 0.014; g.beginPath(); g.moveTo(x, z); const [a, b] = this.#way(c); g.lineTo(x + a * S * 0.2, z + b * S * 0.2); g.stroke(); } g.fillStyle = COLORS[p.color]; g.strokeStyle = '#fff'; g.lineWidth = S * 0.012; g.beginPath(); g.arc(x, z, S * 0.034, 0, 7); g.fill(); g.stroke(); }
   }
 }
