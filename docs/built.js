@@ -127,7 +127,9 @@ export class Built {
   }
   /** All the spots of the ground that hold a piece: it goes as soon as one of them does (what is left beside it: #stubs). */
   #spots(o) {
-    if (o.on) return o.on; const { N, HALF, stuff } = this.w, on = new Set([o.k]), [A, B, E, F] = o.p; for (const u of [0.12, 0.5, 0.88]) for (const v of [0.12, 0.5, 0.88]) { const [x, z] = [0, 2].map(a => (A[a] * (1 - u) + B[a] * u) * (1 - v) + (F[a] * (1 - u) + E[a] * u) * v), k = Math.round((z + HALF) / 0.8) * N + Math.round((x + HALF) / 0.8); if (stuff[k]) on.add(k); } return o.on = [...on];
+    if (o.on) return o.on; const { N, HALF, stuff } = this.w, on = new Set([o.k]), [A, B, E, F] = o.p; for (const u of [0.12, 0.5, 0.88]) for (const v of [0.12, 0.5, 0.88]) { const [x, z] = [0, 2].map(a => (A[a] * (1 - u) + B[a] * u) * (1 - v) + (F[a] * (1 - u) + E[a] * u) * v), k = Math.round((z + HALF) / 0.8) * N + Math.round((x + HALF) / 0.8); if (stuff[k]) on.add(k); }
+    if (!stuff[o.k] && on.size > 1) on.delete(o.k); else if (!stuff[o.k]) { let far = 11, at = -1; for (let b = -3; b <= 3; b++) for (let a = -3; a <= 3; a++) { const n = o.k + a + b * N, d = a * a + b * b; if (stuff[n] && d < far) { far = d; at = n; } } if (at >= 0) { on.delete(o.k); on.add(at); } }      // a stone at the rim, over ground beside the wall: the nearest of the wall holds it, or it would stand for ever
+    o.on = [...on]; if (!stuff[o.k]) o.k = o.on[0]; return o.on;
   }
   /** Beside a hole: what still stands there spot by spot, as balls find it, where the board or the stone over it is gone. It lies just under those that are left. */
   /** Whether the ground still holds something at spot k and height y: below its top, or in the piece over a gap. */

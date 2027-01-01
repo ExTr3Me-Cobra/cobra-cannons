@@ -1,5 +1,5 @@
 // Every sound but the song is made here, so there are no other sound files. Nothing plays before the first tap: browsers do not allow it.
-import { note } from './diag.js?v=2701011956';
+import { note } from './diag.js?v=2701012010';
 // Songs (tools/song.js): one for the menu and one for each map, loaded when needed. Each file holds half a second of itself before and after one
 // full round, so the jump back is never heard. Here: the seconds of one round.
 export const ROUNDS = { menu: 69.888, cove: 47.52, twins: 51.2, ring: 53.76, isles: 55.2, ridge: 51.2, volcano: 52.8, desert: 60.8, frost: 57.6, tide: 48, wreck: 57.6, fort: 57.6, twister: 66.304, trench: 104.34782608695653, glitch: 576 / 7 }; const LEAD = 0.5;
@@ -9,12 +9,18 @@ export function setMuted(on) { muted = on; try { localStorage.cannonMute = on ? 
 export function wake() {
   try {
     // An iPhone can say the sound is running while its clock stands still: then start again with a fresh one.
-    const now = performance.now(); if (ctx && broken) afresh('it was interrupted'); if (ctx && ctx.state === 'running' && now - heardAt > 700) { if (ctx.currentTime === heard) afresh('its clock stood still'); else { heard = ctx.currentTime; heardAt = now; } }
-    if (!ctx) { ctx = new (window.AudioContext || window.webkitAudioContext)(); { const c = ctx; note('sound', 'made, ' + c.state); listen(c); } out = ctx.createGain(); out.gain.value = muted ? 0 : 0.7; const c = ctx.createDynamicsCompressor(); out.connect(c); c.connect(ctx.destination);
-      hiss = ctx.createBuffer(1, ctx.sampleRate * 2, ctx.sampleRate); const d = hiss.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; }
-    if (ctx.state !== 'running') { const s = ctx.createBufferSource(); s.buffer = ctx.createBuffer(1, 1, 22050); s.connect(ctx.destination); s.start(0); ctx.resume().catch(e => note('sound', 'the phone refused: ' + e.message)); } startTune();
+    const now = performance.now(); if (ctx && broken) renew('it was interrupted'); else if (ctx && ctx.state === 'running' && now - heardAt > 700) { if (ctx.currentTime === heard) renew('its clock stood still'); else { heard = ctx.currentTime; heardAt = now; } }
+    if (!ctx) begin(new (window.AudioContext || window.webkitAudioContext)());
+    if (ctx.state !== 'running') { nudge(ctx); ctx.resume().catch(e => note('sound', 'the phone refused: ' + e.message)); } startTune();
   } catch (e) { note('sound', e); }
 }
+function begin(made) { ctx = made; note('sound', 'made, ' + ctx.state); listen(ctx); out = ctx.createGain(); out.gain.value = muted ? 0 : 0.7; const c = ctx.createDynamicsCompressor(); out.connect(c); c.connect(ctx.destination);
+      hiss = ctx.createBuffer(1, ctx.sampleRate * 2, ctx.sampleRate); const d = hiss.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+}
+const nudge = c => { const s = c.createBufferSource(); s.buffer = c.createBuffer(1, 1, 22050); s.connect(c.destination); s.start(0); };
+// A fresh sound takes over only once it really runs: an iPhone may refuse it (after a pull at the lever, say), and then the old one goes on until the next tap.
+let spare = null;
+function renew(why) { const c = spare ||= new (window.AudioContext || window.webkitAudioContext)(), take = () => { if (spare !== c || c.state !== 'running') return; spare = null; c.removeEventListener('statechange', take); afresh(why); begin(c); startTune(); }; c.addEventListener('statechange', take); nudge(c); c.resume().catch(() => {}); take(); }
 export let music = true; try { music = localStorage.cannonMusic !== '0'; } catch (e) {}
 let hush = 0;
 const level = () => music ? performance.now() < hush ? 0.05 : calm ? 0.2 : 0.4 : 0;
@@ -76,6 +82,8 @@ export const play = {
   turn() { tone(523, 523, 0.16, 0.3, 'triangle'); tone(784, 784, 0.3, 0.3, 'triangle', 0.13); },
   win() { [523, 659, 784, 1047, 784, 1047].forEach((f, i) => tone(f, f, 0.28, 0.3, 'triangle', i * 0.13)); },
   sizzle() { noise(1.1, 0.6, 5000, 700, 'bandpass'); noise(0.5, 0.6, 500, 90); },
+  /** Lava in the water. */
+  hiss() { noise(1.1, 0.34, 6500, 2400, 'bandpass'); noise(0.9, 0.22, 380, 120); },
   gulp() { [0, 0.16, 0.32].forEach((w, i) => tone(190 + i * 40, 320 + i * 60, 0.11, 0.35, 'sine', w)); tone(660, 990, 0.3, 0.2, 'triangle', 0.5); },
   clang() { [1210, 1730, 2590].forEach(f => tone(f, f * 0.99, 0.5, 0.16, 'triangle')); noise(0.1, 0.4, 6000, 2000); },
   broadside() { for (let i = 0; i < 7; i++) setTimeout(() => { noise(0.4, 0.35, 900, 80); tone(85, 32, 0.35, 0.35); }, i * 130); },

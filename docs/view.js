@@ -1,9 +1,9 @@
 // Draws the island, the sea, the cannons and the explosions, and shows the list of events the host sends (see sim.js).
 import * as T from './lib/three.js?h=865732442';
-import { Built, mast as rig } from './built.js?v=2701011956';
-import { War } from './war.js?v=2701011956';
-import { N, SIZE, CELL, HALF, color, sides, BED, seat, points, muzzle, lowest, rng, INSTANT, weapon, kill, KILL_S, QUICK, REAL_TWISTER, sandstorm } from './sim.js?v=2701011956';
-import { play as sound } from './sound.js?v=2701011956';
+import { Built, mast as rig } from './built.js?v=2701012010';
+import { War } from './war.js?v=2701012010';
+import { N, SIZE, CELL, HALF, color, sides, BED, seat, points, muzzle, lowest, rng, INSTANT, weapon, kill, KILL_S, QUICK, REAL_TWISTER, sandstorm } from './sim.js?v=2701012010';
+import { play as sound } from './sound.js?v=2701012010';
 
 // The three kinds of weather: the sky from top to horizon, the three layers of a cloud, the haze, the light, and the sea (shallow, deep).
 const LOOKS = {
@@ -487,15 +487,15 @@ export class View {
     if (this.snap && this.time >= this.snap.at) { const { wide, tell } = this.snap, from = this.gl.domElement, c = document.createElement('canvas'); this.snap = null; try { c.width = wide; c.height = Math.round(wide * from.height / from.width); c.getContext('2d').drawImage(from, 0, 0, c.width, c.height); tell(c.toDataURL('image/jpeg', 0.55)); } catch (e) {} }
   }
   /** The lava runs down: one soft drop on each spot, all of them drawn at once. */
-  #pour(e) {
+  #pour(e) { const { N, HALF } = this.w;      // (the map's own, as they differ in size)
     this.#dry(); const n = e.c.length, m = new T.InstancedMesh(new T.SphereGeometry(1, 8, 5), new T.MeshBasicMaterial({ color: 0xff5a10 }), n); m.frustumCulled = false; m.count = 0; this.stage.add(m); this.flow = { m, c: e.c, s: e.s, t: 0, cool: null };
-    const k = e.c[Math.floor(n * 0.6)]; this.seen = V((k % N) * CELL - HALF, this.w.h[k], Math.floor(k / N) * CELL - HALF); this.shake = Math.max(this.shake, 0.6); sound.rumble(); sound.sizzle();
+    const k = e.c[Math.floor(n * 0.6)]; this.seen = V((k % N) * CELL - HALF, Math.max(0.5, this.w.h[k]), Math.floor(k / N) * CELL - HALF); if (this.w.lava) { const x = this.w.lava.x - this.seen.x, z = this.w.lava.z - this.seen.z, l = Math.hypot(x, z); if (l > 3) this.way = [x / l, z / l]; }      /* watched from where it runs to */ this.shake = Math.max(this.shake, 0.6); sound.rumble(); sound.sizzle();
   }
   /** The lava that lies on the ground: one thin sheet over its spots, whose edges go under the earth. */
   #pools() { const { N, HALF } = this.w;
-    const w = this.w, h = w.h, m = w.molten; if (this.sheet) { this.stage.remove(this.sheet); this.sheet.geometry.dispose(); this.sheet.material.dispose(); this.sheet = null; } this.embers = []; this.#fill(); if (!w.burning) return;
-    const p = [], c = [], put = k => { const i = k % N, j = (k - i) / N, q = Math.sin(i * 12.99 + j * 78.23) * 43758.5, v = q - Math.floor(q); p.push(i * CELL - HALF, h[k] + (m[k] ? 0.22 : -0.2), j * CELL - HALF); if (v < 0.16) c.push(0.42, 0.04, 0.01); else c.push(1, 0.1 + v * 0.3, 0.01); };
-    for (let j = 0; j < N - 1; j++) for (let i = 0; i < N - 1; i++) { const k = j * N + i; if (m[k]) this.embers.push(k); if (m[k] || m[k + 1] || m[k + N] || m[k + N + 1]) for (const q of [k, k + N, k + 1, k + 1, k + N, k + N + 1]) put(q); }
+    const w = this.w, h = w.h, m = w.molten; if (this.sheet) { this.stage.remove(this.sheet); this.sheet.geometry.dispose(); this.sheet.material.dispose(); this.sheet = null; } this.embers = []; this.vents = []; this.#fill(); if (!w.burning) return;
+    const p = [], c = [], put = k => { const i = k % N, j = (k - i) / N, q = Math.sin(i * 12.99 + j * 78.23) * 43758.5, v = q - Math.floor(q); p.push(i * CELL - HALF, m[k] ? h[k] + 0.22 : Math.max(h[k] - 0.2, -0.25), j * CELL - HALF); if (v < 0.16) c.push(0.42, 0.04, 0.01); else c.push(1, 0.1 + v * 0.3, 0.01); };
+    for (let j = 0; j < N - 1; j++) for (let i = 0; i < N - 1; i++) { const k = j * N + i; if (m[k]) { this.embers.push(k); if (j && i && (h[k + 1] < 0 || h[k - 1] < 0 || h[k + N] < 0 || h[k - N] < 0)) this.vents.push(k); } if (m[k] || m[k + 1] || m[k + N] || m[k + N + 1]) for (const q of [k, k + N, k + 1, k + 1, k + N, k + N + 1]) put(q); }
     const g = new T.BufferGeometry(); g.setAttribute('position', new T.BufferAttribute(new Float32Array(p), 3)); g.setAttribute('color', new T.BufferAttribute(new Float32Array(c), 3));
     this.sheet = new T.Mesh(g, new T.MeshBasicMaterial({ vertexColors: true, side: T.DoubleSide })); this.sheet.frustumCulled = false; this.stage.add(this.sheet);
   }
@@ -506,16 +506,20 @@ export class View {
     for (const k of near) { const all = [k, k + N, k + 1, k + N + 1], y = Math.max(...all.map(n => full.get(n) ?? -9)) - 0.1; for (const n of [all[0], all[1], all[2], all[2], all[1], all[3]]) p.push((n % N) * CELL - HALF, full.has(n) ? full.get(n) - 0.1 : Math.min(y, h[n] < y ? y : h[n] - 0.05), Math.floor(n / N) * CELL - HALF); }
     const g = new T.BufferGeometry(); g.setAttribute('position', new T.BufferAttribute(new Float32Array(p), 3)); this.moat = new T.Mesh(g, this.hot.material[1]); this.moat.frustumCulled = false; this.stage.add(this.moat);
   }
-  #glow(dt) {
+  /** Where lava meets water. */
+  #steam(k, small) { const { N, HALF, h } = this.w; this.bit((k % N) * CELL - HALF + Math.random() - 0.5, Math.max(0, h[k]) + 0.4, Math.floor(k / N) * CELL - HALF + Math.random() - 0.5, { c: '#ffffff', c2: '#c9d2d8', a: small ? 0.6 : 0.9, b: small ? 2.6 : 4.4, life: small ? 2.2 : 2.6, vx: Math.random() - 0.3, vy: small ? 1.6 : 3.4, vz: Math.random() - 0.5 }); }
+  #glow(dt) { const { N, HALF } = this.w;
+    if (this.vents.length && Math.random() < dt * Math.min(9, this.vents.length * 0.5)) this.#steam(this.vents[Math.floor(Math.random() * this.vents.length)], 1);
     const s = 0.9 + 0.1 * Math.sin(this.time * 2.2); this.sheet.material.color.setRGB(s, s, s);
     if (this.embers.length && Math.random() < dt * 4) { const k = this.embers[Math.floor(Math.random() * this.embers.length)]; this.bit((k % N) * CELL - HALF, this.w.h[k] + 0.4, Math.floor(k / N) * CELL - HALF, { c: '#ffb52e', c2: '#5a4848', a: 0.3, b: 1.5, life: 1.6, vx: 0.3, vy: 2 }); }
   }
   #dry() { const f = this.flow; if (!f) return; this.stage.remove(f.m); f.m.geometry.dispose(); f.m.material.dispose(); f.m.dispose(); this.flow = null; }
   #flowing(dt) {
-    const f = this.flow, h = this.w.h, o = this.drop ||= new T.Object3D(); f.t += dt; if (f.cool != null) { f.t = Math.max(f.t, 9); f.cool += dt / 1.5; if (f.cool >= 1) return this.#dry(); } else if (f.t > 12) return this.#dry();
+    const { N, HALF } = this.w, f = this.flow, h = this.w.h, o = this.drop ||= new T.Object3D(); f.t += dt; if (f.cool != null) { f.t = Math.max(f.t, 9); f.cool += dt / 1.5; if (f.cool >= 1) return this.#dry(); } else if (f.t > 12) return this.#dry();
     const cool = f.cool || 0; let n = 0; while (n < f.c.length && f.s[n] / 100 <= f.t) n++; f.m.count = n;
-    for (let i = 0; i < n; i++) { const k = f.c[i], big = Math.min(1, 0.2 + (f.t - f.s[i] / 100) * 3); o.position.set((k % N) * CELL - HALF, h[k] + 0.1 - 0.6 * cool, Math.floor(k / N) * CELL - HALF); o.scale.set(big, 0.45 * big, big); o.updateMatrix(); f.m.setMatrixAt(i, o.matrix); } f.m.instanceMatrix.needsUpdate = true;
+    for (let i = 0; i < n; i++) { const k = f.c[i], big = Math.min(1, 0.2 + (f.t - f.s[i] / 100) * 3); o.position.set((k % N) * CELL - HALF, Math.max(h[k], -0.1) + 0.1 - 0.6 * cool, Math.floor(k / N) * CELL - HALF); o.scale.set(big, 0.45 * big, big); o.updateMatrix(); f.m.setMatrixAt(i, o.matrix); } f.m.instanceMatrix.needsUpdate = true;
     f.m.material.color.setRGB(1, 0.26 + 0.08 * Math.sin(this.time * 5), 0.03);
+    if (n && f.cool == null) for (let i = 0; i < 3; i++) { const k = f.c[Math.floor(Math.random() * n)]; if (h[k] < 0.1 && Math.random() < dt * 26) this.#steam(k); } if (n && f.cool == null && f.t > (f.hiss || 0) && h[f.c[n - 1]] < 0) { f.hiss = f.t + 0.6; sound.hiss(); }
     if (n && f.cool == null && Math.random() < dt * 30) { const k = f.c[Math.max(0, n - 1 - Math.floor(Math.random() * 40))], sea = h[k] < 0; this.bit((k % N) * CELL - HALF, Math.max(0, h[k]) + 0.6, Math.floor(k / N) * CELL - HALF, sea ? { c: '#ffffff', a: 0.8, b: 3.4, life: 1.5, vy: 3 } : { c: '#ffb52e', c2: '#5a4848', a: 0.5, b: 2, life: 1.2, vy: 2.5 }); }
   }
   /** A tower comes up out of the ground instead of just being there. Only the picture: the rules have it at full height at once. */
