@@ -1,6 +1,6 @@
 // Runs a match: whose turn it is, what a shot does, who has won. It runs on one device, the host's (also when playing alone against
 // the computer), and tells every device, its own included, through [tell].
-import { nature, cost, kill, KILL_S, QUICK, TANK_S, DRIVE, DRIVE_FAR, newMatch, unpack, pack, standing, fire, think, weapon, SKIES, TURN_MS, MAX_PITCH, MIN_PITCH, lowest, wager, prize, deal } from './sim.js?v=2701012340';
+import { nature, blaze, cost, kill, KILL_S, QUICK, TANK_S, DRIVE, DRIVE_FAR, newMatch, unpack, pack, standing, fire, think, weapon, SKIES, TURN_MS, MAX_PITCH, MIN_PITCH, lowest, wager, prize, deal } from './sim.js?v=2701012347';
 const num = (v, a, b) => typeof v === 'number' && Number.isFinite(v) ? Math.max(a, Math.min(b, v)) : null;
 /** How long a match waits for someone who went to another app on their own turn. */
 export const PAUSE = 120000;
@@ -18,7 +18,9 @@ export class Host {
   /** For a device that comes in while the match is going. */
   again() { return [{ t: 'start', d: pack(this.w) }, ...(this.turn ? [{ ...this.said, gold: this.w.players.find(p => p.id === this.turn).gold, left: Math.max(0, this.ends - Date.now()) }] : []), ...(this.turn && this.fares ? [this.#drove(this.w.players.find(p => p.id === this.turn))] : []), ...(this.turn && this.paused ? [{ t: 'pause', p: this.turn, on: true }] : []), ...(this.call ? [{ ...this.call, left: Math.max(0, this.until - Date.now()) }] : [])]; }
   next() {
-    this.calm(); this.paused = false; this.fares = this.fuel = 0; this.parked = false; if (this.hold && this.hold()) return; const all = this.w.players, up = this.w.alive();
+    this.calm(); this.paused = false; this.fares = this.fuel = 0; this.parked = false; if (this.hold && this.hold()) return;
+    if (!this.cooled) { this.cooled = true; const o = blaze(this.w); if (o) { this.turn = null; this.tell({ t: 'burn', o, now: standing(this.w) }); if (o.ev.some(e => e.k === 'lost')) return this.after(1500, () => this.next()); } }      // fire, once after every turn
+    const all = this.w.players, up = this.w.alive();
     const sides = this.w.sides(), out = all.filter(p => p.lives <= 0), someone = all.some(p => !p.bot && !this.away.has(p.id));
     if (someone) { for (const p of out) if (p.bot && !p.soul) this.deal(p.id); if (this.fates) { this.due = true; return; } }
     for (const p of out) { const pal = p.bot && p.gold > 0 && all.filter(q => q.team === p.team && q.lives > 0)[0]; if (pal) this.give(p.id, { to: pal.id, n: p.gold }); }      // a computer that is out leaves its gold to its own side
@@ -31,7 +33,7 @@ export class Host {
     if (sides.length < (alone ? 1 : 2) || !all.some(p => !p.bot && !this.away.has(p.id))) { this.over = true; this.turn = null; return this.tell({ t: 'over', team: sides.length === 1 ? sides[0] : null }); }
     if (this.w.env && this.since >= up.length) { this.since = 0; this.turn = null; if (this.w.props) this.w.roll(1); const tanks = this.w.tanks(), o = nature(this.w); if (o && tanks) o.tanks = tanks; if (o) return this.#show(o, 0, 0); }
     const tanks = this.w.march() || undefined; this.rolled = Date.now(); this.since++; do this.last = (this.last + 1) % all.length; while (all[this.last].lives <= 0);
-    const p = all[this.last], spawn = p.down ? this.w.spawn(p) : undefined; this.turn = p.id; if (this.n++ >= all.length) p.gold += 50; if (this.n % all.length === 1) this.w.blow();
+    const p = all[this.last], spawn = p.down ? this.w.spawn(p) : undefined; this.turn = p.id; this.cooled = false; if (this.n++ >= all.length) p.gold += 50; if (this.n % all.length === 1) this.w.blow();
     this.ends = Date.now() + TURN_MS; this.said = { t: 'turn', p: p.id, n: this.n, gold: p.gold, wind: this.w.wind, left: alone ? undefined : TURN_MS, free: alone || undefined, spawn, env: this.w.env ? up.length - this.since : undefined, calm: this.w.env && !this.w.tide ? this.w.calm : undefined, blizzard: this.w.blizzard || undefined, front: this.w.front || undefined, still: this.w.twist && this.w.twist.off ? 1 : undefined, tanks }; this.tell(this.said);
     if (alone) return; if (p.bot) this.after(this.quick ? 400 : 900, () => this.#bot(p)); else if (this.#waits(p.id)) this.#pause(p.id); else this.after(this.away.has(p.id) ? 2500 : TURN_MS + 1500, () => this.next());
   }
@@ -53,7 +55,8 @@ export class Host {
     const n = num(m.n, 1, 99), d = num(m.d, -1, 1), yaw = num(m.yaw, -1e4, 1e4); if (id !== this.turn || this.over || this.paused || this.burning || !n || !d || yaw == null) return; const p = this.w.players.find(p => p.id === id), buy = n === this.fares + 1 && !this.fuel; if (!buy && (n !== this.fares || !this.fuel)) return; if (buy && cost(this.w, DRIVE) > p.gold) return;
     let tanks; if (this.w.props && !this.parked) { this.parked = true; this.w.roll(Math.min(1, (Date.now() - this.rolled) / TANK_S / 1000)); this.w.ways.clear(); tanks = this.w.tanks(); }      // the tanks let them pass
     const far = buy ? DRIVE_FAR : this.fuel, got = this.w.creep(p, yaw, Math.max(-far, Math.min(far, d))); if (buy && got) { this.fares = n; p.gold -= cost(this.w, DRIVE); } if (got) { this.fuel = far - got < 0.02 ? 0 : far - got; p.yaw = yaw; p.pitch = Math.max(p.pitch, lowest(this.w, p, yaw)); }
-    this.tell(this.#drove(p, { ...(buy && got ? { buy: 1 } : {}), ...(got < Math.min(far, Math.abs(d)) - 0.01 ? { stop: 1 } : {}), ...(tanks ? { tanks } : {}) }));
+    const hot = got && !p.fire && this.w.amid(p), lit = hot && this.w.light(p, hot.by) ? p.fire : undefined;      // through a fire
+    this.tell(this.#drove(p, { ...(lit ? { lit } : {}), ...(buy && got ? { buy: 1 } : {}), ...(got < Math.min(far, Math.abs(d)) - 0.01 ? { stop: 1 } : {}), ...(tanks ? { tanks } : {}) }));
   }
   shoot(id, m) {
     if (id !== this.turn || this.over || this.burning || weapon(m.w).rate) return; const yaw = num(m.yaw, -1e4, 1e4), low = num(m.pitch, MIN_PITCH, MAX_PITCH), power = num(m.power, 0, 1), arm = weapon(m.w), p = this.w.players.find(p => p.id === id);

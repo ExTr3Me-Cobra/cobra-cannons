@@ -1,11 +1,11 @@
 // Draws the island, the sea, the cannons and the explosions, and shows the list of events the host sends (see sim.js).
 import * as T from './lib/three.js?h=865732442';
-import { Shots } from './shots.js?v=2701012340';
-import { Built, mast as rig } from './built.js?v=2701012340';
-import { laid } from './isle.js?v=2701012340';
-import { War } from './war.js?v=2701012340';
-import { N, SIZE, CELL, HALF, color, sides, BED, seat, points, muzzle, lowest, rng, INSTANT, weapon, kill, KILL_S, QUICK, REAL_TWISTER, sandstorm } from './sim.js?v=2701012340';
-import { play as sound } from './sound.js?v=2701012340';
+import { Shots } from './shots.js?v=2701012347';
+import { Built, mast as rig } from './built.js?v=2701012347';
+import { laid } from './isle.js?v=2701012347';
+import { War } from './war.js?v=2701012347';
+import { N, SIZE, CELL, HALF, color, sides, BED, seat, points, muzzle, lowest, rng, INSTANT, weapon, kill, KILL_S, QUICK, REAL_TWISTER, sandstorm } from './sim.js?v=2701012347';
+import { play as sound } from './sound.js?v=2701012347';
 
 // The three kinds of weather: the sky from top to horizon, the three layers of a cloud, the haze, the light, and the sea (shallow, deep).
 const LOOKS = {
@@ -50,7 +50,7 @@ function strange(w, map, k, x, z, y, up, v, d) {
   const dug = s ? d * 0.6 : d; tone[0] = mix(r, s === 1 ? 0.35 : 0.4, dug); tone[1] = mix(g, s === 1 ? 0.33 : 0.28, dug); tone[2] = mix(b, s === 1 ? 0.32 : 0.17, dug); return tone;
 }
 /** What comes down from above: the camera does not go with it. */
-const FALLS = new Set(['shell']);
+const FALLS = new Set(['shell', 'ember']);
 export class View {
   constructor(canvas) {
     this.canvas = canvas; this.gl = new T.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
@@ -441,7 +441,6 @@ export class View {
     else if (e.k === 'boom') {
       const top = w.liquid(e.x, e.z); if (top != null && top > e.y) e = { ...e, y: top };      // deep in the lava or the sea: it is seen where it breaks the surface
       if (this.war) this.war.blast(e.x, e.y, e.z, e.r); sound.boom(e.r); if (navigator.vibrate) try { navigator.vibrate(e.r * 12 | 0); } catch (x) {} this.shake = Math.max(this.shake, 0.12 * e.r); this.seen = V(e.x, e.y, e.z); const n = 10 + e.r * 3, rnd = () => (Math.random() - 0.5) * 2;
-      if (this.run.w === 'meteor' && e.r > 8) { this.shake = Math.max(this.shake, 2); this.wide_ = { x: e.x, z: e.z, r: 38, y: Math.max(0, e.y) + 19, at: Math.max(0, e.y) + 3 }; }
       this.bit(e.x, e.y + 0.5, e.z, { c: '#fff6c8', a: e.r, b: e.r * 2.6, life: 0.18 });
       for (let i = 0; i < n; i++) this.bit(e.x + rnd() * e.r * 0.3, e.y + 0.4, e.z + rnd() * e.r * 0.3, { c: ['#ffd84a', '#ff9a1f', '#ff5a1f'][i % 3], c2: '#4a4040', a: e.r * 0.35, b: e.r * 0.9, life: 0.5 + Math.random() * 0.8, vx: rnd() * e.r, vy: 1 + Math.random() * e.r * 1.2, vz: rnd() * e.r });
       for (let i = 0; i < n; i++) this.bit(e.x, e.y + 0.4, e.z, { look: 'hard', c: ['#5a3a1c', '#7a5226', '#3d2812'][i % 3], a: 0.15 + Math.random() * 0.35, life: 1.4, g: 18, vx: rnd() * e.r * 1.8, vy: 6 + Math.random() * e.r * 2, vz: rnd() * e.r * 1.8 });
