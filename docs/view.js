@@ -1,8 +1,8 @@
 // Draws the island, the sea, the cannons and the explosions, and shows the list of events the host sends (see sim.js).
 import * as T from './lib/three.js?h=865732442';
-import { Built, mast as rig } from './built.js?v=2701011740';
-import { N, SIZE, CELL, HALF, COLORS, BED, seat, points, muzzle, lowest, rng, INSTANT, weapon, kill, KILL_S, QUICK, REAL_TWISTER } from './sim.js?v=2701011740';
-import { play as sound } from './sound.js?v=2701011740';
+import { Built, mast as rig } from './built.js?v=2701011749';
+import { N, SIZE, CELL, HALF, COLORS, BED, seat, points, muzzle, lowest, rng, INSTANT, weapon, kill, KILL_S, QUICK, REAL_TWISTER } from './sim.js?v=2701011749';
+import { play as sound } from './sound.js?v=2701011749';
 
 // The three kinds of weather: the sky from top to horizon, the three layers of a cloud, the haze, the light, and the sea (shallow, deep).
 const LOOKS = {
@@ -191,7 +191,7 @@ export class View {
       const w1 = Math.min(PART, N - 1 - x), h1 = Math.min(PART, N - 1 - z), list = new Uint32Array(w1 * h1 * 6); let q = 0; for (let j = z; j < z + h1; j++) for (let i = x; i < x + w1; i++) { const a = j * N + i, b = a + N; list[q++] = a; list[q++] = b; list[q++] = a + 1; list[q++] = b; list[q++] = b + 1; list[q++] = a + 1; }
       const g = new T.BufferGeometry(); for (const name of ['position', 'normal', 'color', 'uv']) g.setAttribute(name, geo.attributes[name]); g.setIndex(new T.BufferAttribute(list, 1)); g.boundingSphere = { center: V((x + w1 / 2) * CELL - SIZE / 2, 18, (z + h1 / 2) * CELL - SIZE / 2), radius: Math.hypot(PART * CELL * 0.71, 55) }; const m = new T.Mesh(g, skinOf); m.receiveShadow = m.castShadow = true; this.land.add(m);
     }
-    for (const p of w.players) this.#clear(p.x, p.z); this.#palms(); this.weather(w.map === 'glitch' ? 'glitch' : w.sky); this.#falls(); this.#span(w); this.bottom.color.set(w.map === 'frost' ? 0x8fa3b5 : 0xedc778); this.hot = this.flow = this.sheet = this.lid = null; if (w.lava) { this.hot = new T.Mesh(new T.CylinderGeometry(w.lava.r, w.lava.r, 0.2, 40), new T.MeshBasicMaterial({ color: 0xff5a10 })); this.hot.position.set(w.lava.x, w.lava.y - 0.1, w.lava.z); this.stage.add(this.hot); } for (const p of w.players) this.#cannon(p); this.chests = []; this.stage.position.y = 0; this.swell = 0; this.veil = w.blizzard ? 1 : 0; this.#extras(); this.ground(); this.setChests();
+    for (const p of w.players) this.#clear(p.x, p.z); this.#palms(); this.weather(w.map === 'glitch' || w.mask ? 'glitch' : w.sky); this.#falls(); this.#span(w); this.bottom.color.set(w.map === 'frost' ? 0x8fa3b5 : 0xedc778); this.hot = this.flow = this.sheet = this.lid = null; if (w.lava) { this.hot = new T.Mesh(new T.CylinderGeometry(w.lava.r, w.lava.r, 0.2, 40), new T.MeshBasicMaterial({ color: 0xff5a10 })); this.hot.position.set(w.lava.x, w.lava.y - 0.1, w.lava.z); this.stage.add(this.hot); } for (const p of w.players) this.#cannon(p); this.chests = []; this.stage.position.y = 0; this.swell = 0; this.veil = w.blizzard ? 1 : 0; this.#extras(); this.ground(); this.setChests();
   }
   /** What only some maps have: powder barrels, the twister. */
   #extras() {
@@ -234,6 +234,7 @@ export class View {
         [r, g, b] = inn ? cave(y, v, d) : snowy(y, up, v, d);
         if (w.ice[k] && !inn) { const x = i * CELL, z = j * CELL, crack = Math.min(Math.abs(Math.sin(x * 0.31 + Math.sin(z * 0.23) * 1.7)), Math.abs(Math.sin(z * 0.27 + Math.sin(x * 0.19 + 2) * 2))) < 0.07, hole = clamp((0.6 - y) / 0.5, 0, 1); r = mix(crack ? 0.9 : 0.55 + v * 0.05, 0.25, hole); g = mix(crack ? 0.97 : 0.82 + v * 0.03, 0.55, hole); b = mix(crack ? 1 : 0.94, 0.75, hole); }
       } else if (own.odd) { [r, g, b] = strange(w, own.map, k, i * CELL - w.HALF - own.x, j * CELL - w.HALF - own.z, y + w.sunk, up, v, d); } else { r = mix(r, 0.50 + v * 0.05, rock); g = mix(g, 0.42 + v * 0.04, rock); b = mix(b, 0.34, rock); r = mix(r, 0.42, d); g = mix(g, 0.27, d); b = mix(b, 0.15, d); } if (w.ash[k]) { const a = Math.min(1, w.ash[k]); r = mix(r, 0.2 + v * 0.07, a); g = mix(g, 0.17 + v * 0.05, a); b = mix(b, 0.18 + v * 0.05, a); }
+      if (w.mask) { const line = i % 5 === 0 || j % 5 === 0 ? 1 : 0, lit = 0.06 + clamp(y / 22, 0, 0.3); r = mix(0.03, 0.12, line); g = mix(lit + 0.08, 0.75, line); b = mix(0.06, 0.3, line); }      // what a guest sees of it in the room
       if (parts) {      // The Glitch: a faint grid over everything, and the seams between the pieces glow
         const n = from[k], seam = !inn && i && j && i < N - 1 && j < N - 1 && (from[k + 1] !== n || from[k + N] !== n), line = i % 10 === 0 || j % 10 === 0, f = seam ? 0.75 : line ? 0.2 : 0; r = mix(r * 0.84, 0.12, f); g = mix(g * 0.93, seam ? 1 : 0.85, f); b = mix(b * 0.84, 0.32, f);
       }

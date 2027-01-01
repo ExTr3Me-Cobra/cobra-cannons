@@ -353,7 +353,6 @@ export class World {
 
 export const heading = (yaw, pitch) => ({ x: Math.sin(yaw) * Math.cos(pitch), y: Math.sin(pitch), z: Math.cos(yaw) * Math.cos(pitch) });
 /** The way a shot would fly without wind, for the dotted aim guide: points along it until it comes down or [secs] have passed. */
-export const GUIDES = [[0, 'Off'], [1, 'Short'], [2, 'Full']];
 export function path(w, p, yaw, pitch, power, weaponId, secs) {
   const d = points(w, p, yaw, pitch), m = muzzle(w, p, yaw, pitch), v = SPEED_MIN + (SPEED_MAX - SPEED_MIN) * power, g = GRAVITY * (weapon(weaponId).kind === 'rocket' ? 0.45 : 1), out = []; let { x, y, z } = m, vy = d.y * v;
   for (let n = 1; n <= secs * 60; n++) { vy -= g * STEP; x += d.x * v * STEP; y += vy * STEP; z += d.z * v * STEP; if (w.caught(x, y, z)) { out.push([x, y, z]); break; } if (w.solid(x, y, z, 0.2)) { out.push([x, y, z]); break; } if (n % 4 === 0) out.push([x, y, z]); }
@@ -399,6 +398,13 @@ export function touches(w, p, x, y, z) {
 }
 
 /** Sets up a fresh match: seats is [{ id, name, bot }]. */
+/** What a guest sees in the room in place of The Glitch: always the same made-up terraces, so nobody knows the real one before it starts. Only to look at. */
+export function decoy() {
+  const w = newMatch(7, 'cove', []), { N, HALF } = w; w.mask = true; w.palms = []; w.chests = [];
+  for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) { const x = i * CELL - HALF, z = j * CELL - HALF, a = Math.max(Math.abs(x), Math.abs(z)), d = Math.hypot(x, z), up = 7 * Math.cos(x * 0.13) * Math.cos(z * 0.13) + 9 * smooth(26, 4, d) + 3; w.h[j * N + i] = mixed(a, Math.round(Math.max(0.5, up) / 1.6) * 1.6 + 0.8); }
+  return w;
+}
+const mixed = (a, y) => a > 50 ? BED : a > 47 ? 0.8 : y;
 export function newMatch(seed, map, seats, { lives = 2, gold = 1000, teams = false, sky = 'day', free = false, endless = false } = {}) {
   const w = new World(seed, map, sky), r = rng(seed ^ 77); w.free = free; w.endless = endless;
   w.players = seats.map((s, i) => ({ ...s, color: i, team: teams ? s.team ?? i % 2 : i, lives, hp: 100, gold, x: null, y: 0, z: null, yaw: 0, pitch: 0.7, hits: 0, shots: 0, good: 0, hurt: 0, found: 0, shield: false }));

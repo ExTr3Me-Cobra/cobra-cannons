@@ -1,13 +1,13 @@
 // Runs a match: whose turn it is, what a shot does, who has won. It runs on one device, the host's (also when playing alone against
 // the computer), and tells every device, its own included, through [tell].
-import { nature, cost, kill, KILL_S, QUICK, newMatch, unpack, pack, standing, fire, think, weapon, SKIES, TURN_MS, MAX_PITCH, MIN_PITCH, lowest, spin, pays, deal } from './sim.js?v=2701011740';
+import { nature, cost, kill, KILL_S, QUICK, newMatch, unpack, pack, standing, fire, think, weapon, SKIES, TURN_MS, MAX_PITCH, MIN_PITCH, lowest, spin, pays, deal } from './sim.js?v=2701011749';
 const num = (v, a, b) => typeof v === 'number' && Number.isFinite(v) ? Math.max(a, Math.min(b, v)) : null;
 /** How long a match waits for someone who went to another app on their own turn. */
 export const PAUSE = 120000;
 /** The devil's deal: how long the reels of it turn (nobody hears how it went before they stop), and how long a match that is decided waits for whoever can still make one. */
 export const FATE = 4800, LAST = 15000;
 export class Host {
-  constructor(seats, { map, lives, skill = 1, teams = false, sky = 'any', free = false, endless = false, quick = false }, tell, from = null) { this.tell = tell; this.quick = free && quick; this.skills = Object.fromEntries(seats.map(s => [s.id, s.skill ?? skill])); this.w = from ? unpack(from.d) : newMatch(Math.random() * 4294967296 >>> 0, map, seats, { free, endless, lives, teams: teams && seats.length > 2 && new Set(seats.map((s, i) => s.team ?? i % 2)).size > 1, sky: sky === 'any' ? SKIES[Math.random() * SKIES.length | 0][0] : sky }); this.away = new Set(); this.tries = {}; this.n = from ? from.n : 0; if (from) { this.last = from.last; this.tries = from.tries; } this.since = from ? from.since || 0 : 0; this.turn = null; this.timers = new Set(); this.fates = 0; for (const p of this.w.players) if (p.rise) this.#rise(p); }
+  constructor(seats, { map, lives, skill = 1, teams = false, sky = 'any', free = false, endless = false, quick = false, seed = null }, tell, from = null) { this.tell = tell; this.quick = free && quick; this.skills = Object.fromEntries(seats.map(s => [s.id, s.skill ?? skill])); this.w = from ? unpack(from.d) : newMatch(seed ?? Math.random() * 4294967296 >>> 0, map, seats, { free, endless, lives, teams: teams && seats.length > 2 && new Set(seats.map((s, i) => s.team ?? i % 2)).size > 1, sky: sky === 'any' ? SKIES[Math.random() * SKIES.length | 0][0] : sky }); this.away = new Set(); this.tries = {}; this.n = from ? from.n : 0; if (from) { this.last = from.last; this.tries = from.tries; } this.since = from ? from.since || 0 : 0; this.turn = null; this.timers = new Set(); this.fates = 0; for (const p of this.w.players) if (p.rise) this.#rise(p); }
   after(ms, f) { const t = setTimeout(() => { this.timers.delete(t); if (!this.shut) f(); }, ms); this.timers.add(t); }
   calm() { for (const t of this.timers) clearTimeout(t); this.timers.clear(); }
   start() { this.tell({ t: 'start', d: pack(this.w) }); this.last = Math.floor(Math.random() * this.w.players.length); this.after(2600, () => this.next()); }
