@@ -20,8 +20,8 @@ can play each other. The name is a working title. Inspired by an old pirate arti
 
 The host's device works out every shot and sends the others the list of what happened, then the exact state, so screens cannot drift
 apart. Devices talk directly (WebRTC). They find each other through small
-files in the private repository `cobra-cannons-library`, on its `rooms` branch, which are deleted when the room closes. The sign-in is the one of
-Cobra Keys, stored under the same names: both games are on the same github.io address, so whoever is signed in there is signed in here. The key
-needs "Contents: Read and write" on that repository. There is no relay server: two devices on strict networks may not connect.
+files in the private repository `cobra-cannons-library`, on its `rooms` branch, which are deleted when the room closes. The key is a fine-grained GitHub token for that
+one repository with "Contents: Read and write". It is this game's own: Cobra Keys has another, and neither touches the other's. An invite link is
+the game's address followed by `#key=THE_KEY`. There is no relay server: two devices on strict networks may not connect.
 
 Raise `VERSION` in `net.js` when a change makes old and new copies unable to play together.
