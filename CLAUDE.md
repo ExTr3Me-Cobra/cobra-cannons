@@ -46,3 +46,4 @@ Keep it that way when adding something:
 * Slot machine: a Gamble button for whoever is watching. Once open it stays, also when the own turn comes: then big text says so until the player closes the machine, and only then the aiming buttons are there. It comes up to the middle and the game moves up over it (only moved, never drawn smaller). Each size of win has its own show (`tier` in `sim.js`, `celebrate` in `slots.js`) with the game's own coin flying. A crank to pull down, no start button, pirate pictures and the cobra, no table of prizes. Only gold of the match. The host draws (`Host.bet`, `spin` and `pays` in `sim.js`); a `slot` message does not wait in the queue (`luck` in `main.js`).
 * A phone stays upright: no landscape.
 * On an iPhone the page is shorter than the screen (`missing` in `home.js`): whatever reaches the bottom adds `--gap`, and the picture is made that much higher.
+* No Send an invite button in the room: friends find it in the list.

@@ -1,14 +1,14 @@
 // The screens, the controls, and what each device does with what the host tells it.
-import { machine } from './slots.js?v=2701010442';
-import { WEAPONS, INSTANT, weapon, MAPS, SKIES, COLORS, GUIDES, path, newMatch, unpack, MAX_PITCH, lowest, points } from './sim.js?v=2701010442';
-import { note, pic, vitals, send as sendLog, on as logOn, setOn as setLog, BUILD } from './diag.js?v=2701010442';
-import { keepAwake, awakeState } from './awake.js?v=2701010442';
-import { freshen, newer, fetched, moveTo, settled, carry, carried } from './update.js?v=2701010442';
-import { View } from './view.js?v=2701010442';
-import { Host } from './host.js?v=2701010442';
-import { isPrivate, roomName, opens, HostRoom, joinRoom, takeLink, openRooms, sweepLeft, signIn, signedIn, who, invite, hasKey, canOnline, device, VERSION } from './net.js?v=2701010442';
-import { fill, inApp, ios, needsHome, addHome, keepInvite, keptInvite } from './home.js?v=2701010442';
-import { play as sound, wake, muted, setMuted, music, setMusic, theme, inMatch, tuneState } from './sound.js?v=2701010442';
+import { machine } from './slots.js?v=2701010445';
+import { WEAPONS, INSTANT, weapon, MAPS, SKIES, COLORS, GUIDES, path, newMatch, unpack, MAX_PITCH, lowest, points } from './sim.js?v=2701010445';
+import { note, pic, vitals, send as sendLog, on as logOn, setOn as setLog, BUILD } from './diag.js?v=2701010445';
+import { keepAwake, awakeState } from './awake.js?v=2701010445';
+import { freshen, newer, fetched, moveTo, settled, carry, carried } from './update.js?v=2701010445';
+import { View } from './view.js?v=2701010445';
+import { Host } from './host.js?v=2701010445';
+import { isPrivate, roomName, opens, HostRoom, joinRoom, takeLink, openRooms, sweepLeft, signIn, signedIn, who, invite, hasKey, canOnline, device, VERSION } from './net.js?v=2701010445';
+import { fill, inApp, ios, needsHome, addHome, keepInvite, keptInvite } from './home.js?v=2701010445';
+import { play as sound, wake, muted, setMuted, music, setMusic, theme, inMatch, tuneState } from './sound.js?v=2701010445';
 
 const $ = id => document.getElementById(id), el = (tag, text, cls) => { const e = document.createElement(tag); if (text != null) e.textContent = text; if (cls) e.className = cls; return e; };
 const SCREENS = ['home', 'menu', 'sign', 'online', 'list', 'lobby', 'hud', 'over', 'ask'], show = id => { for (const s of SCREENS) $(s).hidden = s !== id; $('arms').hidden = $('locked').hidden = true; };
@@ -117,14 +117,13 @@ function leave() { roomLook++; const r = room; room = null; G = null; queue = []
 function picks(id, list, now, set) { $(id).replaceChildren(...list.map(([v, name]) => { const b = el('button', name); b.setAttribute('aria-pressed', v === now); b.disabled = !room.host; b.onclick = () => { set(v); seatsNow(); lobby(); }; return b; })); }
 let shownMap = '';
 function lobby() {
-  const r = room; show('lobby'); theme(r.map); $('lTitle').textContent = r.solo ? 'You against the computer' : r.host ? roomName(r.net.dir) : r.title || 'Waiting for the host'; $('codeBox').hidden = !isPrivate(r.code); $('lShare').hidden = r.solo; $('code').textContent = r.code || '';
+  const r = room; show('lobby'); theme(r.map); $('lTitle').textContent = r.solo ? 'You against the computer' : r.host ? roomName(r.net.dir) : r.title || 'Waiting for the host'; $('codeBox').hidden = !isPrivate(r.code); $('code').textContent = r.code || '';
   const seats = r.seats.map((s, i) => { const d = el('div', null, 'seat'), dot = el('i'); dot.style.background = COLORS[i]; d.append(dot, el('span', s.name + (s.id === r.me && s.name !== 'You' ? ' (you)' : s.bot ? ' (computer)' : '') + (r.teams && r.seats.length === MOST ? i % 2 ? ', blue side' : ', red side' : ''))); if (r.host && s.bot) { const x = el('button', 'Remove'); x.onclick = () => { r.seats.splice(r.seats.indexOf(s), 1); seatsNow(); lobby(); }; d.append(x); } return d; });
   if (r.host && r.seats.length < MOST) { const d = el('div', null, 'seat'), b = el('button', 'Add a computer player'); b.onclick = () => { r.seats.push({ id: ['p1', 'p2', 'p3'].find(id => !r.seats.some(s => s.id === id)), name: NAMES.find(n => !r.seats.some(s => s.name === n)), bot: true }); r.seats.sort((a, b) => a.id < b.id ? -1 : 1); seatsNow(); lobby(); }; d.append(b); seats.push(d); }
   $('seats').replaceChildren(...seats); picks('oMap', MAPS, r.map, v => { r.map = v; keep('cannonMap', v); }); picks('oSky', [['any', 'Any'], ...SKIES], r.sky, v => r.sky = v); $('teamBox').hidden = r.seats.length < MOST; picks('oTeams', [[false, 'Everyone for themselves'], [true, '2 against 2']], !!r.teams, v => r.teams = v); picks('oGuide', GUIDES, r.guide ?? 1, v => r.guide = v); picks('oLives', [[1, '1'], [2, '2'], [3, '3']], r.lives, v => r.lives = v); picks('oSkill', [[0, 'Easy'], [1, 'Normal'], [2, 'Hard']], r.skill, v => r.skill = v);
   $('lStart').hidden = !r.host; $('lStart').disabled = r.seats.length < 2; $('lNote').textContent = r.host ? r.seats.length < 2 ? isPrivate(r.code) ? 'Give the code to your friends, or add a computer player.' : 'Your friends see this room in their list. Or add a computer player.' : '' : 'The match starts when the host presses Start.';
   const sky = r.sky && r.sky !== 'any' ? r.sky : 'day'; if (shownMap !== r.map + sky) { shownMap = r.map + sky; view.open(newMatch(7, r.map, [], { sky })); } view.mode = 'spin'; view.focus = null;
 }
-$('lShare').onclick = async () => { const url = location.origin + location.pathname + '?room=' + room.code; try { if (navigator.share) await navigator.share({ title: 'Cobra Cannon!', text: 'Join my cannon match' + (isPrivate(room.code) ? ', code ' + room.code : ''), url }); else { await navigator.clipboard.writeText(url); $('lNote').textContent = 'Invite link copied.'; } } catch (e) { if (e.name !== 'AbortError') $('lNote').textContent = 'The invite could not be sent. They can also find your room in their list.'; } };
 $('lLeave').onclick = () => { leave(); menu(); };
 $('lStart').onclick = start;
 function start() { const r = room; if (r.engine) r.engine.stop(); r.seats = r.seats.filter(s => !s.away); r.engine = new Host(r.seats.map(({ id, name, bot }) => ({ id, name, bot: !!bot })), r, m => { if (r.net) r.net.send(m); hear(m); }); r.engine.hold = hold; r.engine.start(); }
