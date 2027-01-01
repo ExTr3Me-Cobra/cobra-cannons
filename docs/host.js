@@ -1,6 +1,6 @@
 // Runs a match: whose turn it is, what a shot does, who has won. It runs on one device, the host's (also when playing alone against
 // the computer), and tells every device, its own included, through [tell].
-import { nature, cost, kill, KILL_S, newMatch, unpack, pack, standing, fire, think, weapon, SKIES, TURN_MS, MAX_PITCH, MIN_PITCH, lowest, spin, pays } from './sim.js?v=2701011537';
+import { nature, cost, kill, KILL_S, newMatch, unpack, pack, standing, fire, think, weapon, SKIES, TURN_MS, MAX_PITCH, MIN_PITCH, lowest, spin, pays } from './sim.js?v=2701011540';
 const num = (v, a, b) => typeof v === 'number' && Number.isFinite(v) ? Math.max(a, Math.min(b, v)) : null;
 /** How long a match waits for someone who went to another app on their own turn. */
 export const PAUSE = 120000;
@@ -22,7 +22,7 @@ export class Host {
     if (this.w.env && this.since >= up.length) { this.since = 0; this.turn = null; const o = nature(this.w); if (o) { this.tell({ t: 'shot', yaw: 0, pitch: 0, o, now: standing(this.w) }); return this.after(o.end * 1000 + 700 + (kill(o) ? KILL_S * 1000 : 0), () => this.next()); } }
     this.since++; do this.last = (this.last + 1) % all.length; while (all[this.last].lives <= 0);
     const p = all[this.last], spawn = p.down ? this.w.spawn(p) : undefined; this.turn = p.id; if (this.n++ >= all.length) p.gold += 50; if (this.n % all.length === 1) this.w.blow();
-    this.ends = Date.now() + TURN_MS; this.said = { t: 'turn', p: p.id, n: this.n, gold: p.gold, wind: this.w.wind, left: TURN_MS, spawn, env: this.w.env ? up.length - this.since : undefined, calm: this.w.env && !this.w.tide ? this.w.calm : undefined }; this.tell(this.said);
+    this.ends = Date.now() + TURN_MS; this.said = { t: 'turn', p: p.id, n: this.n, gold: p.gold, wind: this.w.wind, left: TURN_MS, spawn, env: this.w.env ? up.length - this.since : undefined, calm: this.w.env && !this.w.tide ? this.w.calm : undefined, blizzard: this.w.blizzard || undefined, still: this.w.twist && this.w.twist.off ? 1 : undefined }; this.tell(this.said);
     if (p.bot) this.after(900, () => this.#bot(p)); else if (this.#waits(p.id)) this.#pause(p.id); else this.after(this.away.has(p.id) ? 2500 : TURN_MS + 1500, () => this.next());
   }
   #bot(p) {
