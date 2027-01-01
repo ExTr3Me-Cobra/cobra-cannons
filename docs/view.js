@@ -1,10 +1,10 @@
 // Draws the island, the sea, the cannons and the explosions, and shows the list of events the host sends (see sim.js).
 import * as T from './lib/three.js?h=865732442';
-import { Shots } from './shots.js?v=2701012047';
-import { Built, mast as rig } from './built.js?v=2701012047';
-import { War } from './war.js?v=2701012047';
-import { N, SIZE, CELL, HALF, color, sides, BED, seat, points, muzzle, lowest, rng, INSTANT, weapon, kill, KILL_S, QUICK, REAL_TWISTER, sandstorm } from './sim.js?v=2701012047';
-import { play as sound } from './sound.js?v=2701012047';
+import { Shots } from './shots.js?v=2701012051';
+import { Built, mast as rig } from './built.js?v=2701012051';
+import { War } from './war.js?v=2701012051';
+import { N, SIZE, CELL, HALF, color, sides, BED, seat, points, muzzle, lowest, rng, INSTANT, weapon, kill, KILL_S, QUICK, REAL_TWISTER, sandstorm } from './sim.js?v=2701012051';
+import { play as sound } from './sound.js?v=2701012051';
 
 // The three kinds of weather: the sky from top to horizon, the three layers of a cloud, the haze, the light, and the sea (shallow, deep).
 const LOOKS = {
@@ -282,8 +282,10 @@ export class View {
       }
       col.array[k * 3] = r * r; col.array[k * 3 + 1] = g * g; col.array[k * 3 + 2] = b * b;
     }
-    const frame = this.gl.info.render.frame; if (!part) this.whole = frame; for (const a of [pos, nor, col]) { if (!part) a.clearUpdateRanges(); else if (this.whole !== frame) a.addUpdateRange(j0 * N * 3, (j1 - j0) * N * 3); a.needsUpdate = true; } this.deep.image.data.set(h); this.deep.needsUpdate = true; if (parts) this.#ocean(); this.#pools(); this.setPalms(); this.setKegs(); if (this.built) this.built.set(e); this.mapOld = true; this.setChests(); this.#roof(e); this.#shelf();
+    const frame = this.gl.info.render.frame; if (!part) this.whole = frame; for (const a of [pos, nor, col]) { if (!part) a.clearUpdateRanges(); else if (this.whole !== frame) a.addUpdateRange(j0 * N * 3, (j1 - j0) * N * 3); a.needsUpdate = true; } if (this.cutting) this.owed = true; else this.rest(); if (this.built) this.built.set(e); this.#roof(e); this.#shelf();
   }
+  /** What goes over the whole map after a change. While the Terrain Laser burns it waits, for a second at most. */
+  rest() { const w = this.w; this.owed = false; this.rested = performance.now(); this.deep.image.data.set(w.h); this.deep.needsUpdate = true; if (w.parts) this.#ocean(); this.#pools(); this.setPalms(); this.setKegs(); this.mapOld = true; this.setChests(); }
   /** The mountain over the cave: its top, its under side, and the edge where it ends in the open. Made anew when a change touches it. */
   #roof(e) {
     const w = this.w; if (!w.den) return; const { N, HALF, h, roof, over, den } = w; if (e && Math.hypot(e.x - den.x, e.z - den.z) > 90) return;
@@ -408,7 +410,7 @@ export class View {
   /** Which way over the ground a cannon points: on a slope that is not just its yaw. */
   #way(c) { const d = points(this.w, c, c.yaw, 0), l = Math.hypot(d.x, d.z) || 1; return [d.x / l, d.z / l]; }
   /** One step of the Terrain Laser: everything in it happens at once, and the camera stays with the cannon. */
-  burn(o, told) { const seen = this.seen; this.run = { ...o, t: 0, at: 0, told, quick: true, kill: null }; try { for (const e of o.ev) this.#event(e); } finally { this.run = null; this.seen = seen; } }
+  burn(o, told) { const seen = this.seen; this.run = { ...o, t: 0, at: 0, told, quick: true, kill: null }; this.cutting = true; try { for (const e of o.ev) this.#event(e); } finally { this.cutting = false; this.run = null; this.seen = seen; } if (this.owed && performance.now() - this.rested > 1000) this.rest(); }
   show(shot, told, quick) { this.run = { ...shot, t: 0, at: 0, told, quick, kill: quick ? null : kill(shot) }; this.balls = []; if (!quick) { this.mode = 'shot'; this.focus = null; } else if (shot.by) this.focus = shot.by; this.track = null; const from = this.cannons.get(shot.by); if (from) this.way = this.#way(from); this.watch = INSTANT.has(weapon(shot.w).kind) ? shot.by : null; this.wide_ = shot.env === 'tide' ? { x: 0, z: 0, r: 66, y: 34, at: 0 } : shot.env === 'twister' ? { x: this.w.twist.x, z: this.w.twist.z, r: 88, y: 30, at: 22 } : shot.env === 'raid' ? { ...over(shot), r: 100, y: 64, at: 6 } : null; if (shot.env === 'frost' || shot.env === 'desert') this.seen = V(this.look.x, this.look.y, this.look.z); }      // with nothing flying, the camera stays with the cannon
   #event(e) {
     const w = this.w, p = e.p && w.players.find(p => p.id === e.p), c = e.p && this.cannons.get(e.p); if (this.shots.event(e, p, c)) { this.run.told(e, p); return; }

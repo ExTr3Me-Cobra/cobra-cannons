@@ -368,7 +368,7 @@ export class World {
   }
   normal(x, z, y) { const e = 0.6, nx = this.at(x - e, z, y) - this.at(x + e, z, y), nz = this.at(x, z - e, y) - this.at(x, z + e, y), l = Math.sqrt(nx * nx + nz * nz + 4 * e * e); return { x: nx / l, y: 2 * e / l, z: nz / l }; }
   /** Changes the ground. shape: hole, mound, column (steep sides) or level (flat, at height d). */
-  edit(e) { if (!this.edits.length) this.#uproot(); this.fell = []; this.full = null; this.#edit(e); if (e.k === 'hole' || (e.k === 'level' && this.roofs)) this.#loose(); this.squares = null; if (e.k !== 'clear') this.#uproot(); }
+  edit(e) { if (!this.edits.length) this.#uproot(); this.fell = []; this.full = null; this.#edit(e); if ((e.k === 'hole' && !e.s /* more of it is coming: what floats comes down a little later */) || (e.k === 'level' && this.roofs)) this.#loose(); this.squares = null; if (e.k !== 'clear') this.#uproot(); }
   /** Trees go with the ground they stand on, also if it went from below or slid away. */
   #uproot() { for (const p of this.palms) { if (!p.up) continue; const y = this.at(p.x, p.z) - this.sunk; if (p.g == null) p.g = y; else if (y < p.g - 0.6) p.up = false; } }
   #edit(e) {
@@ -511,7 +511,7 @@ export const heading = (yaw, pitch) => ({ x: Math.sin(yaw) * Math.cos(pitch), y:
 /** The Terrain Laser: straight from the barrel to what it meets (hit), or out of the map. */
 export const BED_LEFT = 1.2;
 export function reach(w, p, yaw, pitch) {
-  const d = points(w, p, yaw, pitch), m = muzzle(w, p, yaw, pitch); let { x, y, z } = m, n = 0, hit = false; while (n < 360 && !hit && y > -4) { x += d.x * 0.4; y += d.y * 0.4; z += d.z * 0.4; n++; hit = Math.abs(x) < w.HALF && Math.abs(z) < w.HALF && w.solid(x, y, z, 0, y - d.y * 0.4); } return { from: m, x, y, z, hit };
+  const d = points(w, p, yaw, pitch), m = muzzle(w, p, yaw, pitch); let { x, y, z } = m, hit = false; while (!hit && y > -4 && y < 200 && Math.abs(x) < w.HALF && Math.abs(z) < w.HALF) { x += d.x * 0.4; y += d.y * 0.4; z += d.z * 0.4; hit = w.solid(x, y, z, 0, y - d.y * 0.4); } if (!hit && y > -4) { x += d.x * 600; y += d.y * 600; z += d.z * 600; } return { from: m, x, y, z, hit };
 }
 export function path(w, p, yaw, pitch, power, weaponId, secs) {
   const d = points(w, p, yaw, pitch), m = muzzle(w, p, yaw, pitch), v = SPEED_MIN + (SPEED_MAX - SPEED_MIN) * power, g = GRAVITY * (weapon(weaponId).kind === 'rocket' ? 0.45 : 1), out = []; let { x, y, z } = m, vy = d.y * v;
@@ -599,7 +599,7 @@ export function fire(w, id, yaw, pitch, power, weaponId, r = Math.random, dry = 
   const me = raid ? { team: -1, gold: 0, hits: 0, hurt: 0, good: 0, found: 0 } : w.players.find(p => p.id === id), arm = raid ? BOMB : weapon(weaponId), ev = [], balls = [], later = []; let scored = false, t = 0, down = null, last = 0;
   const say = (k, more) => { ev.push({ t: round(t), k, ...more }); last = t; };
   const pay = (p, gold, why) => { if (raid) return; p.gold += gold; say('gold', { p: p.id, gold, why }); };
-  if (raid) later.push(...raid); else if (!dry) { if (!INSTANT.has(arm.kind)) me.shots++; me.gold -= cost(w, arm); me.yaw = yaw; me.pitch = pitch; }
+  if (raid) later.push(...raid); else if (!dry) { if (!INSTANT.has(arm.kind)) me.shots++; if (arm.kind !== 'carve' || power < 2) me.gold -= cost(w, arm); me.yaw = yaw; me.pitch = pitch; }
   const under = []; let breach = false, pit = null;      // pit: a hole beside lava that lies about; whether this shot dug at the volcano
   const change = e => { if (w.lava && e.k === 'hole' && Math.hypot(e.x - w.lava.x, e.z - w.lava.z) < w.lava.r + e.r + 4) breach = true; else if (w.burning && e.k === 'hole') pit = e; e = { ...e, x: round(e.x), z: round(e.z) }; if (e.k === 'hole') { const g = w.at(e.x, e.z, e.y); if (e.y > g && e.y < g + 1.7) e.y = g; }      /* on someone who stands here, or just over the ground: it takes as much of the ground as if it hit that */ e.y = round(e.y); { const s = w.slab(e.x, e.z); if (s && e.y <= (s.u + s.o) / 2 && (e.k !== 'hole' || !s.dug)) e.u = 1; }
     const flat = (e.k !== 'mound' && e.k !== 'column') ? [] : w.up().filter(p => { const s = !p.lost && w.slab(p.x, p.z), f = Math.hypot(p.x - e.x, p.z - e.z) / e.r; return s && f < 1 && p.y < (s.u + s.o) / 2 && e.y < (s.u + s.o) / 2 && p.y + e.d * smooth(1, e.k === 'mound' ? 0 : 0.7, f) > s.u - 2; });      // lifted into the roof of the cave: crushed
@@ -653,7 +653,8 @@ export function fire(w, id, yaw, pitch, power, weaponId, r = Math.random, dry = 
   };
   if (raid) ; else if (arm.kind === 'tower' && !dry) { t = 0.3; say('puff', { x: me.x, y: me.y, z: me.z }); change({ k: 'column', x: me.x, y: me.y, z: me.z, r: 3.4, d: 7 }); }
   else if (arm.kind === 'hop' && !dry) { t = 0.3; say('puff', { x: me.x, y: me.y, z: me.z }); t = 0.9; const to = (w.den && r() < CAVE && w.lair(r, 14)) || w.spot(r, 25), e = w.bed(to); if (e) change(e); move(me, to); }
-  else if (arm.kind === 'carve') { const q = reach(w, me, yaw, pitch); if (!dry) { say('beam', { p: id, x: round(q.x), y: round(q.y), z: round(q.z), hit: q.hit }); if (q.hit && (q.y > BED_LEFT + 0.1 || w.at(q.x, q.z, q.y) > BED_LEFT + 0.1)) change({ k: 'hole', x: q.x, y: q.y, z: q.z, r: 3.2, d: 2.4, f: BED_LEFT }); } }      // one step of it; the bottom layer stays, so nobody drowns
+  else if (arm.kind === 'carve' && power === 2) { if (!dry) change({ k: 'hole', x: me.x, y: -99, z: me.z, r: 0.01, d: 0 }); }      // it is over: takes nothing, but whatever floats now comes down
+  else if (arm.kind === 'carve') { const q = reach(w, me, yaw, pitch); if (!dry) { say('beam', { p: id, x: round(q.x), y: round(q.y), z: round(q.z), hit: q.hit }); if (q.hit && (q.y > BED_LEFT + 0.1 || w.at(q.x, q.z, q.y) > BED_LEFT + 0.1)) change({ k: 'hole', x: q.x, y: q.y, z: q.z, r: 3.2, d: 2.4, f: BED_LEFT, ...(power ? {} : { s: 1 }) }); } }      // one step of it; the bottom layer stays, so nobody drowns
   else if (arm.kind === 'rum' && !dry) { t = 0.4; me.hp = Math.min(100, me.hp + 50); say('heal', { p: id, hp: me.hp }); }
   else if (arm.kind === 'shield' && !dry) { t = 0.4; me.shield = true; say('shield', { p: id, on: true }); }
   else {

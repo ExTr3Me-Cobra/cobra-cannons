@@ -1,8 +1,8 @@
 // What flies: a model for every kind of ammunition, its little picture for the list, and the big effects of the experimental ones.
 // A model looks along +z. how: 'tumble' (over and over), 'fly' (nose first), 'roll' (over the ground) or 'swim' (upright, looks where it goes). spin: turns about its own nose.
 import * as T from './lib/three.js?h=865732442';
-import { play as sound } from './sound.js?v=2701012047';
-import { WEAPONS, reach } from './sim.js?v=2701012047';
+import { play as sound } from './sound.js?v=2701012051';
+import { WEAPONS, reach } from './sim.js?v=2701012051';
 const V = (x, y, z) => new T.Vector3(x, y, z), mats = new Map(), TAU = 6.28319;
 const mat = (c, kind = 'dull') => { const id = c + kind; if (!mats.has(id)) mats.set(id, kind === 'glow' ? new T.MeshBasicMaterial({ color: c }) : kind === 'shine' ? new T.MeshPhongMaterial({ color: c, shininess: 90, specular: 0x8890a0 }) : new T.MeshLambertMaterial({ color: c, side: kind === 'thin' ? T.DoubleSide : 0 })); return mats.get(id); };
 const put = (g, geo, m, x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0, s = null) => { const o = new T.Mesh(geo, m); o.position.set(x, y, z); o.rotation.set(rx, ry, rz); if (s) o.scale.set(...s); o.castShadow = true; g.add(o); return o; };
@@ -100,7 +100,7 @@ export class Shots {
   }
   #add(g, long, step) { const x = { g, long, step, t: 0, f: 0, w: this.v.w }; g.traverse(o => { if (o.material && o.material.transparent) o.renderOrder = 6; }); this.v.stage.add(g); this.fx.push(x);      /* (after the sea, which would cover them) */ step(0, 0); return x; }
   /** The Terrain Laser goes out. */
-  dark() { const q = this.cut; if (!q) return; this.cut = null; if (q.g.parent) q.g.parent.remove(q.g); for (const o of q.g.children) { o.geometry.dispose(); o.material.dispose(); } }
+  dark() { if (this.v.owed) this.v.rest(); const q = this.cut; if (!q) return; this.cut = null; if (q.g.parent) q.g.parent.remove(q.g); for (const o of q.g.children) { o.geometry.dispose(); o.material.dispose(); } }
   frame(dt, raw = dt) {
     if (this.cut) { const q = this.cut, c = q.c; if ((q.left -= raw) < 0 || q.w !== this.v.w) this.dark(); else { if ((q.hum -= raw) < 0) { q.hum = 1.3; sound.beam(); } const to = reach(q.w, c, c.yaw, c.tilt ?? c.pitch), f = to.from, k = 0.8 + Math.random() * 0.4; q.g.position.set(f.x, f.y, f.z); q.g.lookAt(to.x, to.y, to.z); q.g.scale.set(k, k, Math.max(0.1, Math.hypot(to.x - f.x, to.y - f.y, to.z - f.z))); } }
     if (!this.v.run && this.v.mode === 'aim' && (this.soon = (this.soon ?? 1.5) - raw) < 0) { this.soon = 0.25; const next = WEAPONS.find(a => !this.icons || !this.icons.has(a.id)); if (next) this.icon(next.id); else this.soon = 1e9; }      // the pictures for the list, one by one, so the list opens at once
