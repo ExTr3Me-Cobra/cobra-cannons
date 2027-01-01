@@ -16,8 +16,9 @@ can play each other. The name is a working title. Inspired by an old pirate arti
   * `home.js`: on a phone's browser, the page that says how to put the game on the Home Screen. Computers never see it.
   * `main.js` and `index.html`: screens and controls.
   * `lib/three.js`: the parts of three.js (MIT licence, `lib/LICENSE`) the game uses, made by `tools/three.sh`.
+  * `diag.js`: the play log of a device, sent to the `diag` branch of the library; read with `tools/diag.mjs`. `awake.js`: keeps the screen on. `update.js`: new versions, also in the middle of a match.
 * `tests/`: `node --test tests/sim.test.mjs` for the rules; with Playwright, `node tests/solo.mjs <folder for pictures>` and
-  `node tests/online.mjs duel`, `four` or `back` (coming back to a match) with a stand-in for the library.
+  `node tests/online.mjs duel`, `four`, `back` (coming back to a match) or `update` (a new version mid-match) with a stand-in for the library.
 
 ## How online play works
 
@@ -28,3 +29,5 @@ one repository with "Contents: Read and write". It is this game's own: Cobra Key
 the game's address followed by `#key=THE_KEY`. There is no relay server: two devices on strict networks may not connect.
 
 Before every push run `sh tools/stamp.sh`, so phones never mix old and new files. Raise `VERSION` in `net.js` when a change makes old and new copies unable to play together.
+
+How to work on it, test it and read the logs: `CLAUDE.md`.

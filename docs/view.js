@@ -1,7 +1,7 @@
 // Draws the island, the sea, the cannons and the explosions, and shows the list of events the host sends (see sim.js).
 import * as T from './lib/three.js';
-import { N, SIZE, CELL, HALF, COLORS, heading, rng, INSTANT, weapon } from './sim.js?v=2701010118';
-import { play as sound } from './sound.js?v=2701010118';
+import { N, SIZE, CELL, HALF, COLORS, heading, rng, INSTANT, weapon } from './sim.js?v=2701010140';
+import { play as sound } from './sound.js?v=2701010140';
 
 // The three kinds of weather: the sky from top to horizon, the three layers of a cloud, the haze, the light, and the sea (shallow, deep).
 const LOOKS = {
@@ -152,6 +152,8 @@ export class View {
   }
   /** The dotted aim guide. */
   dots(list) { const o = this.tmp, d = this.dotted; o.rotation.set(0, 0, 0); d.count = Math.min(list.length, 120); for (let i = 0; i < d.count; i++) { o.position.set(...list[i]); o.scale.setScalar(0.17 + 0.006 * i); o.updateMatrix(); d.setMatrixAt(i, o.matrix); } d.instanceMatrix.needsUpdate = true; d.visible = d.count > 0; }
+  /** A small picture of what is on the screen, [after] seconds from now. */
+  photo(wide, tell, after = 0) { this.snap = { wide, tell, at: this.time + after }; }
   /** Where your last shot came down. */
   flag(at) { this.flagged = at; }
   aim(id, yaw, pitch) { const c = this.cannons.get(id); if (c) { c.toYaw = yaw; c.toPitch = pitch; } }
@@ -209,6 +211,7 @@ export class View {
       if (b.c2 !== b.c) s.material.color.set(b.c).lerp((this.tint ||= new T.Color()).set(b.c2), Math.min(1, f * 1.6)); }
     this.bits = this.bits.filter(b => b.s.visible);
     this.#alive(dt); this.#camera(dt); this.water.material.uniforms.time.value = this.time; this.water.material.uniforms.eye.value.copy(this.cam.position); this.sky.position.copy(this.cam.position); this.gl.render(this.scene, this.cam);
+    if (this.snap && this.time >= this.snap.at) { const { wide, tell } = this.snap, from = this.gl.domElement, c = document.createElement('canvas'); this.snap = null; try { c.width = wide; c.height = Math.round(wide * from.height / from.width); c.getContext('2d').drawImage(from, 0, 0, c.width, c.height); tell(c.toDataURL('image/jpeg', 0.55)); } catch (e) {} }
   }
   /** A tower comes up out of the ground instead of just being there. Only the picture: the rules have it at full height at once. */
   #grow(dt) {

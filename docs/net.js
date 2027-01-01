@@ -71,6 +71,9 @@ export class HostRoom {
     this.dir = this.code + '~' + mine + '~' + Date.now().toString(36); await put('rooms/' + this.dir + '/host.json', { name: who(), v: VERSION }); this.#listen();
     (async () => { for (const r of old) if (Date.now() - r.at > ROOM_AGE) await sweep(r.dir); })(); return this.code;
   }
+  /** For a page that loads again in the middle of a match: lets go of the room without closing it, and takes it up again afterwards. */
+  leaveOpen() { this.shut = true; return { code: this.code, dir: this.dir, seen: [...this.seen] }; }
+  reopen(c) { this.code = c.code; this.dir = c.dir; this.seen = new Set(c.seen); this.#listen(); }
   async #listen() {
     let tag, bad = 0;
     while (!this.shut) {

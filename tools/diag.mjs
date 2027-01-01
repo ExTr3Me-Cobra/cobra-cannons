@@ -1,0 +1,26 @@
+// Reads the play logs.  node tools/diag.mjs <folder with logs> [name, device or session] [--all] [--pics <folder>]
+// The logs are on the "diag" branch of the private library: git clone --depth 1 -b diag https://github.com/ExTr3Me-Cobra/cobra-cannons-library <folder>
+// Without a name: every session with what looks wrong, and whether the devices of a match agreed. With one: that session line by line.
+import fs from 'node:fs'; import path from 'node:path';
+const args = process.argv.slice(2), at = args.indexOf('--pics'), pics = at < 0 ? '' : args.splice(at, 2)[1], every = args.includes('--all'), [dir, want = ''] = args.filter(a => a !== '--all');
+if (!dir) { console.log('node tools/diag.mjs <folder> [name, device or session] [--all] [--pics <folder>]'); process.exit(1); }
+const walk = d => fs.readdirSync(d, { withFileTypes: true }).flatMap(f => f.name === '.git' ? [] : f.isDirectory() ? walk(path.join(d, f.name)) : f.name.endsWith('.json') ? [path.join(d, f.name)] : []), by = new Map();
+for (const f of walk(dir)) { let d; try { d = JSON.parse(fs.readFileSync(f, 'utf8')); } catch (e) { console.log('cannot read', f); continue; } const s = by.get(d.head.session) || { head: d.head, parts: [], file: f }; if (d.head.name) s.head = d.head; s.parts.push(d); by.set(d.head.session, s); }
+const all = [...by.values()].sort((a, b) => a.head.at - b.head.at), clock = (s, ms) => new Date(s.head.at + ms).toISOString().slice(5, 19).replace('T', ' '), str = v => typeof v === 'string' ? v : JSON.stringify(v), phone = a => (/iPhone|iPad|Android|Windows|Macintosh|CrOS|Linux/.exec(a) || ['?'])[0] + ((/OS (\d+[_.]\d+)/.exec(a) || /Android (\d+)/.exec(a) || [])[1] ? ' ' + (/OS (\d+[_.]\d+)/.exec(a) || /Android (\d+)/.exec(a))[1] : '');
+for (const s of all) { s.parts.sort((a, b) => a.part - b.part); s.lines = s.parts.flatMap(p => p.lines); s.seeds = s.lines.filter(l => l[1] === 'game' && l[2].t === 'start').map(l => l[2].seed); }
+const BAD = new Set(['error', 'stuck', 'slow', 'trouble', 'nojoin', 'noroom', 'lost', 'report', 'console']);
+function wrong(s) {
+  const out = s.lines.filter(l => BAD.has(l[1]) || (l[1] === 'web' && !(l[2][1] >= 200 && l[2][1] < 300) && !(l[2][1] === 404 || l[2][1] === 409)) || (l[1] === 'link' && /failed|helper/.test(str(l[2]))) || (l[1] === 'sound' && /refused|no music|stood still/.test(str(l[2]))) || (l[1] === 'awake' && /film was refused/.test(l[2]))).map(l => clock(s, l[0]) + ' ' + l[1] + ': ' + str(l[2]).slice(0, 400));
+  const p = s.lines.filter(l => l[1] === 'pulse').map(l => l[2]), play = p.filter(v => v.state); if (play.length) { const f = play.map(v => v.fps).sort((a, b) => a - b), mid = f[f.length >> 1]; if (mid < 25) out.push('runs slowly: usually ' + mid + ' pictures a second'); }
+  const silent = p.filter((v, i) => i > 1 && v.sound && (v.music || !v.muted) && v.sound.running !== 'running').length; if (silent > 1) out.push('no sound for about ' + silent * 5 + ' s although it is switched on'); if (s.parts.some(p => p.left)) out.push('the last part was sent at the next start: the phone had closed the game'); return out;
+}
+const show = all.filter(s => !want || [s.head.name, s.head.dev, s.head.session].some(v => String(v).toLowerCase().includes(want.toLowerCase())));
+for (const s of show) {
+  const h = s.head; console.log(`\n== ${h.name || '(not signed in)'}  ${phone(h.agent)}  ${h.app ? 'from the Home Screen' : 'in a browser'}  version ${h.build}\n   ${clock(s, 0)} UTC, ${Math.round((s.lines.at(-1) || [0])[0] / 60000)} min, device ${h.dev}, session ${h.session}, ${h.screen}, ${s.lines.length} lines`);
+  for (const w of wrong(s)) console.log('   ! ' + w); if (want || every) for (const l of s.lines) console.log('   ' + clock(s, l[0]).slice(6) + ' ' + l[1].padEnd(7) + (l[1] === 'pic' ? l[2].why : str(l[2])).slice(0, every ? 4000 : 260));
+  if (pics) { fs.mkdirSync(pics, { recursive: true }); s.lines.filter(l => l[1] === 'pic').forEach((l, i) => fs.writeFileSync(path.join(pics, `${h.name || 'player'}-${h.session}-${String(i).padStart(3, '0')}-${l[2].why.replace(/\W+/g, '-')}.jpg`), Buffer.from(l[2].data.split(',')[1], 'base64'))); }
+}
+// The same match on several devices: after every shot all must have had the same ground and the same players.
+const seeds = new Map(); for (const s of all) for (const q of new Set(s.seeds)) seeds.set(q, [...(seeds.get(q) || []), s]);
+for (const [seed, ss] of seeds) { if (ss.length < 2) continue; const key = new Map(); let shots = 0, off = 0; for (const s of ss) { let in_ = false; for (const l of s.lines) { if (l[1] === 'game' && l[2].t === 'start') in_ = l[2].seed === seed; else if (in_ && l[1] === 'sum') { const k = l[2].edits + '|' + l[2].players.map(p => p[3] + ',' + p[4] + ',' + p[5]).join(';'), had = key.get(k); if (!had) { key.set(k, { s, v: l[2], n: new Set([s.head.dev]) }); shots++; } else { had.n.add(s.head.dev); if (Math.abs(had.v.ground - l[2].ground) > 5) { off++; console.log(`   ! match ${seed}: the ground differs, ${had.s.head.name} ${had.v.ground}, ${s.head.name} ${l[2].ground} at ${clock(s, l[0])}`); } } } } }
+  const alone = [...key.values()].filter(k => k.n.size < 2).length; console.log(`\nmatch ${seed}: ${[...new Set(ss.map(s => s.head.name))].join(', ')}; ${shots} states, ${off} with different ground, ${alone} seen on one device only`); }
