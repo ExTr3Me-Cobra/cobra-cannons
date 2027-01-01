@@ -12,7 +12,7 @@ can play each other. The name is a working title. Inspired by an old pirate arti
   * `host.js`: runs a match (turns, time limit, winner). Only on the host's device.
   * `net.js`: signing in, rooms, and links between devices.
   * `view.js`: the 3D picture. `sound.js`: the sounds.
-  * `music.mp3`: the song, our own, written as notes in `tools/song.js` and played into the file by `node tools/music.mjs`.
+  * `music.mp3` (menu) and `music/` (one song for each map): our own, written as notes in `tools/song.js` and played into the files by `node tools/music.mjs`.
   * `home.js`: on a phone's browser, the page that says how to put the game on the Home Screen. Computers never see it.
   * `main.js` and `index.html`: screens and controls.
   * `lib/three.js`: the parts of three.js (MIT licence, `lib/LICENSE`) the game uses, made by `tools/three.sh`.

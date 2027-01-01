@@ -1,7 +1,7 @@
 // Draws the island, the sea, the cannons and the explosions, and shows the list of events the host sends (see sim.js).
 import * as T from './lib/three.js';
-import { N, SIZE, CELL, HALF, COLORS, heading, rng, INSTANT, weapon, kill, KILL_S } from './sim.js?v=2701010239';
-import { play as sound } from './sound.js?v=2701010239';
+import { N, SIZE, CELL, HALF, COLORS, heading, rng, INSTANT, weapon, kill, KILL_S } from './sim.js?v=2701010251';
+import { play as sound } from './sound.js?v=2701010251';
 
 // The three kinds of weather: the sky from top to horizon, the three layers of a cloud, the haze, the light, and the sea (shallow, deep).
 const LOOKS = {
@@ -53,6 +53,7 @@ export class View {
     add(new T.PlaneGeometry(1.9, 1.1), black, 0, 14.2, -2).rotation.y = Math.PI / 2; for (const side of [-1, 1]) for (let i = 0; i < 4; i++) add(new T.CylinderGeometry(0.22, 0.22, 1, 8).rotateZ(Math.PI / 2), black, side * 2, 1.9, i * 2 - 3); s.scale.setScalar(1.25); this.scene.add(s);
     const white = new T.MeshLambertMaterial({ color: 0xffffff, side: T.DoubleSide }); this.gulls = Array.from({ length: 7 }, (_, i) => { const g = new T.Group(), wings = [-1, 1].map(k => { const p = new T.Group(), m = new T.Mesh(new T.PlaneGeometry(1.1, 0.34).rotateX(-Math.PI / 2), white); m.position.x = k * 0.55; p.add(m); g.add(p); return p; }); g.add(new T.Mesh(new T.ConeGeometry(0.13, 0.9, 5).rotateX(Math.PI / 2), white)); this.scene.add(g); return { g, wings, a: i * 0.9, r: 22 + i * 7, h: 20 + (i * 5) % 11, v: 0.1 + (i % 3) * 0.03 }; });
     this.dotted = new T.InstancedMesh(new T.SphereGeometry(1, 10, 8), new T.MeshBasicMaterial({ color: 0xffffff, fog: false }), 120); this.dotted.frustumCulled = false; this.dotted.visible = false; this.scene.add(this.dotted);
+    this.faint = new T.InstancedMesh(this.dotted.geometry, new T.MeshBasicMaterial({ color: 0xffffff, fog: false, transparent: true, opacity: 0.22, depthWrite: false }), 60); this.faint.frustumCulled = false; this.faint.visible = false; this.scene.add(this.faint);
     const f = this.pole = new T.Group(), cloth = new T.Mesh(new T.PlaneGeometry(2, 1.2), new T.MeshBasicMaterial({ color: 0xffd23e, side: T.DoubleSide })), ring = new T.Mesh(new T.TorusGeometry(1.3, 0.14, 6, 28).rotateX(Math.PI / 2), new T.MeshBasicMaterial({ color: 0xffd23e })), stick = new T.Mesh(new T.CylinderGeometry(0.09, 0.09, 5, 6), black); stick.position.y = 2.5; cloth.position.set(1, 4.3, 0); ring.position.y = 0.3; f.add(stick, cloth, ring); f.visible = false; this.scene.add(f);
     this.wisps = new T.InstancedMesh(new T.BoxGeometry(0.035, 0.035, 1.4), new T.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.4, fog: false, depthWrite: false }), 46); this.wisps.frustumCulled = false; this.wisps.visible = false; this.scene.add(this.wisps); { const r = rng(5); this.airs = Array.from({ length: 46 }, () => [r() * 50, 1.2 + r() * 7, r() * 50]); }
     this.rain = new T.InstancedMesh(new T.BoxGeometry(0.025, 1.1, 0.025), new T.MeshBasicMaterial({ color: 0xb9cbdc, transparent: true, opacity: 0.45, fog: false }), 420); this.rain.frustumCulled = false; this.rain.visible = false; this.scene.add(this.rain); const r = rng(8); this.drops = Array.from({ length: 420 }, () => [(r() - 0.5) * 44, r() * 24, (r() - 0.5) * 44]); this.tmp = new T.Object3D();
@@ -105,7 +106,7 @@ export class View {
 
   // ------------------------------------------------ a match
   /** Shows [w], this device's own copy of the match. */
-  open(w) { this.flagged = null; this.dotted.visible = false;
+  open(w) { this.flagged = null; this.dotted.visible = this.faint.visible = false;
     if (this.stage) this.scene.remove(this.stage); this.stage = new T.Group(); this.scene.add(this.stage); this.w = w; this.teams = w.players.length === 4 && w.players[0].team === w.players[2].team; this.cannons.clear(); this.balls = []; this.run = null; this.focus = null;
     const geo = this.geo = new T.PlaneGeometry(SIZE, SIZE, N - 1, N - 1).rotateX(-Math.PI / 2); geo.setAttribute('color', new T.BufferAttribute(new Float32Array(N * N * 3), 3));
     const grain = new T.CanvasTexture(paint(128, 128, g => { const r = rng(4); g.fillStyle = '#e9e9e9'; g.fillRect(0, 0, 128, 128); for (let i = 0; i < 1500; i++) { const v = 200 + r() * 55 | 0; g.fillStyle = `rgb(${v},${v},${v})`; g.fillRect(r() * 128, r() * 128, 1 + r() * 3, 1 + r() * 5); } })); grain.wrapS = grain.wrapT = T.RepeatWrapping; grain.repeat.set(26, 26); grain.colorSpace = T.SRGBColorSpace;
@@ -160,8 +161,9 @@ export class View {
     w.chests.forEach((t, i) => { let m = this.chests[i]; if (!m) { m = this.chests[i] = new T.Group(); const red = new T.MeshLambertMaterial({ color: 0xd8262c }); for (const s of [-1, 1]) { const b = new T.Mesh(new T.BoxGeometry(3, 0.25, 0.65), red); b.rotation.y = s * Math.PI / 4; m.add(b); } this.stage.add(m); }
       const n = w.normal(t.x, t.z); m.position.set(t.x, w.at(t.x, t.z) + 0.12, t.z); m.rotation.set(Math.atan2(n.z, n.y), 0, -Math.atan2(n.x, n.y)); });
   }
-  /** The dotted aim guide. */
-  dots(list) { const o = this.tmp, d = this.dotted; o.rotation.set(0, 0, 0); d.count = Math.min(list.length, 120); for (let i = 0; i < d.count; i++) { o.position.set(...list[i]); o.scale.setScalar(0.17 + 0.006 * i); o.updateMatrix(); d.setMatrixAt(i, o.matrix); } d.instanceMatrix.needsUpdate = true; d.visible = d.count > 0; }
+  /** The dotted aim guide. The half nearer to the cannon is see-through, so it does not cover what you aim at. */
+  dots(list) { const n = Math.min(list.length, 120), half = n >> 1; this.#dotsIn(this.faint, list, 0, half); this.#dotsIn(this.dotted, list, half, n); }
+  #dotsIn(d, list, from, to) { const o = this.tmp; o.rotation.set(0, 0, 0); d.count = to - from; for (let i = from; i < to; i++) { o.position.set(...list[i]); o.scale.setScalar(0.17 + 0.006 * i); o.updateMatrix(); d.setMatrixAt(i - from, o.matrix); } d.instanceMatrix.needsUpdate = true; d.visible = to > from; }
   /** A small picture of what is on the screen, [after] seconds from now. */
   photo(wide, tell, after = 0) { this.snap = { wide, tell, at: this.time + after }; }
   /** Where your last shot came down. */

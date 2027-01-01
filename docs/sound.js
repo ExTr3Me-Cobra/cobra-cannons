@@ -1,8 +1,9 @@
 // Every sound but the song is made here, so there are no other sound files. Nothing plays before the first tap: browsers do not allow it.
-import { note } from './diag.js?v=2701010239';
-// The song (tools/song.js) is one file. It holds half a second of itself before and after one full round, so the jump back is never heard.
-const ROUND = 64 * 6 * 0.182, LEAD = 0.5;
-let heard = -1, heardAt = 0, song = null, ctx = null, tune = null, tuneOut = null, calm = false, making = false, out = null, hiss = null;
+import { note } from './diag.js?v=2701010251';
+// Songs (tools/song.js): one for the menu and one for each map, loaded when needed. Each file holds half a second of itself before and after one
+// full round, so the jump back is never heard. Here: the seconds of one round.
+export const ROUNDS = { menu: 69.888, cove: 47.52, twins: 51.2, ring: 53.76, isles: 55.2, ridge: 51.2, volcano: 52.8 }; const LEAD = 0.5;
+let want = 'menu', playing = '', heard = -1, heardAt = 0, song = null, songName = '', ctx = null, tune = null, tuneOut = null, calm = false, making = false, out = null, hiss = null;
 export let muted = false; try { muted = localStorage.cannonMute === '1'; } catch (e) {}
 export function setMuted(on) { muted = on; try { localStorage.cannonMute = on ? '1' : ''; } catch (e) {} if (out) out.gain.value = on ? 0 : 0.7; }
 export function wake() {
@@ -17,16 +18,23 @@ export function wake() {
 export let music = true; try { music = localStorage.cannonMusic !== '0'; } catch (e) {}
 let hush = 0;
 const level = () => music ? performance.now() < hush ? 0.05 : calm ? 0.2 : 0.4 : 0;
+/** The song for a map, or 'menu'. The one before goes on until the new one is loaded, and then fades out under it. */
+export function theme(name) { const to = ROUNDS[name] ? name : 'menu'; if (to === want) return; want = to; startTune(); }
 async function startTune() {
-  if (!ctx || tune || making || !music) return; making = true;
-  try { if (!song) { const got = await (await fetch('music.mp3')).arrayBuffer(); song = await new Promise((ok, no) => ctx.decodeAudioData(got, ok, no)); } const buf = song; tuneOut = ctx.createGain(); tuneOut.gain.value = 0; tuneOut.connect(ctx.destination); tune = ctx.createBufferSource(); tune.buffer = buf; tune.loop = true; tune.loopStart = LEAD; tune.loopEnd = LEAD + ROUND; tune.connect(tuneOut); tune.start(0, LEAD); fade(); note('sound', 'music started'); } catch (e) { note('sound', 'no music: ' + e.message); } making = false;
+  if (!ctx || making || !music || (tune && playing === want)) return; making = true; const name = want, c = ctx; let ok = false;
+  try {
+    if (songName !== name) { const r = await fetch(name === 'menu' ? 'music.mp3' : 'music/' + name + '.mp3'); if (!r.ok) throw new Error('status ' + r.status); const got = await r.arrayBuffer(), buf = await new Promise((yes, no) => c.decodeAudioData(got, yes, no)); song = buf; songName = name; }      // only one is kept: they are big once unpacked
+    if (c === ctx && name === want) {
+      if (tune) { const old = tune; tuneOut.gain.setTargetAtTime(0, c.currentTime, 0.35); old.stop(c.currentTime + 2); }
+      tuneOut = c.createGain(); tuneOut.gain.value = 0; tuneOut.connect(c.destination); tune = c.createBufferSource(); tune.buffer = song; tune.loop = true; tune.loopStart = LEAD; tune.loopEnd = LEAD + ROUNDS[name]; tune.connect(tuneOut); tune.start(0, LEAD); playing = name; fade(); note('sound', 'music started: ' + name); } ok = true;
+  } catch (e) { note('sound', 'no music: ' + name + ', ' + e.message); } making = false; if (ok && (name !== want || c !== ctx)) startTune();
 }
 function fade() { if (tuneOut) tuneOut.gain.setTargetAtTime(level(), ctx.currentTime, 0.4); }
 export function setMusic(on) { music = on; try { localStorage.cannonMusic = on ? '1' : '0'; } catch (e) {} startTune(); fade(); }
 /** Quieter during a match, so the cannons are heard. */
 export function inMatch(on) { calm = on; fade(); }
 document.addEventListener('visibilitychange', () => { if (ctx) (document.hidden ? ctx.suspend() : ctx.resume()).catch(() => {}); });
-export const tuneState = () => ({ ready: !!tune, running: ctx && ctx.state, clock: ctx && Math.round(ctx.currentTime), level: tuneOut && tuneOut.gain.value });
+export const tuneState = () => ({ ready: !!tune, song: playing, running: ctx && ctx.state, clock: ctx && Math.round(ctx.currentTime), level: tuneOut && tuneOut.gain.value });
 function noise(long, loud, from, to, kind = 'lowpass') { if (!ctx || muted) return; const s = ctx.createBufferSource(), f = ctx.createBiquadFilter(), g = ctx.createGain(), t = ctx.currentTime; s.buffer = hiss; f.type = kind; f.frequency.setValueAtTime(from, t); f.frequency.exponentialRampToValueAtTime(to, t + long); g.gain.setValueAtTime(loud, t); g.gain.exponentialRampToValueAtTime(0.001, t + long); s.connect(f); f.connect(g); g.connect(out); s.start(t, Math.random()); s.stop(t + long); }
 function tone(from, to, long, loud, shape = 'sine', wait = 0) { if (!ctx || muted) return; const o = ctx.createOscillator(), g = ctx.createGain(), t = ctx.currentTime + wait; o.type = shape; o.frequency.setValueAtTime(from, t); o.frequency.exponentialRampToValueAtTime(to, t + long); g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(loud, t + 0.01); g.gain.exponentialRampToValueAtTime(0.001, t + long); o.connect(g); g.connect(out); o.start(t); o.stop(t + long + 0.02); }
 export const play = {

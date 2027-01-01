@@ -1,41 +1,85 @@
-// "Venom on the Tide": the game's own shanty, in 6/8 and D minor. It is written down here as notes for drums,
-// bass, plucked strings, squeezebox, whistle and a low choir. tools/music.mjs plays it into docs/music.mp3, which the game loops.
-export const RATE = 44100, EIGHTH = 0.182, BAR = EIGHTH * 6;
-// One bar a word list: note, a colon, how many eighths. "r" is a rest.
-const TUNE = {
-  A: ['D5:2 A4:1 D5:1 E5:1 F5:1', 'E5:2 C5:1 G4:2 C5:1', 'F5:2 D5:1 A5:2 F5:1', 'E5:3 C#5:2 A4:1', 'D5:2 A4:1 D5:1 E5:1 F5:1', 'G5:2 E5:1 C5:2 E5:1', 'F5:1 D5:1 A#4:1 E5:1 C#5:1 A4:1', 'D5:3 D5:2 r:1'],
-  B: ['A5:2 F5:1 A5:2 C6:1', 'G5:2 E5:1 C5:3', 'A#5:2 G5:1 D5:1 G5:1 A#5:1', 'A5:3 F5:2 D5:1', 'A5:1 A#5:1 A5:1 F5:2 A5:1', 'G5:1 A5:1 G5:1 E5:2 G5:1', 'F5:1 E5:1 D5:1 E5:1 C#5:1 A4:1', 'D5:5 r:1'],
-  C: ['D4:3 F4:3', 'A4:5 r:1', 'A#4:3 A4:2 G4:1', 'F4:5 r:1', 'G4:3 A#4:3', 'D5:3 A#4:2 G4:1', 'A4:3 C#5:3', 'E5:4 C#5:1 A4:1'] };
-const CHORDS = { A: 'Dm C Dm A Dm C A#/A Dm', B: 'F C Gm Dm F C A Dm', C: 'Dm Dm A# A# Gm Gm A A' };
-const FORM = [['A', 'box'], ['A', 'whistle'], ['B', 'both'], ['B', 'both'], ['C', 'choir'], ['C', 'choirbox'], ['A', 'whistle'], ['B', 'both']];
+// The game's own songs, written down as notes. "Venom on the Tide" is for the menu, and every map has one of its own.
+// tools/music.mjs plays them into docs/music.mp3 and docs/music/<map>.mp3, which the game loops. The lengths stand in docs/sound.js too.
+export const RATE = 44100;
+// One bar a word list: note, a colon, how many eighths. "r" is a rest. beat: eighths in a bar, e: seconds for one. A chord pair (C/G) shares a bar.
+// form: part, who plays the tune, and "calm" for a quiet round.
+export const SONGS = {
+  menu: { title: 'Venom on the Tide', beat: 6, e: 0.182, style: 'jig', parts: {
+    A: ['D5:2 A4:1 D5:1 E5:1 F5:1', 'E5:2 C5:1 G4:2 C5:1', 'F5:2 D5:1 A5:2 F5:1', 'E5:3 C#5:2 A4:1', 'D5:2 A4:1 D5:1 E5:1 F5:1', 'G5:2 E5:1 C5:2 E5:1', 'F5:1 D5:1 A#4:1 E5:1 C#5:1 A4:1', 'D5:3 D5:2 r:1'],
+    B: ['A5:2 F5:1 A5:2 C6:1', 'G5:2 E5:1 C5:3', 'A#5:2 G5:1 D5:1 G5:1 A#5:1', 'A5:3 F5:2 D5:1', 'A5:1 A#5:1 A5:1 F5:2 A5:1', 'G5:1 A5:1 G5:1 E5:2 G5:1', 'F5:1 E5:1 D5:1 E5:1 C#5:1 A4:1', 'D5:5 r:1'],
+    C: ['D4:3 F4:3', 'A4:5 r:1', 'A#4:3 A4:2 G4:1', 'F4:5 r:1', 'G4:3 A#4:3', 'D5:3 A#4:2 G4:1', 'A4:3 C#5:3', 'E5:4 C#5:1 A4:1'] },
+    chords: { A: 'Dm C Dm A Dm C A#/A Dm', B: 'F C Gm Dm F C A Dm', C: 'Dm Dm A# A# Gm Gm A A' },
+    form: [['A', 'box'], ['A', 'whistle'], ['B', 'box whistle'], ['B', 'box whistle'], ['C', 'choir', 'calm'], ['C', 'choir box', 'calm'], ['A', 'whistle'], ['B', 'box whistle']] },
+  cove: { title: 'Sun on the Scales', beat: 6, e: 0.165, style: 'jig', parts: {
+    A: ['G4:1 A4:1 B4:1 D5:2 B4:1', 'C5:2 E5:1 D5:2 B4:1', 'A4:1 B4:1 C5:1 B4:2 G4:1', 'A4:3 D4:2 r:1', 'G4:1 A4:1 B4:1 D5:2 G5:1', 'E5:2 C5:1 D5:2 B4:1', 'C5:1 B4:1 A4:1 F#4:2 A4:1', 'G4:5 r:1'],
+    B: ['G5:2 D5:1 B4:2 D5:1', 'E5:2 G5:1 E5:2 C5:1', 'F#5:2 D5:1 A4:2 D5:1', 'G5:3 D5:3', 'E5:1 F#5:1 G5:1 B5:2 G5:1', 'A5:2 F#5:1 D5:2 F#5:1', 'E5:1 D5:1 C5:1 A4:1 B4:1 F#4:1', 'G4:5 r:1'],
+    C: ['B4:3 D5:3', 'E5:5 r:1', 'D5:3 B4:3', 'A4:5 r:1', 'C5:3 E5:3', 'D5:3 B4:3', 'A4:3 F#4:2 A4:1', 'G4:5 r:1'] },
+    chords: { A: 'G C/G Am/G D G C/G D G', B: 'G C D G Em D C/D G', C: 'G C G D C G D G' },
+    form: [['A', 'whistle'], ['A', 'box whistle'], ['B', 'box whistle'], ['C', 'choir bell', 'calm'], ['A', 'box'], ['B', 'box whistle']] },
+  twins: { title: 'Two Fangs, One Bite', beat: 8, e: 0.2, style: 'drive', parts: {
+    A: ['E5:3 D5:1 B4:2 G4:2', 'E4:2 G4:2 B4:3 r:1', 'G5:3 F#5:1 D5:2 B4:2', 'D4:2 F#4:2 A4:3 r:1', 'C5:3 D5:1 E5:2 G5:2', 'F#5:2 E5:2 D5:3 r:1', 'F#5:2 D#5:1 E5:1 F#5:2 B4:2', 'E5:6 r:2'],
+    B: ['B5:2 A5:1 G5:1 E5:2 G5:2', 'A5:2 G5:1 F#5:1 D5:4', 'G5:2 F#5:1 E5:1 C5:2 E5:2', 'F#5:4 D#5:3 r:1', 'E5:1 F#5:1 G5:2 B5:2 G5:2', 'A5:2 F#5:2 D5:2 F#5:2', 'G5:1 F#5:1 E5:2 F#5:1 E5:1 D#5:2', 'E5:6 r:2'] },
+    chords: { A: 'Em Em G D C D B Em', B: 'Em D C B Em D C/B Em' }, form: [['A', 'duel'], ['B', 'duel'], ['A', 'box whistle'], ['B', 'box whistle']] },
+  ring: { title: 'The Coil Tightens', beat: 8, e: 0.21, style: 'hand', parts: {
+    A: ['D5:2 D#5:1 D5:1 C5:1 D5:1 A4:2', 'A4:1 A#4:1 G4:1 A4:1 F#4:3 r:1', 'G4:2 A4:1 A#4:1 D5:1 C5:1 A#4:1 G4:1', 'A4:6 r:2', 'D5:2 D#5:1 F#5:1 A5:1 G5:1 F#5:1 D#5:1', 'D#5:2 D5:1 D#5:1 C5:1 D5:1 D#5:1 C5:1', 'A#4:1 C5:1 D5:1 A#4:1 A4:1 G4:1 F#4:1 A4:1', 'D5:6 r:2'],
+    B: ['A5:3 A#5:1 A5:2 F#5:2', 'G5:1 A5:1 G5:1 F#5:1 D#5:4', 'F#5:2 G5:1 A5:1 F#5:1 D#5:1 C5:1 D#5:1', 'D5:6 r:2', 'A#5:2 A5:1 G5:1 D5:1 G5:1 F#5:1 G5:1', 'G5:2 F#5:1 D#5:1 C5:2 D#5:2', 'D5:1 D#5:1 F#5:1 D#5:1 D5:1 C5:1 A4:2', 'D5:6 r:2'] },
+    chords: { A: 'D D Gm D D Cm Gm/D D', B: 'D Cm D D Gm Cm D D' }, form: [['A', 'reed'], ['A', 'reed bell'], ['B', 'reed'], ['B', 'reed box']] },
+  isles: { title: 'Adrift', beat: 6, e: 0.23, style: 'waltz', parts: {
+    A: ['A4:2 C5:2 E5:2', 'D5:4 B4:2', 'C5:2 E5:2 G5:2', 'F5:4 C5:2', 'D5:2 F5:2 A5:2', 'G5:2 E5:2 C5:2', 'B4:2 G#4:2 E5:2', 'A4:5 r:1'],
+    B: ['E5:4 A5:2', 'G5:2 E5:2 C5:2', 'F5:4 A5:2', 'E5:5 r:1', 'F5:2 E5:1 D5:1 F5:2', 'E5:2 C5:2 A4:2', 'B4:2 D5:2 G#4:2', 'A4:5 r:1'] },
+    chords: { A: 'Am G C F Dm C E Am', B: 'Am C F C Dm Am E Am' }, form: [['A', 'bell'], ['A', 'whistle bell'], ['B', 'choir bell', 'calm'], ['B', 'whistle box'], ['A', 'bell box']] },
+  ridge: { title: 'March of the Serpent Spine', beat: 8, e: 0.2, style: 'march', parts: {
+    A: ['C4:3 D#4:1 G4:4', 'G#4:3 G4:1 D#4:4', 'F4:3 G4:1 G#4:2 F4:2', 'G4:6 r:2', 'C5:3 A#4:1 G4:2 D#4:2', 'G#4:3 A#4:1 C5:2 G#4:2', 'B4:2 G4:2 D5:2 B4:2', 'C5:6 r:2'],
+    B: ['D#5:3 D5:1 C5:2 G4:2', 'D5:3 C5:1 A#4:2 F4:2', 'C5:3 A#4:1 G#4:2 C5:2', 'B4:4 G4:3 r:1', 'D#5:2 F5:2 G5:4', 'F5:2 D#5:2 D5:2 A#4:2', 'G4:2 B4:2 D5:2 F5:2', 'C5:6 r:2'] },
+    chords: { A: 'Cm G# Fm G Cm G# G Cm', B: 'Cm A# G# G D# A# G Cm' }, form: [['A', 'horn'], ['A', 'horn box'], ['B', 'horn whistle'], ['B', 'horn box whistle']] },
+  volcano: { title: 'Venom Rising', beat: 8, e: 0.165, style: 'heavy', parts: {
+    A: ['F4:1 F4:1 G#4:1 F4:1 C5:2 B4:1 A#4:1', 'G#4:2 F4:2 C4:3 r:1', 'F#4:1 F#4:1 A#4:1 F#4:1 C#5:2 A#4:2', 'F4:6 r:2', 'C#5:2 C5:1 A#4:1 G#4:2 F4:2', 'D#5:2 C#5:1 C5:1 A#4:2 G4:2', 'E4:2 G4:2 C5:2 E5:2', 'F5:6 r:2'],
+    B: ['F5:2 G5:1 G#5:1 C6:2 G#5:2', 'A#5:2 G#5:1 G5:1 D#5:4', 'G#5:2 G5:1 F5:1 C#5:2 F5:2', 'E5:4 C5:3 r:1', 'F5:1 F5:1 F5:1 G#5:1 C5:2 F5:2', 'F#5:2 F5:1 D#5:1 C#5:2 A#4:2', 'C5:1 C#5:1 E5:1 G5:1 G5:2 E5:2', 'F5:6 r:2'] },
+    chords: { A: 'Fm Fm F# Fm C# D# C Fm', B: 'Fm D# C# C Fm F# C Fm' }, form: [['A', 'horn'], ['A', 'horn choir'], ['B', 'reed horn'], ['A', 'choir', 'calm'], ['B', 'box whistle horn']] } };
+// What goes on under the tune, in eighths from the start of the bar: bass notes, plucked chords, and drums (when, how loud; lo: big drum, mid: hand or snare, hi: shaker).
+const STYLES = {
+  jig: { bass: [0, 3], pluck: [1, 2, 4, 5], lo: [[0, 0.5], [3, 0.28]], mid: [[3, 0.16]], hi: [2, 5], fill: [3, 4, 4.5, 5, 5.5] },
+  drive: { bass: [0, 3, 4, 7], pluck: [1, 2, 5, 6], lo: [[0, 0.5], [3, 0.25], [4, 0.42]], mid: [[2, 0.15], [6, 0.17]], hi: [1, 3, 5, 7], fill: [4, 5, 6, 6.5, 7, 7.5] },
+  hand: { bass: [0, 3, 6], pluck: [2, 5, 7], lo: [[0, 0.48], [3, 0.3], [6, 0.22]], mid: [[2, 0.08], [4, 0.17], [7, 0.1]], hi: [1, 3, 5, 7], fill: [4, 4.5, 5, 6, 6.5, 7, 7.5] },
+  waltz: { bass: [0], pluck: [2, 4], lo: [[0, 0.32]], mid: [], hi: [2, 4], fill: [] },
+  march: { bass: [0, 4], pluck: [2, 6], lo: [[0, 0.55], [4, 0.45]], mid: [[2, 0.16], [3, 0.07], [3.5, 0.07], [6, 0.16], [7, 0.1]], hi: [], fill: [4, 4.5, 5, 5.5, 6, 6.5, 7, 7.5] },
+  heavy: { bass: [0, 1, 3, 4, 6], pluck: [2, 5], lo: [[0, 0.6], [1.5, 0.35], [3, 0.45], [4, 0.55], [6, 0.45]], mid: [[2, 0.16], [6, 0.2]], hi: [0, 1, 2, 3, 4, 5, 6, 7], fill: [4, 5, 5.5, 6, 6.5, 7, 7.5] } };
 const SEMI = { C: 0, 'C#': 1, D: 2, 'D#': 3, E: 4, F: 5, 'F#': 6, G: 7, 'G#': 8, A: 9, 'A#': 10, B: 11 };
 const hz = (name, up = 0) => { const m = /^([A-G]#?)(\d)$/.exec(name); return 440 * 2 ** ((SEMI[m[1]] - 9 + (m[2] - 4 + up) * 12) / 12); };
 const chord = c => { const root = SEMI[c.replace('m', '')], low = 440 * 2 ** ((root - 9 - (root > 4 ? 24 : 12)) / 12); return { low, notes: [0, c.endsWith('m') ? 3 : 4, 7].map(n => low * 2 ** ((n + (root > 4 ? 24 : 12)) / 12)) }; };
-export const LENGTH = FORM.length * 8 * BAR;
+export const lengthOf = s => s.form.length * 8 * s.beat * s.e;
 
-/** Plays the whole tune into memory. What still sounds at the end is laid over the beginning, so the loop has no seam. */
-export async function record() {
+/** Plays a whole song into memory. What still sounds at the end is laid over the beginning, so the loop has no seam. */
+export async function record(name) {
+  const song = SONGS[name], LENGTH = lengthOf(song), EIGHTH = song.e, BAR = song.beat * EIGHTH, style = STYLES[song.style], mid = song.beat / 2;
   const tail = 3, Off = window.OfflineAudioContext || window.webkitOfflineAudioContext, c = new Off(2, Math.ceil((LENGTH + tail) * RATE), RATE), out = c.createGain(), wet = c.createGain(), room = c.createConvolver(), press = c.createDynamicsCompressor();
   const ir = c.createBuffer(2, RATE * 1.4, RATE); for (const ch of [0, 1]) { const d = ir.getChannelData(ch); for (let i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / d.length) ** 3; } room.buffer = ir; wet.gain.value = 0.22; out.connect(press); out.connect(room); room.connect(wet); wet.connect(press); press.connect(c.destination);
   const hiss = c.createBuffer(1, RATE, RATE), h = hiss.getChannelData(0); for (let i = 0; i < h.length; i++) h[i] = Math.random() * 2 - 1;
   const bus = (type, freq, gain, pan = 0, q = 0.7) => { const f = c.createBiquadFilter(), g = c.createGain(), s = c.createStereoPanner(); s.pan.value = pan; f.type = type; f.frequency.value = freq; f.Q.value = q; g.gain.value = gain; f.connect(g); g.connect(s); s.connect(out); return f; };
-  const to = { box: bus('lowpass', 2100, 0.15, -0.3), whistle: bus('lowpass', 5000, 0.17, 0.35), pluck: bus('lowpass', 2600, 0.2, 0.45), bass: bus('lowpass', 700, 0.5), choir: bus('bandpass', 620, 0.42, -0.15, 0.9) };
+  const to = { box: bus('lowpass', 2100, 0.15, -0.3), whistle: bus('lowpass', 5000, 0.17, 0.35), pluck: bus('lowpass', 2600, 0.2, 0.45), bass: bus('lowpass', 700, 0.5), choir: bus('bandpass', 620, 0.42, -0.15, 0.9), reed: bus('bandpass', 1250, 0.34, 0.1, 1.3), horn: bus('lowpass', 950, 0.3, -0.1), bell: bus('lowpass', 4200, 0.3, 0.25) };
   const note = (bus, shape, f, at, long, { attack = 0.01, hold = 0.8, off = 0.08, loud = 1, cents = 0, wobble = 0 } = {}) => {
     const o = c.createOscillator(), g = c.createGain(); o.type = shape; o.frequency.value = f; o.detune.value = cents; g.gain.setValueAtTime(0, at); g.gain.linearRampToValueAtTime(loud, at + attack); g.gain.linearRampToValueAtTime(loud * hold, at + Math.max(attack + 0.01, long - 0.02)); g.gain.linearRampToValueAtTime(0, at + long + off);
     if (wobble) { const l = c.createOscillator(), a = c.createGain(); l.frequency.value = 5.4; a.gain.setValueAtTime(0, at); a.gain.linearRampToValueAtTime(wobble, at + Math.min(0.35, long)); l.connect(a); a.connect(o.detune); l.start(at); l.stop(at + long + off); } o.connect(g); g.connect(bus); o.start(at); o.stop(at + long + off + 0.02); };
   const pluck = (bus, f, at, loud, long = 0.32) => { for (const [shape, k, v] of [['triangle', 1, 1], ['sawtooth', 1.003, 0.28]]) { const o = c.createOscillator(), g = c.createGain(); o.type = shape; o.frequency.value = f * k; g.gain.setValueAtTime(loud * v, at); g.gain.exponentialRampToValueAtTime(0.001, at + long); o.connect(g); g.connect(bus); o.start(at); o.stop(at + long); } };
   const thump = (at, loud) => { const o = c.createOscillator(), g = c.createGain(); o.frequency.setValueAtTime(130, at); o.frequency.exponentialRampToValueAtTime(46, at + 0.12); g.gain.setValueAtTime(loud, at); g.gain.exponentialRampToValueAtTime(0.001, at + 0.24); o.connect(g); g.connect(out); o.start(at); o.stop(at + 0.25); };
   const shake = (at, loud, freq, long) => { const s = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain(); s.buffer = hiss; f.type = freq > 3000 ? 'highpass' : 'bandpass'; f.frequency.value = freq; g.gain.setValueAtTime(loud, at); g.gain.exponentialRampToValueAtTime(0.001, at + long); s.connect(f); f.connect(g); g.connect(out); s.start(at, (at * 7.3) % 0.8); s.stop(at + long); };
-  FORM.forEach(([part, who], turn) => TUNE[part].forEach((bar, n) => {
-    const at = (turn * 8 + n) * BAR, calm = part === 'C', names = CHORDS[part].split(' ')[n].split('/'), half = [chord(names[0]), chord(names[1] || names[0])];
+  song.form.forEach(([part, players, mood], turn) => song.parts[part].forEach((bar, n) => {
+    const at = (turn * 8 + n) * BAR, calm = mood === 'calm', names = song.chords[part].split(' ')[n].split('/'), half = [chord(names[0]), chord(names[1] || names[0])];
+    const who = new Set(players === 'duel' ? [n % 4 < 2 ? 'box' : 'whistle'] : players.split(' ')), high = who.has('whistle') && (who.size === 1 && players !== 'duel') ? 1 : 0;
     let t = at; for (const word of bar.split(' ')) {
       const [name, len] = word.split(':'), long = len * EIGHTH * 0.9; if (name !== 'r') {
-        if (/box|both/.test(who)) for (const [cents, v, shape] of [[-7, 0.6, 'sawtooth'], [7, 0.6, 'sawtooth'], [0, 0.35, 'square']]) note(to.box, shape, hz(name), t, long, { attack: 0.03, loud: v, cents });
-        if (/whistle|both/.test(who)) { note(to.whistle, 'sine', hz(name, who === 'both' ? 0 : 1), t, long, { attack: 0.025, wobble: 14, loud: 0.8 }); note(to.whistle, 'triangle', hz(name, who === 'both' ? 0 : 1), t, long, { attack: 0.02, wobble: 14, loud: 0.25 }); }
-        if (/choir/.test(who)) for (const [cents, up] of [[-9, 0], [8, 0], [3, -1]]) note(to.choir, 'sawtooth', hz(name, up), t, long * 1.05, { attack: 0.09, off: 0.2, cents, wobble: 10, loud: 0.5 }); }
+        if (who.has('box')) for (const [cents, v, shape] of [[-7, 0.6, 'sawtooth'], [7, 0.6, 'sawtooth'], [0, 0.35, 'square']]) note(to.box, shape, hz(name), t, long, { attack: 0.03, loud: v, cents });
+        if (who.has('whistle')) { note(to.whistle, 'sine', hz(name, high), t, long, { attack: 0.025, wobble: 14, loud: 0.8 }); note(to.whistle, 'triangle', hz(name, high), t, long, { attack: 0.02, wobble: 14, loud: 0.25 }); }
+        if (who.has('choir')) for (const [cents, up] of [[-9, 0], [8, 0], [3, -1]]) note(to.choir, 'sawtooth', hz(name, up), t, long * 1.05, { attack: 0.09, off: 0.2, cents, wobble: 10, loud: 0.5 });
+        if (who.has('reed')) { note(to.reed, 'square', hz(name), t, long, { attack: 0.035, wobble: 26, loud: 0.5 }); note(to.reed, 'sawtooth', hz(name), t, long, { attack: 0.035, wobble: 26, loud: 0.5, cents: 5 }); }
+        if (who.has('horn')) for (const [cents, up, v] of [[-5, 0, 0.55], [5, 0, 0.55], [0, -1, 0.45]]) note(to.horn, 'sawtooth', hz(name, up), t, long, { attack: 0.05, off: 0.12, loud: v, cents });
+        if (who.has('bell')) { pluck(to.bell, hz(name, 1), t, 0.5, 0.9); pluck(to.bell, hz(name), t, 0.4, 0.6); } }
       t += len * EIGHTH; }
-    half.forEach(({ low, notes }, i) => { const s = at + i * 3 * EIGHTH; if (!calm || i === 0) note(to.bass, 'triangle', i && names.length === 1 ? low * 1.5 : low, s, EIGHTH * (calm ? 4.5 : 1.7), { hold: 0.5, loud: 0.75 }); for (const k of calm ? [2] : [1, 2]) notes.forEach((f, j) => pluck(to.pluck, f, s + k * EIGHTH + j * 0.008, k === 1 ? 0.55 : 0.4)); });
-    thump(at, calm ? 0.35 : 0.5); if (!calm) { thump(at + 3 * EIGHTH, 0.28); shake(at + 3 * EIGHTH, 0.16, 1700, 0.09); for (const k of [2, 5]) shake(at + k * EIGHTH, 0.05, 6500, 0.06); if (n === 7) for (const k of [3, 4, 4.5, 5, 5.5]) shake(at + k * EIGHTH, 0.05 + k * 0.014, 1500, 0.07); } else if (n % 2) shake(at + 3 * EIGHTH, 0.09, 1500, 0.1);
+    const under = k => half[k < mid ? 0 : 1];
+    for (const k of calm ? [0] : style.bass) note(to.bass, 'triangle', k >= mid && names.length === 1 && song.style !== 'heavy' ? under(k).low * 1.5 : under(k).low, at + k * EIGHTH, EIGHTH * (calm ? song.beat * 0.75 : song.style === 'heavy' ? 0.8 : 1.7), { hold: 0.5, loud: 0.75 });
+    for (const k of calm ? [2, 2 + mid] : style.pluck) under(k).notes.forEach((f, j) => pluck(to.pluck, f, at + k * EIGHTH + j * 0.008, k % mid === 1 ? 0.55 : 0.4));
+    if (calm) { thump(at, 0.35); if (n % 2) shake(at + mid * EIGHTH, 0.09, 1500, 0.1); }
+    else { for (const [k, v] of style.lo) thump(at + k * EIGHTH, v); for (const [k, v] of style.mid) shake(at + k * EIGHTH, v, 1700, 0.09); for (const k of style.hi) shake(at + k * EIGHTH, 0.05, 6500, 0.06); if (n === 7) for (const k of style.fill) shake(at + k * EIGHTH, 0.05 + k / song.beat * 0.084, 1500, 0.07); }
   }));
   const got = await new Promise((ok, no) => { c.oncomplete = e => ok(e.renderedBuffer); const p = c.startRendering(); if (p && p.then) p.then(ok, no); }), n = Math.round(LENGTH * RATE), sides = [0, 1].map(ch => { const all = got.getChannelData(ch), L = all.slice(0, n); for (let i = n; i < all.length; i++) L[i - n] += all[i]; return L; });
   let top = 0; for (const L of sides) for (const v of L) top = Math.max(top, Math.abs(v)); for (const L of sides) for (let i = 0; i < n; i++) L[i] *= 0.85 / top; return sides;
