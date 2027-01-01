@@ -231,6 +231,8 @@ export class World {
       h[k] = y; if (was[k] > t + 0.9) { this.roof[k] = 1; this.roofs++; this.over[k] = was[k]; this.under[k] = t; }
     }
   }
+  /** Whether someone built what is here: a wall, a tower, a ship, a Great Wall. */
+  built(x, z) { const { N, HALF } = this, k = Math.round((z + HALF) / CELL) * N + Math.round((x + HALF) / CELL); return !!((this.stuff && this.stuff[k]) || (this.brick && this.brick[k])); }
   /** The roof over this spot: { u, o }, its under side and its top. null in the open. Towards the walls it goes on into the rock. */
   slab(x, z) {
     if (!this.roofs) return null; const { N, HALF, roof } = this, u = (x + HALF) / CELL, v = (z + HALF) / CELL; if (!(u >= 0 && v >= 0 && u < N - 1 && v < N - 1)) return null; const i = Math.floor(u), j = Math.floor(v), k = j * N + i; if (!roof[k] && !roof[k + 1] && !roof[k + N] && !roof[k + N + 1]) return null;
@@ -414,7 +416,7 @@ export class World {
   /** A shot takes away what is where it hit, and nothing above that: from every column of the ground the piece between B and A. What is left over a gap stays up as a roof
    *  (roof 2; 1 is that of the cave), if it is thick enough; otherwise it crumbles into the gap. An edit without a height (y) hit the top. */
   #carve(e, k, f) {
-    const { h, roof, over, under, dirt, top, sand, stuff, hull, deck } = this, made = !!stuff && stuff[k] > 0 /* walls and boards hold together where earth would crumble */, ship = made && sand && stuff[k] === 2 && sand[k] === sand[k], g = 1 - f * f, thin = made ? 0.5 : 1.6, wide = made ? 0.8 : 1.2, y = e.y ?? (roof[k] ? over[k] : h[k]), A = y + Math.sqrt(g) * (made ? Math.min(e.r * 0.55, 3) : Math.min(e.r, Math.max(2, e.d * 1.5))), mark = smooth(1, 0.6, f); let B = Math.max(-5, y - e.d * g); if (A - B < 0.05) return; if (made) this.broken = true;
+    const { h, roof, over, under, dirt, top, sand, stuff, hull, deck } = this, made = !!stuff && stuff[k] > 0 /* walls and boards hold together where earth would crumble */, ship = made && sand && stuff[k] === 2 && sand[k] === sand[k], g = 1 - f * f, thin = made ? 0.5 : 1.6, wide = made ? 0.8 : 1.2, y = e.y ?? (roof[k] ? over[k] : h[k]), A = e.v === 1 /* from above: nothing stays over it */ ? 999 : y + Math.sqrt(g) * (made && e.v !== 2 /* a very big blast */ ? Math.min(e.r * 0.55, 3) : Math.min(e.r, Math.max(2, e.d * 1.5))), mark = smooth(1, 0.6, f); let B = Math.max(-5, y - e.d * g); if (A - B < 0.05) return; if (made) this.broken = true;
     if (ship && !(hull[k] & 2) && h[k] > sand[k] + 0.1) {      // a deck with room under it: through the boards, or into the sand in the ship
       if (A > h[k] - DECK - 0.1 && B < h[k]) { const to = h[k] - e.d * 1.9 * g; if (to < deck[k] - 0.5) h[k] = sand[k]; else if (h[k] > deck[k]) h[k] = Math.max(deck[k], to); } if (B < sand[k] && y < deck[k] - DECK) { const was = h[k] === sand[k]; sand[k] = B; if (was) h[k] = B; } dirt[k] = Math.max(dirt[k], mark); return; }
     if (ship && h[k] > sand[k] && y > sand[k]) B = Math.max(B, sand[k]); let fresh = false;
@@ -639,7 +641,7 @@ export function fire(w, id, yaw, pitch, power, weaponId, r = Math.random, dry = 
       const d = p === direct ? 0 : Math.sqrt((p.x - x) ** 2 + (p.y + 0.8 - y) ** 2 + (p.z - z) ** 2); if (d < arm.blast + 1.2 && (p === direct || w.inside(p.x, p.z, p.y) === w.inside(p.x, p.z, y))) harm(p, arm.hurt * (d < 2 ? 1 : 1 - 0.75 * (d - 2) / (arm.blast - 0.8))); }
     w.kegs.forEach((c, i) => { if (!c.up || (c.x - x) ** 2 + (c.z - z) ** 2 > (arm.blast + 0.8) ** 2 || Math.abs(w.at(c.x, c.z) - y) > arm.blast + 2) return; c.up = 0; later.push({ at: t + 0.16 + r() * 0.2, run() { say('keg', { i }); blast(c.x, w.at(c.x, c.z) + 0.6, c.z, KEG); } }); });      // one barrel sets off the next
     w.chests.forEach((c, i) => { if ((c.x - x) ** 2 + (c.z - z) ** 2 < (arm.blast + 0.6) ** 2 && Math.abs(w.at(c.x, c.z) - y) < arm.blast + 2) { say('chest', { i, x: c.x, z: c.z }); me.found += c.gold; pay(me, c.gold, 'treasure'); w.chests[i] = w.chest(r); say('hide', { i, c: w.chests[i] }); } });
-    if (w.at(x, z, y) > -4.5 && Math.abs(x) < w.HALF && Math.abs(z) < w.HALF) change({ k: 'hole', x, y, z, r: arm.blast * 0.95, d: arm.dig });
+    if (w.at(x, z, y) > -4.5 && Math.abs(x) < w.HALF && Math.abs(z) < w.HALF) change({ k: 'hole', x, y, z, r: arm.blast * 0.95, d: arm.dig, ...(arm.blast >= 12 ? { v: 2 } : {}) });
   }
   /** A Warp Shot: where it comes down, on level ground. */
   const arrive = to => { const e = w.bed(to); if (e) change(e); if (w.props && w.props.some(p => p.up && Math.hypot(p.x - to.x, p.z - to.z) < 4.5)) change({ k: 'clear', x: to.x, y: to.y, z: to.z, r: 4 }); move(me, to); };
@@ -666,7 +668,7 @@ export function fire(w, id, yaw, pitch, power, weaponId, r = Math.random, dry = 
     if (b.kind === 'laser') {      // a trench along the way of the shot. It digs as the Terrain Laser does: few big bites, and what floats comes down at the end
       end(); say('laser', { x, y, z }); const burnt = new Set(); for (let i = 0; i < 14; i++) later.push({ at: t + 1.2 + i * 0.1, run() {
         const X = round(x + ux * (i - 6.5) * 2.1), Z = round(z + uz * (i - 6.5) * 2.1); if (Math.abs(X) > w.HALF - 2 || Math.abs(Z) > w.HALF - 2) return; const Y = round(w.at(X, Z, 99)); say('ray', { x: X, y: Math.max(Y, 0), z: Z });
-        for (const p of w.up()) if ((p === me || p.team !== me.team) && !p.lost && !burnt.has(p) && !w.inside(p.x, p.z, p.y) && Math.hypot(p.x - X, p.z - Z) < 3) { burnt.add(p); harm(p, arm.hurt); } if (i % 2 && Y > -4.5) change({ k: 'hole', x: X, y: Y, z: Z, r: 5, d: arm.dig, s: 1 }); } });
+        for (const p of w.up()) if ((p === me || p.team !== me.team) && !p.lost && !burnt.has(p) && !w.inside(p.x, p.z, p.y) && Math.hypot(p.x - X, p.z - Z) < 3) { burnt.add(p); harm(p, arm.hurt); } if (i % 2 && Y > -4.5) { let y = Y; if (w.built(X, Z)) for (let q = 0; q < 8; q++) y = Math.min(y, w.at(X + Math.sin(q * 0.785) * 6, Z + Math.cos(q * 0.785) * 6, 99) + 1); change({ k: 'hole', x: X, y: round(Math.max(y, 0)), z: Z, r: 5, d: arm.dig, s: 1, v: 1 }); } } });      // (a wall, a tower or a ship: all of it, down to the ground beside it)
       later.push({ at: t + 2.6, run() { change({ k: 'hole', x, y: -99, z, r: 0.01, d: 0 }); } }); return true; }
     if (b.kind === 'wall') { end(); say('wall', { x, y, z }); change({ k: 'wall', x, y, z, dx: round(-uz), dz: round(ux), l: 72, d: 11, r: 38 }); return true; }      // across the way of the shot
     if (b.kind === 'thor') { end(); say('mark', { x, y, z }); later.push({ at: t + 1.2, b: { kind: 'rod', x, y: y + 270, z, vx: 0, vy: -105, vz: 0, free: 1e9 /* no twister holds it */ } }); return true; }

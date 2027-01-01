@@ -261,6 +261,12 @@ test('a tree goes with the ground under it', () => {
   const w = S.newMatch(4, 'isles', seats(2)), t = w.palms.find(p => p.up && w.at(p.x, p.z) > 3), y = w.at(t.x, t.z), far = w.palms.filter(p => Math.hypot(p.x - t.x, p.z - t.z) > 16 && p.up).length; w.edit({ k: 'hole', x: t.x + 4.5, y: y - 3.5, z: t.z, r: 5.5, d: 6 }); if (w.at(t.x, t.z) < y - 0.6) assert.ok(!t.up); w.edit({ k: 'hole', x: t.x + 2, y: y - 3.5, z: t.z, r: 6, d: 6 }); assert.ok(!t.up); assert.ok(w.palms.filter(p => Math.hypot(p.x - t.x, p.z - t.z) > 16 && p.up).length === far);
   for (const p of w.palms) if (p.up) assert.ok(w.at(p.x, p.z) >= p.g - 0.6);
 });
+test('the Space Laser goes right through walls and ships, and the biggest blasts take them down', () => {
+  for (const [map, id, least] of [['fort', 'laser', 900], ['wreck', 'laser', 700], ['fort', 'nuke', 1500], ['wreck', 'thor', 700]]) { let gone = 0;
+    for (let s = 1; s < 5; s++) { const w = S.newMatch(s, map, seats(2), { free: true }), { N, HALF } = w, all = () => { let v = 0; for (let k = 0; k < N * N; k++) if (w.stuff[k]) v += w.h[k] + (w.roof[k] ? w.over[k] - w.under[k] : 0); return v; }, [p, q] = w.players; w.chests = [];
+      const k = w.stuff.findIndex((m, k) => m && w.h[k] > 8 && k > N * 20), x = (k % N) * S.CELL - HALF, z = Math.floor(k / N) * S.CELL - HALF, was = all(); let a = null; for (let t = 0; t < 30 && !a; t++) { p.x = x + Math.sin(t) * 20; p.z = z + Math.cos(t) * 20; p.y = w.at(p.x, p.z); if (p.y < 0.5) continue; for (let u = 0; u < 1 && !a; u += 0.1) for (const f of [0.3, 0.5, 0.7]) { const y = Math.atan2(x - p.x, z - p.z), d = S.fire(w, 'p0', y, u, f, id, rng(3), true); if (d && w.built(d.x, d.z) && Math.hypot(d.x - x, d.z - z) < 8) { a = [y, u, f]; break; } } }
+      if (a) { S.fire(w, 'p0', ...a, id, rng(3)); gone = Math.max(gone, was - all()); } } assert.ok(gone > least, `${id} on ${map}: ${gone}`); }
+});
 test('earthquake, wall and rod: they change the land, the same for everyone', () => {
   for (const map of ['isles', 'frost', 'glitch']) for (const id of ['quake', 'wall', 'thor']) {
     const w = S.newMatch(4, map, seats(2), { free: true }), p = w.players[0]; let yaw = 0; for (let a = 0; a < 6.3; a += 0.2) { const d = S.fire(w, 'p0', a, 0.8, 0.5, 'ball', rng(3), true); if (d && w.at(d.x, d.z) > 2) { yaw = a; break; } }
