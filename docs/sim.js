@@ -1,9 +1,9 @@
 // The rules of the game, with no graphics and no network in them, so they can be tested on their own.
 // The host's device works out every shot here and sends everyone the list of what happened; the others only show it.
-import { isle, laid, HOUSES, PIER, TOWER, TREES, LEVEL } from './isle.js?v=2701020435';
-import { KINDS, vessel, holed, stove, bare, strand } from './adrift.js?v=2701020435';
-import { Flow, momentOf, unpack as lay } from './liquid.js?v=2701020435';
-import { ARC, LAKE, TOP, FOOT as TOE, wall, rocks, land as vale, settle as level, fill } from './dam.js?v=2701020435';
+import { isle, laid, HOUSES, PIER, TOWER, TREES, LEVEL } from './isle.js?v=2701020449';
+import { KINDS, vessel, holed, stove, bare, strand } from './adrift.js?v=2701020449';
+import { Flow, momentOf, unpack as lay } from './liquid.js?v=2701020449';
+import { ARC, LAKE, TOP, FOOT as TOE, wall, rocks, land as vale, settle as level, fill } from './dam.js?v=2701020449';
 /** A small map. Each World has its own N, SIZE and HALF (the squares of the ground stay as big): use those, these are only for a small one. */
 export const N = 161, SIZE = 128, CELL = SIZE / (N - 1), HALF = SIZE / 2;
 /** The wind on The Maelstrom. true: like a real twister, strongest near it, with a pull toward it and arrows on the little map. false: as it was first, the same everywhere. */
@@ -112,9 +112,15 @@ const round = v => Math.round(v * 100) / 100 + 0;      // (+ 0: never minus zero
 
 /** How much of a rod stands out of the ground. */
 export const ROD = 13;
+/** The land of the last two matches as it was at the start. Making it takes up to half a second, and it is needed again whenever someone joins, comes back or looks at the map that is then played. */
+const kept = new Map(), copies = typeof structuredClone === 'function';
 export class World {
   /** [cut]: only this part of it is needed, { x, z, r }, as a piece of The Glitch. */
   constructor(seed, map, sky = 'day', cut = null) {
+    const name = copies && !cut && (seed >>> 0) + map, was = name && kept.get(name); if (was) { Object.assign(this, structuredClone(was)); this.sky = map === 'twister' ? 'storm' : sky; kept.delete(name); kept.set(name, was); return; }
+    this.#make(seed, map, sky, cut); if (name) { kept.set(name, structuredClone({ ...this })); if (kept.size > 2) kept.delete(kept.keys().next().value); }
+  }
+  #make(seed, map, sky, cut) {
     const N = this.N = MEDIUM[map] || LARGE[map] || 161; this.ice = map === 'frost' ? new Uint8Array(N * N) : null; this.SIZE = (N - 1) * CELL; this.HALF = this.SIZE / 2; this.sky = map === 'twister' ? 'storm' /* always */ : sky; this.lava = map === 'volcano' ? { x: 0, z: 0, r: 8.5, y: 14, full: 14 } : null; this.seed = seed >>> 0; this.map = map; this.h = new Float32Array(N * N); this.dirt = new Float32Array(N * N); this.ash = new Float32Array(N * N); /** Lava on the ground, in the crater too: how deep it is on every spot, and how many spots have some. See liquid.js. */ this.melt = new Float32Array(N * N); this.burning = 0;
     this.stuff = map === 'wreck' || map === 'fort' || map === 'isle' || map === 'dam' ? new Uint8Array(N * N) : null;      /* what someone built: 1 stone, 2 wood */ this.kegs = []; this.posts = null; this.tide = map === 'tide' ? { step: 0 } : null; this.sunk = 0; this.twist = map === 'twister' ? { x: 0, z: 0, r: 7, top: 66, off: false } : null;      /* off: it has died down for a round */
     /** Whether something other than the players gets a turn here: see nature. */ this.env = map === 'volcano' || map === 'tide' || map === 'frost' || map === 'desert' || map === 'twister' || map === 'trench'; /** Frostfang Peak and Sidewinder Dunes: whether a blizzard (there it is a sandstorm) blows, and how many rounds there are until the next one (on The Maelstrom: until the twister dies down). */ this.blizzard = false; this.calm = map === 'frost' || map === 'desert' || map === 'twister' || map === 'trench' ? 5 : 0;
@@ -209,7 +215,7 @@ export class World {
     const { N, HALF } = this;
     const salt = this.seed;
     const dot = (x, z) => { let n = Math.imul(x, 374761393) + Math.imul(z, 668265263) + Math.imul(salt, 974634777) | 0; n = Math.imul(n ^ (n >>> 13), 1274126177); return ((n ^ (n >>> 16)) >>> 0) / 4294967296; };
-    const noise = (x, z) => { const a = Math.floor(x), b = Math.floor(z), u = smooth(0, 1, x - a), v = smooth(0, 1, z - b); return (dot(a, b) * (1 - u) + dot(a + 1, b) * u) * (1 - v) + (dot(a, b + 1) * (1 - u) + dot(a + 1, b + 1) * u) * v; };
+    const noise = (x, z) => { let u = x - Math.floor(x), v = z - Math.floor(z); const a = x - u | 0, b = z - v | 0; u = u * u * (3 - 2 * u); v = v * v * (3 - 2 * v); return (dot(a, b) * (1 - u) + dot(a + 1, b) * u) * (1 - v) + (dot(a, b + 1) * (1 - u) + dot(a + 1, b + 1) * u) * v; };
     const high = this.map === 'dam' && rocks(rng(this.seed ^ 4242));
     const hump = (x, z, cx, cz, r) => 1 - smooth(0, 1, Math.sqrt((x - cx) ** 2 + (z - cz) ** 2) / r);
     for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {

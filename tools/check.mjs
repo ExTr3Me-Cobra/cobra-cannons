@@ -1,0 +1,14 @@
+// node tools/check.mjs                     which checks this change needs, one a line: what differs from what is live, without the stamps
+// node tools/check.mjs <test> [arguments]  runs that page test from tests/, unless it has passed here with exactly these files
+import fs from 'node:fs'; import os from 'node:os'; import path from 'node:path'; import { spawn, execFileSync } from 'node:child_process'; import { createHash } from 'node:crypto'; import { take } from './slot.mjs';
+const root = path.join(import.meta.dirname, '..'), known = path.join(os.tmpdir(), 'cannon-passed'), args = process.argv.slice(2), git = (...a) => execFileSync('git', a, { cwd: root, encoding: 'utf8', maxBuffer: 1e9, stdio: ['ignore', 'pipe', 'ignore'] }); fs.mkdirSync(known, { recursive: true });
+const bare = (f, b) => /\.(js|mjs|html)$/.test(f) ? b.toString('utf8').replace(/\?v=\d+/g, '') : b.toString('latin1');
+if (!args.length) {
+  const list = [...new Set([...git('diff', '--name-only', 'origin/main').split('\n'), ...git('ls-files', '--others', '--exclude-standard').split('\n')])].filter(f => f && (!fs.existsSync(path.join(root, f)) || (() => { let old; try { old = execFileSync('git', ['show', 'origin/main:' + f], { cwd: root, maxBuffer: 1e9, stdio: ['ignore', 'pipe', 'ignore'] }); } catch (e) { return true; } return bare(f, old) !== bare(f, fs.readFileSync(path.join(root, f))); })()));
+  const any = re => list.some(f => re.test(f)), code = any(/^docs\/(?!music).*\.(js|html)$/), out = ['rules']; if (any(/^docs\/(sim|host|net|main|awake|update|invite|diag)\.js|^tests\/online/)) out.push('online duel', 'online link'); if (any(/^docs\/(main|view|sound|skin|slots|sim|host)\.js|^docs\/index|^tests\/solo/)) out.push('solo'); if (code) out.push('screen 20' + (process.env.MAP ? ' ' + process.env.MAP : '')); console.log(out.join('\n'));
+} else {
+  const h = createHash('sha1'); for (const f of fs.readdirSync(path.join(root, 'docs'), { recursive: true }).sort()) { const p = path.join(root, 'docs', f); if (fs.statSync(p).isFile()) h.update(f).update(bare(f, fs.readFileSync(p))); } h.update(fs.readFileSync(path.join(root, 'tests', args[0] + '.mjs'))).update(args.join(' ')); const key = path.join(known, 'page-' + h.digest('hex'));
+  if (fs.existsSync(key)) { console.log('passed before with the same files'); process.exit(0); }
+  const back = await take(2), c = spawn(process.execPath, ['--no-warnings', `tests/${args[0]}.mjs`, ...args.slice(1)], { cwd: root, stdio: 'inherit' }), stop = process.env.STOP && setInterval(() => { try { if (fs.readdirSync(process.env.STOP).some(f => f.startsWith('bad'))) c.kill(); } catch (e) { c.kill(); } }, 1000);      // (another check of the same release failed)
+  for (const s of ['SIGTERM', 'SIGINT']) process.on(s, () => c.kill(s)); c.on('close', code => { back(); clearInterval(stop); if (code === 0) fs.writeFileSync(key, ''); process.exit(code ?? 1); });
+}
