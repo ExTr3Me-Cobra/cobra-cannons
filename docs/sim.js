@@ -1,6 +1,6 @@
 // The rules of the game, with no graphics and no network in them, so they can be tested on their own.
 // The host's device works out every shot here and sends everyone the list of what happened; the others only show it.
-import { isle, laid, HOUSES, PIER, TOWER, TREES, LEVEL } from './isle.js?v=2701020103';
+import { isle, laid, HOUSES, PIER, TOWER, TREES, LEVEL } from './isle.js?v=2701020107';
 /** A small map. Each World has its own N, SIZE and HALF (the squares of the ground stay as big): use those, these are only for a small one. */
 export const N = 161, SIZE = 128, CELL = SIZE / (N - 1), HALF = SIZE / 2;
 /** The wind on The Maelstrom. true: like a real twister, strongest near it, with a pull toward it and arrows on the little map. false: as it was first, the same everywhere. */
@@ -71,7 +71,7 @@ export const WEAPONS = [
   { id: 'meteor', x: 1, name: 'Meteor', cost: 700, kind: 'meteor', blast: 13, hurt: 95, dig: 6, tip: 'A burning rock from space that scatters fire' },
   { id: 'push', x: 1, name: 'Almighty Push', cost: 800, kind: 'push', hurt: 20, tip: 'Blows players and trees away in front of you' },
   { id: 'carve', x: 1, name: 'Terrain Laser', cost: 250 /* for each step, four in a second */, rate: 1000, kind: 'carve', tip: 'Cuts ground from your barrel. Aim while it burns' },
-  { id: 'quake', x: 1, name: 'Earthquake', cost: 1500, kind: 'quake', hurt: 18, tip: 'Rips the land open, the way you look' },
+  { id: 'quake', x: 1, name: 'Earthquake', cost: 1500, kind: 'quake', hurt: 18, tip: 'Rips the land open from you to where it lands, and on' },
   { id: 'wall', x: 1, name: 'Great Wall', cost: 500, kind: 'wall', tip: 'A long stone wall where it lands' },
   { id: 'thor', x: 1, name: 'Rod from God', cost: 2200, kind: 'thor', blast: 12, hurt: 130, dig: 8, tip: 'A tungsten rod from orbit. It stays there' },
   { id: 'nuke', x: 1, name: 'The Big One', cost: 2500, kind: 'nuke', blast: 15, hurt: 140, dig: 9, tip: 'Stand very, very far away' },
@@ -88,7 +88,7 @@ const STILL = new Set(['shell', 'rock', 'bomb', 'rod']);
 /** Scattershot: twenty feet before someone, or before what it is about to hit, it splits. */
 const SPLIT = 6.1;
 /** Used on the spot, with nothing to aim. */
-export const INSTANT = new Set(['tower', 'hop', 'rum', 'shield', 'carve', 'push', 'quake']);
+export const INSTANT = new Set(['tower', 'hop', 'rum', 'shield', 'carve', 'push']);
 export const weapon = id => WEAPONS.find(w => w.id === id) || WEAPONS[0];
 
 export function rng(seed) { let a = seed >>> 0; return () => { a = (a + 0x6D2B79F5) >>> 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
@@ -735,6 +735,15 @@ export function fire(w, id, yaw, pitch, power, weaponId, r = Math.random, dry = 
         const X = round(x + ux * (i - 6.5) * 2.1), Z = round(z + uz * (i - 6.5) * 2.1); if (Math.abs(X) > w.HALF - 2 || Math.abs(Z) > w.HALF - 2) return; const Y = round(w.at(X, Z, 99)); say('ray', { x: X, y: Math.max(Y, 0), z: Z });
         for (const p of w.up()) if ((p === me || p.team !== me.team) && !p.lost && !burnt.has(p) && !w.inside(p.x, p.z, p.y) && Math.hypot(p.x - X, p.z - Z) < 3) { burnt.add(p); harm(p, arm.hurt); } if (i % 2 && Y > -4.5) { let y = Y; if (w.built(X, Z)) for (let q = 0; q < 8; q++) y = Math.min(y, w.at(X + Math.sin(q * 0.785) * 6, Z + Math.cos(q * 0.785) * 6, 99) + 1); change({ k: 'hole', x: X, y: round(Math.max(y, 0)), z: Z, r: 5, d: arm.dig, s: 1, v: 1 }); } } });      // (a wall, a tower or a ship: all of it, down to the ground beside it)
       later.push({ at: t + 2.6, run() { change({ k: 'hole', x, y: -99, z, r: 0.01, d: 0 }); } }); return true; }
+    if (b.kind === 'quake') {      // a crack from in front of the cannon to where the shot came down, right through that spot, and on past it, with side cracks, piece by piece
+      end(); say('puff', { x, y, z }); const D = Math.hypot(x - me.x, z - me.z), dx = D > 1 ? (x - me.x) / D : ux, dz = D > 1 ? (z - me.z) / D : uz, E = w.HALF - 4, way = [], felt = new Set(), from = D < 12 ? D : 9 + (D - 9) % 3.4; let off = 0, lean = 0;
+      for (let s = from; s < Math.max(125, D + 40); s += 3.4) { lean = Math.max(-1, Math.min(1, lean + (r() - 0.5) * 1.5)); off = Math.max(-9, Math.min(9, off + lean * 2.4)); const o = off * Math.min(1, Math.abs(s - D) / 14) /* it bends, but not away from there */, X = me.x + dx * s - dz * o, Z = me.z + dz * s + dx * o; if (Math.abs(X) > E || Math.abs(Z) > E) break; way.push([X, Z]); }
+      const t0 = t + 0.7, n = Math.ceil(way.length / 4); later.push({ at: t + 0.25, run() { say('quake', { p: id, x: round(me.x), y: round(me.y), z: round(me.z) }); } });
+      for (let i = 0; i < n; i++) later.push({ at: t0 + 0.4 + i * 0.16, run() {
+        const q = way.slice(i * 4, i * 4 + 4), [X, Z] = q[0]; if (i % 2) { const s = i % 4 === 1 ? 1 : -1; for (let m = 1; m < 5; m++) q.push([X + (-dz * s + dx * 0.5) * m * 3, Z + (dx * s + dz * 0.5) * m * 3]); } const land = q.filter(([a, b]) => Math.abs(a) < E && Math.abs(b) < E && w.at(a, b, 99) > -2);
+        say('rip', { x: round(X), y: round(Math.max(0, w.at(X, Z, 99))), z: round(Z) }); if (land.length) change({ k: 'crack', x: X, y: 0, z: Z, r: round(5 + Math.max(...land.map(([a, b]) => Math.hypot(a - X, b - Z)))), q: 4, d: 11, p: land.flat().map(round), ...(i < n - 1 ? { s: 1 } : {}) });
+        for (const p of w.up()) if (p !== me && p.team !== me.team && !p.lost && !felt.has(p) && q.some(([a, b]) => Math.hypot(a - p.x, b - p.z) < 9)) { felt.add(p); harm(p, arm.hurt); } } });
+      later.push({ at: t0 + 0.4 + n * 0.16, run() { change({ k: 'hole', x: me.x, y: -99, z: me.z, r: 0.01, d: 0 }); last = t + 1.1; } }); return true; }
     if (b.kind === 'wall') { end(); say('wall', { x, y, z }); change({ k: 'wall', x, y, z, dx: round(-uz), dz: round(ux), l: 72, d: 11, r: 38 }); return true; }      // across the way of the shot
     if (b.kind === 'thor') { end(); say('mark', { x, y, z }); later.push({ at: t + 1.2, b: { kind: 'rod', x, y: y + 270, z, vx: 0, vy: -105, vz: 0, free: 1e9 /* no twister holds it */ } }); return true; }
     if (b.kind === 'rod') {
@@ -751,14 +760,6 @@ export function fire(w, id, yaw, pitch, power, weaponId, r = Math.random, dry = 
   else if (arm.kind === 'hop' && !dry) { t = 0.3; say('puff', { x: me.x, y: me.y, z: me.z }); t = 0.9; const to = (w.den && r() < CAVE && w.lair(r, 14)) || w.hidden(r, me), e = w.bed(to, true); if (e) change(e); move(me, to); }
   else if (arm.rate && power === 2) { if (!dry) change({ k: 'hole', x: me.x, y: -99, z: me.z, r: 0.01, d: 0 }); }      // it is over: takes nothing, but whatever floats now comes down
   else if (arm.kind === 'carve') { const q = reach(w, me, yaw, pitch); if (!dry) { say('beam', { p: id, x: round(q.x), y: round(q.y), z: round(q.z), hit: q.hit }); if (q.hit && (q.y > BED_LEFT + 0.1 || w.at(q.x, q.z, q.y) > BED_LEFT + 0.1)) change({ k: 'hole', x: q.x, y: q.y, z: q.z, r: 5, d: 5.5, f: BED_LEFT, ...(power ? {} : { s: 1 }) }); } }      // one step of it; the bottom layer stays, so nobody drowns
-  else if (arm.kind === 'quake' && !dry) {      // a crack from in front of the cannon on, with side cracks, piece by piece
-    const d = points(w, me, yaw, 0), l = Math.hypot(d.x, d.z) || 1, dx = d.x / l, dz = d.z / l, E = w.HALF - 4, way = [], felt = new Set(); let off = 0, lean = 0; for (let s = 9; s < 125; s += 3.4) { lean = Math.max(-1, Math.min(1, lean + (r() - 0.5) * 1.5)); off = Math.max(-9, Math.min(9, off + lean * 2.4)); const X = me.x + dx * s - dz * off, Z = me.z + dz * s + dx * off; if (Math.abs(X) > E || Math.abs(Z) > E) break; way.push([X, Z]); }
-    t = 0.3; say('quake', { p: id, x: round(me.x), y: round(me.y), z: round(me.z) }); const n = Math.ceil(way.length / 4);
-    for (let i = 0; i < n; i++) later.push({ at: 1 + i * 0.16, run() {
-      const q = way.slice(i * 4, i * 4 + 4), [X, Z] = q[0]; if (i % 2) { const s = i % 4 === 1 ? 1 : -1; for (let m = 1; m < 5; m++) q.push([X + (-dz * s + dx * 0.5) * m * 3, Z + (dx * s + dz * 0.5) * m * 3]); } const land = q.filter(([a, b]) => Math.abs(a) < E && Math.abs(b) < E && w.at(a, b, 99) > -2);
-      say('rip', { x: round(X), y: round(Math.max(0, w.at(X, Z, 99))), z: round(Z) }); if (land.length) change({ k: 'crack', x: X, y: 0, z: Z, r: round(5 + Math.max(...land.map(([a, b]) => Math.hypot(a - X, b - Z)))), q: 4, d: 11, p: land.flat().map(round), ...(i < n - 1 ? { s: 1 } : {}) });
-      for (const p of w.up()) if (p !== me && p.team !== me.team && !p.lost && !felt.has(p) && q.some(([a, b]) => Math.hypot(a - p.x, b - p.z) < 9)) { felt.add(p); harm(p, arm.hurt); } } });
-    later.push({ at: 1 + n * 0.16, run() { change({ k: 'hole', x: me.x, y: -99, z: me.z, r: 0.01, d: 0 }); } }); }
   else if (arm.kind === 'push') {      // over the ground, the way the cannon looks. How high the barrel points does not matter
     const d = points(w, me, yaw, 0), l = Math.hypot(d.x, d.z) || 1, g = { k: 'gust', x: me.x, y: me.y, z: me.z, r: PUSH, dx: round(d.x / l), dz: round(d.z / l) }; if (!dry) { t = 0.35; say('gust', { p: id, x: round(me.x), y: round(me.y), z: round(me.z), dx: g.dx, dz: g.dz, r: PUSH }); change(g);
       for (const c of w.kegs) { const f = c.up && gusted(g, c.x, c.z); if (!f) continue; const n = Math.hypot(c.x - me.x, c.z - me.z), go = 12 + 32 * f; c.x = round(c.x + (c.x - me.x) / n * go); c.z = round(c.z + (c.z - me.z) / n * go); if (Math.abs(c.x) > w.HALF - 2 || Math.abs(c.z) > w.HALF - 2 || w.at(c.x, c.z) < 0.3) c.up = 0; }

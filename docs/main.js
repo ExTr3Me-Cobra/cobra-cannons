@@ -1,16 +1,16 @@
 // The screens, the controls, and what each device does with what the host tells it.
-import { machine, party } from './slots.js?v=2701020103';
-import { cost, DRIVE, DRIVE_FAR, DRIVE_FAST, reach, PUSH, WORLD, resettle, WEAPONS, INSTANT, weapon, MAPS, MEDIUM, LARGE, SKIES, COLORS, color, PUFFY, PUFFY_GOLD, path, newMatch, decoy, unpack, MAX_PITCH, lowest, points, sandstorm } from './sim.js?v=2701020103';
-import { note, pic, vitals, send as sendLog, on as logOn, setOn as setLog, BUILD } from './diag.js?v=2701020103';
-import { keepAwake, awakeState } from './awake.js?v=2701020103';
-import { freshen, newer, fetched, moveTo, settled, carry, carried } from './update.js?v=2701020103';
-import { View } from './view.js?v=2701020103';
-import { Host } from './host.js?v=2701020103';
-import { isPrivate, roomName, opens, HostRoom, joinRoom, takeLink, openRooms, sweepLeft, signIn, signedIn, who, invite, hasKey, canOnline, device, VERSION } from './net.js?v=2701020103';
-import { bells, enlist, people as crewOf, send as sendInvite, allow } from './invite.js?v=2701020103';
-import { skinStart } from './skin.js?v=2701020103';
-import { fill, inApp, ios, needsHome, addHome, keepInvite, keptInvite, tall } from './home.js?v=2701020103';
-import { play as sound, wake, muted, setMuted, music, setMusic, theme, inMatch, tuneState } from './sound.js?v=2701020103';
+import { machine, party } from './slots.js?v=2701020107';
+import { cost, DRIVE, DRIVE_FAR, DRIVE_FAST, reach, PUSH, WORLD, resettle, WEAPONS, INSTANT, weapon, MAPS, MEDIUM, LARGE, SKIES, COLORS, color, PUFFY, PUFFY_GOLD, path, newMatch, decoy, unpack, MAX_PITCH, lowest, points, sandstorm } from './sim.js?v=2701020107';
+import { note, pic, vitals, send as sendLog, on as logOn, setOn as setLog, BUILD } from './diag.js?v=2701020107';
+import { keepAwake, awakeState } from './awake.js?v=2701020107';
+import { freshen, newer, fetched, moveTo, settled, carry, carried } from './update.js?v=2701020107';
+import { View } from './view.js?v=2701020107';
+import { Host } from './host.js?v=2701020107';
+import { isPrivate, roomName, opens, HostRoom, joinRoom, takeLink, openRooms, sweepLeft, signIn, signedIn, who, invite, hasKey, canOnline, device, VERSION } from './net.js?v=2701020107';
+import { bells, enlist, people as crewOf, send as sendInvite, allow } from './invite.js?v=2701020107';
+import { skinStart } from './skin.js?v=2701020107';
+import { fill, inApp, ios, needsHome, addHome, keepInvite, keptInvite, tall } from './home.js?v=2701020107';
+import { play as sound, wake, muted, setMuted, music, setMusic, theme, inMatch, tuneState } from './sound.js?v=2701020107';
 
 const $ = id => document.getElementById(id), el = (tag, text, cls) => { const e = document.createElement(tag); if (text != null) e.textContent = text; if (cls) e.className = cls; return e; };
 const SCREENS = ['home', 'menu', 'sign', 'online', 'list', 'lobby', 'hud', 'over', 'ask'], show = id => { for (const s of SCREENS) $(s).hidden = s !== id; $('arms').hidden = $('locked').hidden = $('alms').hidden = $('guests').hidden = $('bell').hidden = true; };
@@ -395,17 +395,15 @@ let degWas = '';
 const line = (p, yaw, pitch) => { const q = reach(G.w, p, yaw, pitch), f = q.from, n = Math.max(2, Math.min(200, Math.hypot(q.x - f.x, q.y - f.y, q.z - f.z) | 0)); return Array.from({ length: n }, (_, i) => [f.x + (q.x - f.x) * (i + 1) / n, f.y + (q.y - f.y) * (i + 1) / n, f.z + (q.z - f.z) * (i + 1) / n]); };
 /** How far an Almighty Push reaches: along its end over the ground, and back along its sides. */
 const fan = (p, yaw) => { const d = points(G.w, p, yaw, 0), a = Math.atan2(d.x, d.z), at = (b, r) => { const x = p.x + Math.sin(a + b) * r, z = p.z + Math.cos(a + b) * r; return [x, Math.max(0, G.w.at(x, z, 99)) + 0.6, z]; }, side = s => Array.from({ length: 22 }, (_, i) => at(s * 0.69, (i + 1) * PUSH / 22)); const l = side(-1).concat(Array.from({ length: 50 }, (_, i) => at(-0.69 + 1.38 * i / 49, PUSH)), side(1)); return [...l, ...l]; };      // (twice: the first half of any list is drawn faintly)
-/** Where about an Earthquake goes. */
-const rift = (p, yaw) => { const d = points(G.w, p, yaw, 0), l = Math.hypot(d.x, d.z) || 1, a = Array.from({ length: 100 }, (_, i) => { const x = p.x + d.x / l * (9 + i * 1.16), z = p.z + d.z / l * (9 + i * 1.16); return [x, Math.max(0, G.w.at(x, z, 99)) + 0.6, z]; }).filter(q => Math.abs(q[0]) < G.w.HALF && Math.abs(q[2]) < G.w.HALF); return [...a, ...a]; };
 function guide() {
   const a = weapon(G.arm), mine = G.state === 'aim', me = mine && G.w.players.find(p => p.id === room.me);
   if (G.state === 'wait' && G.turn && G.theirs && typeof G.theirs.q === 'number') {      // watching someone: their dots too, however they look at it
     const t = G.theirs, c = view.cannons.get(G.turn), by = G.w.players.find(p => p.id === G.turn); G.saw = G.saw == null ? t.q : G.saw + (t.q - G.saw) * 0.25;
     if (by && t.w === 'carve') return view.dots(lit() ? [] : line(by, c.yaw, c.tilt ?? c.pitch));
-    if (by && t.w === 'push') return view.dots(fan(by, c.yaw)); if (by && t.w === 'quake') return view.dots(rift(by, c.yaw));
+    if (by && t.w === 'push') return view.dots(fan(by, c.yaw));
     return view.dots(!by || INSTANT.has(weapon(t.w).kind) ? [] : path(G.w, by, c.yaw, c.tilt ?? c.pitch, G.saw, t.w, 14));
   }
-  G.saw = null; if (me && a.kind === 'carve') return view.dots(lit() ? [] : line(me, G.yaw, G.pitch)); if (me && a.kind === 'push') return view.dots(fan(me, G.yaw)); if (me && a.kind === 'quake') return view.dots(rift(me, G.yaw)); view.dots(!me || INSTANT.has(a.kind) ? [] : path(G.w, me, G.yaw, G.pitch, G.power, G.arm, 14));
+  G.saw = null; if (me && a.kind === 'carve') return view.dots(lit() ? [] : line(me, G.yaw, G.pitch)); if (me && a.kind === 'push') return view.dots(fan(me, G.yaw)); view.dots(!me || INSTANT.has(a.kind) ? [] : path(G.w, me, G.yaw, G.pitch, G.power, G.arm, 14));
 }
 function frame(now) {
   requestAnimationFrame(frame); drawnAt = performance.now(); const dt = (now - screenAt) / 1000; screenAt = now;
