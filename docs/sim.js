@@ -1,9 +1,9 @@
 // The rules of the game, with no graphics and no network in them, so they can be tested on their own.
 // The host's device works out every shot here and sends everyone the list of what happened; the others only show it.
-import { isle, laid, HOUSES, PIER, TOWER, TREES, LEVEL } from './isle.js?v=2701020654';
-import { KINDS, vessel, holed, stove, bare, strand } from './adrift.js?v=2701020654';
-import { Flow, momentOf, unpack as lay } from './liquid.js?v=2701020654';
-import { ARC, LAKE, TOP, FOOT as TOE, wall, rocks, land as vale, settle as level, fill } from './dam.js?v=2701020654';
+import { isle, laid, HOUSES, PIER, TOWER, TREES, LEVEL } from './isle.js?v=2701020701';
+import { KINDS, vessel, holed, stove, bare, strand } from './adrift.js?v=2701020701';
+import { Flow, momentOf, unpack as lay } from './liquid.js?v=2701020701';
+import { ARC, LAKE, TOP, FOOT as TOE, wall, rocks, land as vale, settle as level, fill } from './dam.js?v=2701020701';
 /** A small map. Each World has its own N, SIZE and HALF (the squares of the ground stay as big): use those, these are only for a small one. */
 export const N = 161, SIZE = 128, CELL = SIZE / (N - 1), HALF = SIZE / 2;
 /** The wind on The Maelstrom. true: like a real twister, strongest near it, with a pull toward it and arrows on the little map. false: as it was first, the same everywhere. */
@@ -487,7 +487,7 @@ export class World {
   #edit(e) {
     if (e.k === 'crack') { this.edits.push(e); const n = this.edits.length; for (let i = 0; i < e.p.length; i += 2) this.#edit({ k: 'hole', x: e.p[i], y: this.at(e.p[i], e.p[i + 1], 99), z: e.p[i + 1], r: e.q, d: e.d }); this.edits.length = n; return; }      // an Earthquake: deep holes in a row
     if (e.k === 'flood') { this.edits.push(e); fill(this, e.w); for (const p of this.palms) if (p.up && this.melt[Math.round((p.z + this.HALF) / CELL) * this.N + Math.round((p.x + this.HALF) / CELL)] > 2.5) p.up = false; this.#count(); return; }
-    if (e.k === 'burst') {      // the water tears the wall open where it has found a hole
+    if (e.k === 'burst') {      // (the whole wall torn open: no longer done, but matches from before may hold one)
       this.edits.push(e); this.holds = false; const { N, HALF, h, hold, stuff, roof, over, dirt } = this, lo = v => Math.max(1, Math.floor((v - e.r + HALF) / CELL)), hi = v => Math.min(N - 2, Math.ceil((v + e.r + HALF) / CELL)); this.broken = true;
       for (let j = lo(e.z); j <= hi(e.z); j++) for (let i = lo(e.x); i <= hi(e.x); i++) { const k = j * N + i, x = i * CELL - HALF, z = j * CELL - HALF; if (stuff[k] !== 1) continue; const a = Math.abs(wall(x, z).along - e.a) + Math.sin(x * 1.9 + z * 1.3) * 0.9 + Math.sin(z * 2.7 - x) * 0.6, top = hold[k] + Math.max(0, Math.sin(x * 2.1) * Math.cos(z * 1.7)) * 1.2 + Math.max(0, a - 9) * 3.4; const y = roof[k] ? over[k] : h[k]; if (top >= y) continue; if (roof[k]) { roof[k] = 0; this.roofs--; } h[k] = Math.min(h[k], top); dirt[k] = 1; }
       for (const q of this.kegs) if (q.up && Math.hypot(q.x - e.x, q.z - e.z) < e.r) q.up = 0; return;
@@ -924,11 +924,11 @@ export function fire(w, id, yaw, pitch, power, weaponId, r = Math.random, dry = 
     }
     t += STEP;
   }
-  /** A hole in the dam, or in the bank of any water: the water tears the wall open, fills what lies below, and takes whoever it reaches. */
+  /** A hole in the dam, or in the bank of any water: the water runs out down to the lowest hole, fills what lies below, and takes whoever it reaches. */
   function flood() {
     if (w.edits.slice(before).every(e => e.r && !w.wetNear(e.x, e.z, e.r + 2))) return; let run = w.drain(); if (!run) return; const { N, HALF } = w, spot = k => [(k % N) * CELL - HALF, Math.floor(k / N) * CELL - HALF]; t = Math.max(t, last) + 0.3;
-    if (w.holds && run.big > 0.4) { let [x, z] = spot(run.out); const q = wall(x, z); if (Math.abs(q.out) < 14 && Math.abs(q.along) < 48) { const a = round(Math.max(-26, Math.min(26, q.along))), s = a / ARC.r; x = round(Math.sin(s) * ARC.r); z = round(ARC.z - Math.cos(s) * ARC.r); say('breach', { x, y: 14, z }); const e = { k: 'burst', x, z, a, r: 26 }; w.edit(e); say('edit', { e }); w.chests.forEach((c, i) => { if (Math.hypot(c.x - x, c.z - z) < 26) { w.chests[i] = w.chest(r); say('hide', { i, c: w.chests[i] }); } }); settle(); t += 0.5; run = w.drain() || run; } }
     const was = w.melt, now = fill(w, run.pools, new Float32Array(N * N)), big = run.big > 1.5, T = big ? 9 : 2.6, from = t, came = course(w, was, now, run.out), [x, z] = run.out < 0 ? [0, 0] : spot(run.out), s = { s: T, w: run.pools, o: run.out, x: round(x), z: round(z), y: round(run.out < 0 ? 0 : w.h[run.out]), ...(big ? { b: 1 } : {}) };
+    if (big && run.out >= 0) { const q = wall(x, z); if (Math.abs(q.out) < 14 && Math.abs(q.along) < 64) say('breach', { x: s.x, y: s.y, z: s.z }); }      // only what was shot away is gone: the rest of the dam stays up, as any wall does
     say('flood', s); const hit = w.up().filter(p => !p.lost).map(p => { const i = Math.round((p.x + HALF) / CELL), j = Math.round((p.z + HALF) / CELL), k = j * N + i; return { p, s: now[k] > 0.05 && now[k] + w.h[k] > p.y + 0.05 || (!was[k] && came.at[k] >= 0 && !now[k] && big && w.h[k] < 12) ? came.at[k] < 0 ? 0.5 : came.at[k] : -1 }; }).filter(m => m.s >= 0).sort((a, b) => a.s - b.s);
     for (const { p, s } of hit) { t = from + 0.4 + s * T * 0.6; lose(p, 'flood'); } t = big ? from + T : Math.max(t, from + 0.6); const e = { k: 'flood', w: run.pools }; w.edit(e); say('edit', { e }); w.chests.forEach((c, i) => { if (w.liquid(c.x, c.z) != null) { w.chests[i] = w.chest(r); say('hide', { i, c: w.chests[i] }); } }); settle(); last = t + 0.3;
   }

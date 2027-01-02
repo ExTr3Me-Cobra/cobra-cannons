@@ -1,7 +1,7 @@
 // Every sound but the songs and the Grenade Launcher (launcher.wav) is made here. Nothing plays before the first tap: browsers do not allow it.
-import { fire, keep } from './guns.js?v=2701020654';
-import { THUUMP } from './sim.js?v=2701020654';
-import { note } from './diag.js?v=2701020654';
+import { fire, keep } from './guns.js?v=2701020701';
+import { THUUMP } from './sim.js?v=2701020701';
+import { note } from './diag.js?v=2701020701';
 // Songs (tools/song.js): one for the menu and one for each map, loaded when needed. Each file holds half a second of itself before and after one
 // full round, so the jump back is never heard. Here: the seconds of one round.
 export const ROUNDS = { menu: 69.888, cove: 47.52, isles: 55.2, ridge: 51.2, volcano: 52.8, desert: 1200 / 13, frost: 69.12, tide: 74.88, wreck: 96, fort: 58.8, twister: 66.304, trench: 104.34782608695653, isle: 75.2, dam: 80, glitch: 9600 / 94 }; const LEAD = 0.5;

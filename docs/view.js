@@ -1,15 +1,15 @@
 // Draws the island, the sea, the cannons and the explosions, and shows the list of events the host sends (see sim.js).
-import { Stones } from './stones.js?v=2701020654';
-import { Herd, fuse, free } from './herd.js?v=2701020654';
+import { Stones } from './stones.js?v=2701020701';
+import { Herd, fuse, free } from './herd.js?v=2701020701';
 import * as T from './lib/three.js?h=865732442';
-import { Shots } from './shots.js?v=2701020654';
-import { Built, mast as rig } from './built.js?v=2701020654';
-import { gear } from './adrift.js?v=2701020654';
-import { laid } from './isle.js?v=2701020654';
-import { War } from './war.js?v=2701020654';
-import { Lava } from './lava.js?v=2701020654';
-import { N, SIZE, CELL, HALF, color, sides, BED, seat, points, muzzle, lowest, rng, INSTANT, weapon, kill, KILL_S, QUICK, THUUMP, REAL_TWISTER, sandstorm } from './sim.js?v=2701020654';
-import { play as sound } from './sound.js?v=2701020654';
+import { Shots } from './shots.js?v=2701020701';
+import { Built, mast as rig } from './built.js?v=2701020701';
+import { gear } from './adrift.js?v=2701020701';
+import { laid } from './isle.js?v=2701020701';
+import { War } from './war.js?v=2701020701';
+import { Lava } from './lava.js?v=2701020701';
+import { N, SIZE, CELL, HALF, color, sides, BED, seat, points, muzzle, lowest, rng, INSTANT, weapon, kill, KILL_S, QUICK, THUUMP, REAL_TWISTER, sandstorm } from './sim.js?v=2701020701';
+import { play as sound } from './sound.js?v=2701020701';
 
 // The three kinds of weather: the sky from top to horizon, the three layers of a cloud, the haze, the light, and the sea (shallow, deep).
 const LOOKS = {
@@ -335,8 +335,8 @@ export class View {
   /** What stands over the gaps that were shot into the land: its top in the colors of the land, earth and stone on its sides and below. */
   #shelf() {
     const w = this.w, { N, HALF, h, roof, under, over, stuff, top, from, parts } = w; if (this.ledge) { this.stage.remove(this.ledge); this.ledge.geometry.dispose(); this.ledge = null; } if (!w.roofs || (w.den && !roof.includes(2))) return;
-    const P = [], Q = [], C = [], U = [], kind = (parts || [{ map: w.map, x: 0, z: 0 }]).map(p => ({ ...p, desert: p.map === 'desert', frost: p.map === 'frost', odd: ODD.has(p.map) })), crown = n => roof[n] ? over[n] : h[n], edge = new Map(), built = n => stuff && roof[n] && stuff[n];
-    const put = (n, y, side, nx, ny, nz) => { const i = n % N, j = (n - i) / N; let r, g, b; if (side) { const v = ((i * 7919 + j * 104729) % 13) / 13, l = LAYER[((Math.floor(y * 1.1 + v) % 4) + 4) % 4] * 1.2, own = kind[parts ? from[n] : 0], f = side === 2 ? 0.72 : 1; [r, g, b] = own.desert ? [0.72, 0.46, 0.28] : own.frost ? [0.47, 0.46, 0.5] : [0.46, 0.33, 0.21]; r = (r + l) * f; g = (g + l) * f; b = (b + l * 0.8) * f; } else [r, g, b] = this.#tone(kind[parts ? from[n] : 0], n, i, j, y, ny, false, roof[n] ? top[n] : w.dirt[n]);
+    const P = [], Q = [], C = [], U = [], kind = (parts || [{ map: w.map, x: 0, z: 0 }]).map(p => ({ ...p, desert: p.map === 'desert', frost: p.map === 'frost', odd: ODD.has(p.map) })), crown = n => roof[n] ? over[n] : h[n], edge = new Map(), dam = n => stuff && stuff[n] && (parts ? parts[from[n]].map : w.map) === 'dam', built = n => stuff && roof[n] && stuff[n] && !dam(n) /* (stones and boards are drawn by Built, but the dam is one piece with the land) */;
+    const put = (n, y, side, nx, ny, nz) => { const i = n % N, j = (n - i) / N; let r, g, b; if (side) { const v = ((i * 7919 + j * 104729) % 13) / 13, l = LAYER[((Math.floor(y * 1.1 + v) % 4) + 4) % 4] * 1.2, own = kind[parts ? from[n] : 0], f = side === 2 ? 0.72 : 1; [r, g, b] = dam(n) ? [0.5, 0.49, 0.47] : own.desert ? [0.72, 0.46, 0.28] : own.frost ? [0.47, 0.46, 0.5] : [0.46, 0.33, 0.21]; r = (r + l) * f; g = (g + l) * f; b = (b + l * 0.8) * f; } else [r, g, b] = this.#tone(kind[parts ? from[n] : 0], n, i, j, y, ny, false, roof[n] ? top[n] : w.dirt[n]);
       P.push(i * CELL - HALF, y, j * CELL - HALF); Q.push(nx, ny, nz); C.push(r * r, g * g, b * b); U.push(side === 1 ? (i + j) / (N - 1) : i / (N - 1), side === 1 ? y / CELL / (N - 1) : 1 - j / (N - 1)); };
     const face = (n, y, side, f) => { const a = f(n - 1) - f(n + 1), b = f(n - N) - f(n + N), l = 1 / Math.sqrt(a * a + b * b + 4 * CELL * CELL) * (side ? -1 : 1); put(n, y, side, a * l, 2 * CELL * l, b * l); };
     for (let j = 1; j < N - 2; j++) for (let i = 1, k = j * N + 1; i < N - 2; i++, k++) {
@@ -502,7 +502,7 @@ export class View {
     else if (e.k === 'keg') { w.kegs[e.i].up = 0; this.setKegs(); }
     else if (e.k === 'fling') { sound.whirl(); for (let i = 0; i < 12; i++) this.bit(e.x, e.y, e.z, { c: '#f1f6fa', a: 0.6, b: 2.4, life: 0.8, vx: (Math.random() - 0.5) * 12, vy: 3 + Math.random() * 6, vz: (Math.random() - 0.5) * 12 }); }
     else if (e.k === 'flow') this.#pour(e);
-    else if (e.k === 'breach') { this.shake = 1.4; sound.impact(); sound.rumble(); for (let i = 0; i < 40; i++) this.bit(e.x + Math.random() * 20 - 10, 6 + Math.random() * 22, e.z + Math.random() * 8 - 4, { look: 'hard', c: i % 2 ? '#a8a49c' : '#7d7a74', a: 0.5 + Math.random() * 1.1, life: 2.6, g: 14, vx: Math.random() * 14 - 7, vy: 4 + Math.random() * 12, vz: 6 + Math.random() * 16 }); for (let i = 0; i < 14; i++) this.bit(e.x + Math.random() * 20 - 10, 8 + Math.random() * 16, e.z + 4, { c: '#d9d5cc', a: 3, b: 10, life: 2.4, vx: Math.random() * 6 - 3, vy: 2, vz: 4 + Math.random() * 6 }); }
+    else if (e.k === 'breach') { this.shake = 1.4; sound.impact(); sound.rumble(); for (let i = 0; i < 26; i++) this.bit(e.x + Math.random() * 8 - 4, e.y + Math.random() * 5, e.z + 6 + Math.random() * 6, { look: 'hard', c: i % 2 ? '#a8a49c' : '#7d7a74', a: 0.5 + Math.random() * 1.1, life: 2.6, g: 14, vx: Math.random() * 14 - 7, vy: 4 + Math.random() * 12, vz: 6 + Math.random() * 16 }); for (let i = 0; i < 8; i++) this.bit(e.x + Math.random() * 8 - 4, e.y + Math.random() * 6, e.z + 9, { c: '#d9d5cc', a: 3, b: 10, life: 2.4, vx: Math.random() * 6 - 3, vy: 2, vz: 4 + Math.random() * 6 }); }
     else if (e.k === 'flood') { this.molten.rush(e); if (e.b) { this.shake = Math.max(this.shake, 1); if (!this.run.quick) this.wide_ = { x: e.x * 0.5, z: (e.z + 50) / 2, r: 112, y: 62, at: 8 }; } }
     else if (e.k === 'erupt') { this.molten.erupt(e); this.shake = 1.1; sound.impact(); }
     else if (e.k === 'drop') { p.y = e.y; }

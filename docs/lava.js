@@ -1,9 +1,9 @@
 // The picture of the lava: one smooth skin over all of it, in the crater, on the slopes and in pits. Made of tiles that are only there where lava is, so a big map costs no more than its lava.
 import * as T from './lib/three.js?h=865732442';
-import { CELL, course } from './sim.js?v=2701020654';
-import { Flow, stepAt } from './liquid.js?v=2701020654';
-import { fill } from './dam.js?v=2701020654';
-import { play as sound } from './sound.js?v=2701020654';
+import { CELL, course } from './sim.js?v=2701020701';
+import { Flow, stepAt } from './liquid.js?v=2701020701';
+import { fill } from './dam.js?v=2701020701';
+import { play as sound } from './sound.js?v=2701020701';
 
 const TILE = 16, NONE = -99;
 /** Clouds of crust (r), the cracks between plates (g) and fine grain (b); it repeats in both directions. */
@@ -83,20 +83,20 @@ export class Lava {
   rush(e) {
     if (!this.skin) this.#make(); const w = this.w, { N, h } = w, was = w.melt.slice(), now = fill(w, e.w, new Float32Array(N * N)), { at, far } = course(w, was, now, e.o), list = []; const land = []; let top = 0, low = 99, rise = 0, end = 0, deep = 99; for (let k = 0; k < N * N; k++) { if (was[k] && h[k] + was[k] > top) top = h[k] + was[k]; if (was[k] && h[k] < deep) { deep = h[k]; end = h[k] + now[k]; } if (now[k] && !was[k]) { land.push(h[k]); if (h[k] + now[k] > rise) rise = h[k] + now[k]; } }
     if (land.length) low = Float32Array.from(land).sort()[Math.floor(land.length * 0.1)];      /* the floor of the valley, not of a pit in it */ const R = [0, 1, -1, N, -N, N + 1, N - 1, 1 - N, -1 - N], mark = new Uint8Array(N * N); for (let k = N + 1; k < N * N - N - 1; k++) if (was[k] || now[k] || at[k] >= 0 || this.goal[k] > NONE) for (const o of R) if (!mark[k + o]) { mark[k + o] = 1; list.push(k + o); } const front = list.filter(k => at[k] >= 0 && !was[k]).sort((a, b) => at[a] - at[b]);
-    this.wave = { e, was, now, at, far, list: list.filter(k => k > N && k < N * N - N && k % N && k % N < N - 1), front, next: 0, t: 0, d: was.slice(), top, low, rise, end, beat: 0, tick: 0 }; this.live = null; this.hot.fill(-60); sound.splash(); if (e.b) sound.rumble();
+    this.wave = { e, was, now, at, far, list: list.filter(k => k > N && k < N * N - N && k % N && k % N < N - 1), front, next: 0, t: 0, d: was.slice(), top, low, rise, end, beat: 0, tick: 0 }; this.live = null; this.hot.fill(-60); { let m = null; if (e.o >= 0) { let k = e.o; const hole = n => w.roof && w.roof[n] && w.under[n] > h[n] + 0.5; for (let n = 0; n < 24 && !hole(k); n++) k += N; if (!hole(k)) k = e.o; else { let high = 99; for (let n = 0; n < 30 && hole(k); n++, k += N) high = Math.min(high, w.under[k] - h[k]); m = { k, high }; } } this.wave.mouth = m; /* through a hole at the foot of a wall: where it shoots out, and how high that hole is */ } sound.splash(); if (e.b) sound.rumble();
   }
   #surge(raw) {
     const q = this.wave, { e, was, now, at, far, d, top, low, rise, end } = q, w = this.w, { N, HALF, h } = w, v = this.v, R = Math.random, T = e.s; q.t += raw; if (q.t >= T) { this.wave = null; this.sync(true); this.v.mapOld = true; return; } const t = q.t, g = Math.min(1, t / T), f = g * g * (3 - 2 * g), sink = 1 - Math.pow(1 - g, 1.7), run = T * 0.6;
     if ((q.tick ^= 1)) {
       const up = low + (rise - low) * f; let lake = 0; for (const k of q.list) {
         const a = was[k], b = now[k]; let n = 0; if (a) { const from = h[k] + a, to = from > top - 0.3 ? end : h[k] + b; n = from + (to - from) * sink; if (from > top - 0.3 && n > lake) lake = n; if (e.b && far[k] >= 0 && from > top - 0.3) n -= 2.6 * Math.exp(-far[k] / 13) * Math.sin(3.1416 * g); n = Math.max(0, n - h[k]); }
-        else { const s = at[k] * run + 0.1; if (at[k] >= 0 && t > s) { const young = Math.min(1, (t - s) * 3); if (b) n = Math.max(h[k] > up + 4 * (1 - g) ** 2 ? 0 : Math.min(b, e.b ? 1.1 + 0.5 * Math.sin(k * 0.7 + t * 9) * (1 - g) : 0.4) * young, Math.min(b, up - h[k], (t - s) * 7)); else n = (e.b ? 1.3 : 0.4) * young * Math.min(1, Math.max(0, T * 0.85 - t)); if (e.b && lake && far[k] < 40) n = Math.max(n, young * Math.max(0, (lake - up) * 0.62 * Math.exp(-far[k] / 11) * (1 - g * g) - Math.max(0, h[k] - up))); } }
+        else { const s = at[k] * run + 0.1; if (at[k] >= 0 && t > s) { const young = Math.min(1, (t - s) * 3); if (b) n = Math.max(h[k] > up + 4 * (1 - g) ** 2 ? 0 : Math.min(b, e.b ? 1.1 + 0.5 * Math.sin(k * 0.7 + t * 9) * (1 - g) : 0.4) * young, Math.min(b, up - h[k], (t - s) * 7)); else n = (e.b ? 1.3 : 0.4) * young * Math.min(1, Math.max(0, T * 0.85 - t)); if (e.b && lake && far[k] < 40) n = Math.max(n, young * Math.max(0, Math.min((lake - up) * 0.62, q.mouth ? q.mouth.high * 0.8 : 99) * Math.exp(-far[k] / 11) * (1 - g * g) - Math.max(0, h[k] - up))); } }
         d[k] = n;
       }
       this.goal.fill(NONE); this.#aim(q.list, h, d, false); const { top: seen, goal } = this; for (const k of q.list) { if (goal[k] > NONE) seen[k] = seen[k] === NONE ? goal[k] : seen[k] + (goal[k] - seen[k]) * 0.45; else seen[k] = NONE; } this.#tiles(q.list); this.pic.needsUpdate = true;
     }
     const spot = k => [(k % N) * CELL - HALF, Math.floor(k / N) * CELL - HALF]; let many = 0; while (q.next < q.front.length && at[q.front[q.next]] * run + 0.1 < t) { const k = q.front[q.next++]; this.hot[k] = v.time; if (e.b && R() < 0.07 && many++ < 9) { const [x, z] = spot(k); v.bit(x, h[k] + 1.2, z, { c: '#f4fdff', c2: '#bfe6ee', a: 1.1, b: 3, life: 0.9, g: 5, vx: R() * 4 - 2, vy: 4 + R() * 4, vz: R() * 4 }); } } this.age.needsUpdate = true;
-    if (!e.b || e.o < 0) return; v.shake = Math.max(v.shake, 0.28 * (1 - g)); if ((q.beat -= raw) < 0) { q.beat = 0.75; sound.rumble(); sound.torrent(1 - g); } const [X, Z] = spot(e.o), y = h[e.o]; for (let n = raw * 60 * (1 - g) + R(); n >= 1; n--) v.bit(X + R() * 16 - 8, y + R() * 9 * (1 - g), Z + 2 + R() * 16, { c: '#ffffff', c2: '#cfeaf0', a: 1.6, b: 5.5, life: 1.3, g: 3, vx: R() * 8 - 4, vy: 3 + R() * 6, vz: 7 + R() * 10 });
+    if (!e.b || e.o < 0) return; v.shake = Math.max(v.shake, 0.28 * (1 - g)); if ((q.beat -= raw) < 0) { q.beat = 0.75; sound.rumble(); sound.torrent(1 - g); } const jet = q.mouth, [X, Z] = spot(jet ? jet.k : e.o), y = h[jet ? jet.k : e.o]; if (jet) { const force = 1 - g * 0.8; for (let n = raw * 90 * force + R(); n >= 1; n--) v.bit(X + R() * 5 - 2.5, y + R() * jet.high * 0.9, Z - 0.5 + R(), { c: '#ffffff', c2: '#bfe3ec', a: 1.3, b: 4.2, life: 1.1, g: 9, vx: R() * 5 - 2.5, vy: 1 + R() * 2.5, vz: (17 + R() * 11) * force }); } else for (let n = raw * 60 * (1 - g) + R(); n >= 1; n--) v.bit(X + R() * 16 - 8, y + R() * 9 * (1 - g), Z + 2 + R() * 16, { c: '#ffffff', c2: '#cfeaf0', a: 1.6, b: 5.5, life: 1.3, g: 3, vx: R() * 8 - 4, vy: 3 + R() * 6, vz: 7 + R() * 10 });
   }
   /** The volcano erupts: fountains out of the top and out of every opening, for a while. */
   erupt(e) { this.spout = { at: e.at, t: 0, beat: 0.9 }; }
