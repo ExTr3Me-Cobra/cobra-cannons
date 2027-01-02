@@ -1,15 +1,15 @@
 // Draws the island, the sea, the cannons and the explosions, and shows the list of events the host sends (see sim.js).
-import { Stones } from './stones.js?v=2701020701';
-import { Herd, fuse, free } from './herd.js?v=2701020701';
+import { Stones } from './stones.js?v=2701021258';
+import { Herd, fuse, free } from './herd.js?v=2701021258';
 import * as T from './lib/three.js?h=865732442';
-import { Shots } from './shots.js?v=2701020701';
-import { Built, mast as rig } from './built.js?v=2701020701';
-import { gear } from './adrift.js?v=2701020701';
-import { laid } from './isle.js?v=2701020701';
-import { War } from './war.js?v=2701020701';
-import { Lava } from './lava.js?v=2701020701';
-import { N, SIZE, CELL, HALF, color, sides, BED, seat, points, muzzle, lowest, rng, INSTANT, weapon, kill, KILL_S, QUICK, THUUMP, REAL_TWISTER, sandstorm } from './sim.js?v=2701020701';
-import { play as sound } from './sound.js?v=2701020701';
+import { Shots } from './shots.js?v=2701021258';
+import { Built, mast as rig } from './built.js?v=2701021258';
+import { gear } from './adrift.js?v=2701021258';
+import { laid } from './isle.js?v=2701021258';
+import { War } from './war.js?v=2701021258';
+import { Lava } from './lava.js?v=2701021258';
+import { N, SIZE, CELL, HALF, color, sides, BED, seat, points, muzzle, lowest, rng, INSTANT, weapon, kill, KILL_S, QUICK, THUUMP, REAL_TWISTER, sandstorm } from './sim.js?v=2701021258';
+import { play as sound } from './sound.js?v=2701021258';
 
 // The three kinds of weather: the sky from top to horizon, the three layers of a cloud, the haze, the light, and the sea (shallow, deep).
 const LOOKS = {
@@ -478,7 +478,7 @@ export class View {
     const w = this.w, p = e.p && w.players.find(p => p.id === e.p), c = e.p && this.cannons.get(e.p); if (this.shots.event(e, p, c)) { this.run.told(e, p); return; }
     if (e.k === 'ball') { const raid = this.run.env === 'raid', b = this.shots.ball(e, raid ? 'bomb' : this.run.w, this.count = (this.count || 0) + 1); if (raid) { b.m.scale.setScalar(1.5); sound.gun('bomb', 0.8); } this.stage.add(b.m); this.balls.push({ ...b, e, from: this.run.t, puff: 0 }); }
     else if (e.k === 'load') { const r = this.run; r.thuump = sound.launcher((THUUMP - r.t) / (r.quick ? QUICK : 1)); }      // so many seconds from now it has to be at its loudest
-    else if (e.k === 'shot') { if (!this.run.thuump) sound.shot(); c.kick = 1; this.shake = Math.max(this.shake, 0.25); const d = points(w, c, c.yaw, c.pitch), m = muzzle(w, c, c.yaw, c.pitch), a = V(m.x + d.x * 0.2, m.y + d.y * 0.2, m.z + d.z * 0.2); for (let i = 0; i < 14; i++) this.bit(a.x, a.y, a.z, { c: i < 5 ? '#ffd060' : '#f1ede6', a: 0.5, b: 2.2, life: 0.4 + Math.random() * 0.7, vx: d.x * 5 * Math.random() + Math.random() - 0.5, vy: d.y * 5 * Math.random() + 0.6, vz: d.z * 5 * Math.random() + Math.random() - 0.5 }); }
+    else if (e.k === 'shot') { if (!this.run.thuump) sound.shot(); c.kick = 1; this.shake = Math.max(this.shake, 0.25); const d = points(w, c, c.yaw, c.pitch), m = muzzle(w, c, c.yaw, c.pitch), a = V(m.x + d.x * 0.2, m.y + d.y * 0.2, m.z + d.z * 0.2); this.gunner = c; if (this.run.w === 'keg') this.shots.blast(a, d); else for (let i = 0; i < 14; i++) this.bit(a.x, a.y, a.z, { c: i < 5 ? '#ffd060' : '#f1ede6', a: 0.5, b: 2.2, life: 0.4 + Math.random() * 0.7, vx: d.x * 5 * Math.random() + Math.random() - 0.5, vy: d.y * 5 * Math.random() + 0.6, vz: d.z * 5 * Math.random() + Math.random() - 0.5 }); }
     else if (e.k === 'plane') { if (this.war) this.war.raid(e); }
     else if (e.k === 'boom') {
       const top = w.liquid(e.x, e.z); if (top != null && top > e.y) e = { ...e, y: top };      // deep in the lava or the sea: it is seen where it breaks the surface
@@ -624,6 +624,8 @@ export class View {
     else if (run && this.lead && this.lead.rod) {      // down with the rod or the meteor: beside it and a little over it, so the land rushes up below
       const { p } = this.lead, t = this.track, [a, b] = this.way || [0, 1], low = this.w.at(p.x, p.z), near = clamp((p.y - low) / 60, 0, 1); eye = V(p.x - a * 29 + b * 12, p.y + 10 + 10 * near, p.z - b * 29 - a * 12); look = V(p.x, p.y - 2 - 3 * near, p.z); pace = 9;
       if (!t || t.p !== p) { this.eye.copy(eye); this.look.copy(look); this.track = { p, a: t ? t.a : 0, x: p.x, y: p.y, z: p.z }; } else for (const q of 'xyz') { this.eye[q] += p[q] - t[q]; this.look[q] += p[q] - t[q]; t[q] = p[q]; } this.shake = Math.max(this.shake, 0.3); }
+    else if (run && this.lead && run.w === 'keg' && run.t < THUUMP + 0.5 && this.gunner && !this.w.roofs && !(run.kill && run.t > run.kill.at - 0.3)) {      // a grenade: stays at the cannon for a moment, where the case drops and the gas drifts off
+      const c = this.gunner, [a, b] = this.way = this.#way(c); eye = V(c.x - a * 6.5 + b * 5, c.y + 3.4, c.z - b * 6.5 - a * 5); look = V(c.x + a * 5, c.y + 1.4, c.z + b * 5); pace = 7; this.track = null; this.#clearWay(V(c.x, c.y + 1.5, c.z), eye); }
     else if (run && this.lead) {       // straight behind the ball on its way, at its height and level with the world, however the cannon leaned
       const { p, d } = this.lead, t = this.track, flat = Math.hypot(d.x, d.z), to = flat > 0.05 ? Math.atan2(d.x, d.z) : t ? t.a : Math.atan2(...this.way);
       if (!t || t.p !== p) this.track = { p, a: t ? t.a : to, x: p.x, y: p.y, z: p.z }; else { const x = p.x - t.x, y = p.y - t.y, z = p.z - t.z; for (const v of [this.eye, this.look]) { v.x += x; v.y += y; v.z += z; } t.x = p.x; t.y = p.y; t.z = p.z; }      // goes along with the ball, so it never lags behind or beside it

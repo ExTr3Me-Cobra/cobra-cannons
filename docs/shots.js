@@ -1,8 +1,8 @@
 // What flies: a model for every kind of ammunition, its little picture for the list, and the big effects of the experimental ones.
 // A model looks along +z. how: 'fly' (nose first), 'back' (backspin) or 'swim' (upright, looks where it goes). spin: turns about its own nose, as a thrown football does; slow; up, down: the nose is that end of the model.
 import * as T from './lib/three.js?h=865732442';
-import { play as sound } from './sound.js?v=2701020701';
-import { WEAPONS, reach, ROD } from './sim.js?v=2701020701';
+import { play as sound } from './sound.js?v=2701021258';
+import { WEAPONS, reach, ROD } from './sim.js?v=2701021258';
 const V = (x, y, z) => new T.Vector3(x, y, z), mats = new Map(), TAU = 6.28319;
 const mat = (c, kind = 'dull') => { const id = c + kind; if (!mats.has(id)) mats.set(id, kind === 'glow' ? new T.MeshBasicMaterial({ color: c }) : kind === 'shine' ? new T.MeshPhongMaterial({ color: c, shininess: 90, specular: 0x8890a0 }) : new T.MeshLambertMaterial({ color: c, side: kind === 'thin' ? T.DoubleSide : 0 })); return mats.get(id); };
 const put = (g, geo, m, x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0, s = null) => { const o = new T.Mesh(geo, m); o.position.set(x, y, z); o.rotation.set(rx, ry, rz); if (s) o.scale.set(...s); o.castShadow = true; g.add(o); return o; };
@@ -12,10 +12,17 @@ const IRON = 0x2a2e38, STEEL = 0xa9b4c2, WOOD = 0x9a5f2c, GOLD = 0xf2b632, RED =
 const fuse = (g, x, y, z) => { put(g, rod(0.035, 0.035, 0.3, 6), mat(0xe9dcb8), x, y + 0.12, z, 0.3); put(g, ball(0.09, 8), mat(0xffd84a, 'glow'), x, y + 0.28, z + 0.05); };
 const fins = (g, n, c, z, r, size) => { for (let i = 0; i < n; i++) { const a = i / n * TAU, f = put(g, box(size, 0.05, size * 1.1), mat(c), Math.cos(a) * r, Math.sin(a) * r, z); f.rotation.z = a; } };
 /** The case of a grenade, made once: olive paint with black letters all the way round. */
-let paint = null; function stencil() {
-  if (paint) return paint; const c = document.createElement('canvas'); c.width = 512; c.height = 128; const x = c.getContext('2d'); x.fillStyle = '#59663a'; x.fillRect(0, 0, 512, 128); x.fillStyle = '#14160e'; x.textAlign = 'center';
+const paint = []; function stencil(spent = 0) {      // spent: with the soot of its shot around the mouth
+  if (paint[spent]) return paint[spent]; const c = document.createElement('canvas'); c.width = 512; c.height = 128; const x = c.getContext('2d'); x.fillStyle = '#59663a'; x.fillRect(0, 0, 512, 128); x.fillStyle = '#14160e'; x.textAlign = 'center';
   for (const u of [128, 384]) { x.font = 'bold 46px Arial, sans-serif'; x.fillText('40 MM', u, 62); x.font = 'bold 24px Arial, sans-serif'; x.fillText('COBRA 1', u, 98); for (const d of [-118, 118]) x.fillRect(u + d - 5, 14, 10, 20); }
-  const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; return paint = new T.MeshPhongMaterial({ map: t, shininess: 60, specular: 0x50584a }); }
+  if (spent) soot(x, 512, 128, 1); const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; return paint[spent] = new T.MeshPhongMaterial({ map: t, shininess: 60, specular: 0x50584a }); }
+/** Burnt powder on a canvas, in uneven tongues: down from its top edge, or up from the bottom. */
+function soot(x, W, K, top, far = 0.62) { for (let n = 0; n < W; n += 2) { const a = n / W * TAU, l = K * far * (0.62 + 0.2 * Math.sin(a * 5) + 0.12 * Math.sin(a * 13 + 1) + 0.06 * Math.sin(a * 37)), q = top ? x.createLinearGradient(0, 0, 0, l) : x.createLinearGradient(0, K, 0, K - l); q.addColorStop(0, 'rgba(14,12,10,.94)'); q.addColorStop(0.45, 'rgba(20,16,12,.6)'); q.addColorStop(1, 'rgba(30,24,16,0)'); x.fillStyle = q; x.fillRect(n, top ? 0 : K - l, 2, l); } }
+/** The metal of a fired grenade, made once: its foot burnt from behind, and the ring with the slanted cuts of the barrel. */
+const burnt = {}; function fired(kind) {
+  if (burnt[kind]) return burnt[kind]; const c = document.createElement('canvas'), W = c.width = 512, K = c.height = 64, x = c.getContext('2d'); x.fillStyle = '#a8966a'; x.fillRect(0, 0, W, K);
+  if (kind === 'ring') for (let n = 0; n < 16; n++) for (const [o, w, k] of [[0, 9, '#4d4028'], [9, 3, '#dccb9c']]) { const u = n / 16 * W + o; x.fillStyle = k; x.beginPath(); x.moveTo(u, K); x.lineTo(u + w, K); x.lineTo(u + w + 12, 0); x.lineTo(u + 12, 0); x.fill(); } else soot(x, W, K, 0, 0.95);
+  const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; return burnt[kind] = new T.MeshPhongMaterial({ map: t, shininess: 70, specular: 0x8890a0 }); }
 /** The skin of a basketball, made once: pebbled orange leather with its eight panels. Two seams go all the way round and cross in front and behind; to the left and right of that a curved one bends toward them. */
 let hide = null; function leather() {
   if (hide) return hide; const W = 640, Y = 320, c = document.createElement('canvas'); c.width = W; c.height = Y; const g = c.getContext('2d'), im = g.createImageData(W, Y), d = im.data;
@@ -37,11 +44,21 @@ const MAKE = {
   bounce(g) { put(g, ball(0.5, 32), leather()); return 'back'; },      // a basketball
   rocket(g) { missile(g); return 'fly spin slow'; },
   /** A 40 mm grenade as it really looks: a golden dome, a bare metal neck with a collar, and an olive case with stencilled letters and a rim at its foot. */
-  keg(g) {
+  keg(g) {      // fired: without its case
     const turned = (m, ...P) => put(g, new T.LatheGeometry(P.map(([r, z]) => new T.Vector2(r, z)), 30), m, 0, 0, 0, H), gold = mat(0xc58d1c, 'shine'), metal = mat(0xa8966a, 'shine'), olive = mat(0x59663a, 'shine'), dark = mat(0x2b2f20);
     const dome = [[0.4, 0.46], [0.4, 0.62]]; for (let i = 1; i <= 10; i++) { const a = i / 10 * TAU / 4; dome.push([Math.max(0.001, Math.cos(a) * 0.4), 0.62 + Math.sin(a) * 0.4]); } turned(gold, ...dome); for (let i = 0; i < 4; i++) { const a = (i + 0.5) * TAU / 4; put(g, ball(0.045, 10), dark, Math.cos(a) * 0.265, Math.sin(a) * 0.265, 0.882); }
     turned(dark, [0.37, 0.4], [0.37, 0.48]); turned(metal, [0.38, 0.02], [0.385, 0.27], [0.41, 0.285], [0.415, 0.42], [0.39, 0.445], [0.3, 0.445]); for (let i = 0; i < 6; i++) { const a = i / 6 * TAU; put(g, box(0.012, 0.05, 0.13), dark, Math.cos(a) * 0.413, Math.sin(a) * 0.413, 0.352, 0, 0, a); }      // notches round the collar
-    turned(metal, [0.38, 0.08], [0.41, 0.06], [0.4, 0.035], [0.415, 0.01], [0.4, -0.03]); put(g, rod(0.41, 0.41, 0.74, 30), stencil(), 0, 0, -0.39, H); turned(olive, [0.001, -0.95], [0.43, -0.95], [0.44, -0.935], [0.44, -0.895], [0.43, -0.88], [0.37, -0.86], [0.37, -0.82], [0.41, -0.755]); put(g, rod(0.16, 0.16, 0.02, 20), gold, 0, 0, -0.955, H); return 'fly spin'; },
+    turned(fired('ring'), [0.375, -0.05], [0.412, -0.035], [0.415, 0.06], [0.38, 0.08]); turned(dark, [0.001, -0.3], [0.27, -0.3], [0.285, -0.36]); turned(fired('foot'), [0.285, -0.36], [0.345, -0.36], [0.37, -0.33], [0.375, -0.28], [0.375, -0.045]);      // what was in the case, which stays behind in the barrel with its primer
+    for (const o of g.children) o.position.z -= 0.33; return 'fly spin'; },
+  shell40(g) {      // the case it leaves behind: open and burnt in front, and the primer struck
+    const turned = (m, ...P) => put(g, new T.LatheGeometry(P.map(([r, z]) => new T.Vector2(r, z + 0.48)), 30), m, 0, 0, 0, H), olive = mat(0x59663a, 'shine'), black = mat(0x15130f), brass = mat(0x8d6a2a, 'shine');
+    turned(stencil(1), [0.41, -0.76], [0.41, -0.02]); turned(black, [0.41, -0.02], [0.375, -0.02], [0.36, -0.1], [0.36, -0.8], [0.001, -0.8]); turned(olive, [0.001, -0.95], [0.43, -0.95], [0.44, -0.935], [0.44, -0.895], [0.43, -0.88], [0.37, -0.86], [0.37, -0.82], [0.41, -0.755]);
+    put(g, rod(0.21, 0.21, 0.012, 24), black, 0, 0, -0.473, H); put(g, rod(0.16, 0.16, 0.02, 20), brass, 0, 0, -0.475, H); put(g, hoop(0.062, 0.014, 20), mat(0xb98f45, 'shine'), 0, 0, -0.486); put(g, rod(0.055, 0.055, 0.02, 16), black, 0, 0, -0.477, H); return 'fly'; },
+  round(g) {      // a whole one, as it is loaded: only its picture
+    const turned = (m, ...P) => put(g, new T.LatheGeometry(P.map(([r, z]) => new T.Vector2(r, z)), 30), m, 0, 0, 0, H), gold = mat(0xc58d1c, 'shine'), metal = mat(0xa8966a, 'shine'), olive = mat(0x59663a, 'shine'), dark = mat(0x2b2f20);
+    const dome = [[0.4, 0.46], [0.4, 0.62]]; for (let i = 1; i <= 10; i++) { const a = i / 10 * TAU / 4; dome.push([Math.max(0.001, Math.cos(a) * 0.4), 0.62 + Math.sin(a) * 0.4]); } turned(gold, ...dome); for (let i = 0; i < 4; i++) { const a = (i + 0.5) * TAU / 4; put(g, ball(0.045, 10), dark, Math.cos(a) * 0.265, Math.sin(a) * 0.265, 0.882); }
+    turned(dark, [0.37, 0.4], [0.37, 0.48]); turned(metal, [0.38, 0.02], [0.385, 0.27], [0.41, 0.285], [0.415, 0.42], [0.39, 0.445], [0.3, 0.445]); for (let i = 0; i < 6; i++) { const a = i / 6 * TAU; put(g, box(0.012, 0.05, 0.13), dark, Math.cos(a) * 0.413, Math.sin(a) * 0.413, 0.352, 0, 0, a); }      // notches round the collar
+    turned(metal, [0.4, -0.03], [0.415, 0.01], [0.4, 0.035], [0.41, 0.06], [0.38, 0.08]); put(g, rod(0.41, 0.41, 0.74, 30), stencil(), 0, 0, -0.39, H); turned(olive, [0.001, -0.95], [0.43, -0.95], [0.44, -0.935], [0.44, -0.895], [0.43, -0.88], [0.37, -0.86], [0.37, -0.82], [0.41, -0.755]); put(g, rod(0.16, 0.16, 0.02, 20), gold, 0, 0, -0.955, H); return 'fly spin'; },
   cask(g) { const pts = []; for (let i = 0; i <= 8; i++) { const y = i / 8 * 2 - 1; pts.push(new T.Vector2(0.56 - 0.15 * y * y, y * 0.72)); } put(g, new T.LatheGeometry(pts, 14), mat(WOOD)); for (let i = 0; i < 14; i++) { const a = i / 14 * TAU; put(g, box(0.03, 0.66, 0.03), mat(0x6b3f1b), Math.cos(a) * 0.53, 0, Math.sin(a) * 0.53); } for (const y of [-0.46, -0.16, 0.16, 0.46]) put(g, hoop(0.565 - 0.15 * (y / 0.72) ** 2, 0.045, 20), mat(IRON, 'shine'), 0, y, 0, H); for (const e of [-1, 1]) put(g, rod(0.4, 0.4, 0.05, 14), mat(0xb87a3d), 0, e * 0.7); put(g, box(0.5, 0.34, 0.03), mat(RED), 0, 0, 0.56); fuse(g, 0, 0.72, 0); },
   charge(g) {      // what flies on: a canister with bands, fins and a lamp
     put(g, rod(0.3, 0.3, 0.82, 22), mat(0xc8382c), 0, 0, -0.5, H); for (const z of [-0.86, -0.5, -0.14]) put(g, rod(0.325, 0.325, 0.08, 22), mat(IRON, 'shine'), 0, 0, z, H); for (const z of [-0.68, -0.32]) put(g, rod(0.306, 0.306, 0.1, 22), mat(0xf2c230), 0, 0, z, H); put(g, rod(0.16, 0.28, 0.18, 18), mat(IRON), 0, 0, -0.99, H); put(g, ball(0.1, 12), mat(0xff5a3c, 'glow'), 0, 0, -1.1);
@@ -140,7 +157,31 @@ export class Shots {
   ball(e, weapon, n) {
     const kind = e.kind === 'ball' && PLAIN.has(weapon) ? weapon : e.kind === 'shell' && weapon === 'bomb' ? 'bomb' : e.kind, { g, how } = model(kind); g.scale.setScalar(SIZE[kind] || 1); const b = { m: g, kind, how, n, trail: TRAIL[kind] === undefined ? ['#ffffff', '#cfcfd6', 0.35, 0.75] : TRAIL[kind], turn: Math.random() * 6 };
     if (kind.startsWith('star/')) { const c = SPARKS[+kind.slice(5)]; b.trail = [c, c, 0.55, 0.06]; }
-    if (kind === 'rock') { sound.meteor(); sound.jet(); } else if (kind === 'rod') { sound.fall(1); sound.jet(); } else if (kind === 'seek') sound.jet(); else if (kind === 'firework') sound.whistle(); return b;
+    if (kind === 'rock') { sound.meteor(); sound.jet(); } else if (kind === 'rod') { sound.fall(1); sound.jet(); } else if (kind === 'seek') sound.jet(); else if (kind === 'firework') sound.whistle(); else if (kind === 'keg') this.#eject(e); return b;
+  }
+  /** The empty case of a grenade comes out right behind it, drops, lies there for half a second, and is gone through the ground in one go. */
+  #eject(e) {
+    const q = e.pts, v = this.v; if (q.length < 6) return; const k = e.rate || 30, d = V(q[3] - q[0], q[4] - q[1], q[5] - q[2]), fast = d.length() * k; if (!fast) return; d.normalize();
+    const g = new T.Group(), o = model('shell40').g, p = g.position, side = -(0.9 + Math.random()), go = V(d.x * fast * 0.3 - d.z * side, d.y * fast * 0.3 + 0.6, d.z * fast * 0.3 + d.x * side); o.scale.setScalar(SIZE.keg); g.add(o); p.set(q[0] - d.x * 0.35, q[1] - d.y * 0.35, q[2] - d.z * 0.35); g.rotation.order = 'YXZ'; g.rotation.set(-Math.asin(Math.max(-1, Math.min(1, d.y))), Math.atan2(d.x, d.z), 0);
+    let lay = -1, hops = 0, puff = 0, over = 5 + Math.random() * 4, x = null; const R = 0.46, half = () => R + 0.1 * Math.abs(Math.sin(g.rotation.x));
+    x = this.#add(g, 9, (f, dt) => {
+      if (!dt) return; if (lay < 0 || lay < 0.5) { if ((puff -= dt) < 0) { puff = 0.05; v.bit(p.x, p.y, p.z, { c: '#d9d6cf', a: 0.18, b: 0.9, life: 0.7, vy: 0.8 }); } }
+      if (lay >= 0) { lay += dt; if (lay > 0.5) { p.y -= (4 + (lay - 0.5) * 60) * dt; if (lay > 0.85) x.t = x.long; } return; }
+      go.y -= 16 * dt; p.x += go.x * dt; p.y += go.y * dt; p.z += go.z * dt; g.rotation.x += over * dt; g.rotation.y += over * 0.25 * dt; const land = v.w.ground(p.x, p.z, p.y + 0.6, p.y + 1).y, sea = v.w.sea || 0;
+      if (land < sea && p.y < sea) { for (let i = 0; i < 9; i++) v.bit(p.x, sea + 0.1, p.z, { c: '#e9f6ff', a: 0.2, b: 0.5, life: 0.5, g: 12, vx: Math.random() * 3 - 1.5, vy: 2 + Math.random() * 3, vz: Math.random() * 3 - 1.5 }); lay = 0.5; return; }
+      if (p.y > land + half() || go.y > 0) return; p.y = land + half(); sound.clang(hops ? 0.12 : 0.3); for (let i = 0; i < 5; i++) v.bit(p.x, land + 0.1, p.z, { c: '#b7a98e', a: 0.25, b: 1.1, life: 0.45, vx: Math.random() * 2 - 1, vy: 0.5, vz: Math.random() * 2 - 1 });
+      if (hops++ < 1 && go.y < -4) { go.set(go.x * 0.35, -go.y * 0.28, go.z * 0.35); over *= 0.5; return; }
+      const s = 0.5, a = g.rotation.y, up = v.w.at(p.x + Math.sin(a) * s, p.z + Math.cos(a) * s) - v.w.at(p.x - Math.sin(a) * s, p.z - Math.cos(a) * s); g.rotation.x = -Math.atan(Math.max(-1, Math.min(1, up))) + (Math.cos(g.rotation.x) < 0 ? Math.PI : 0); p.y = land + R; lay = 0;
+    });
+  }
+  /** What a launcher blows out: a short flash, a jet of grey gas that stops in the air and swells, a ring of smoke around it, dust off the ground, and then wisps from the barrel. a: its mouth; d: where it points. */
+  blast(a, d) {
+    const v = this.v, r = () => Math.random() * 2 - 1, flat = Math.hypot(d.x, d.z) || 1, s = { x: -d.z / flat, y: 0, z: d.x / flat }, u = { x: s.y * d.z - s.z * d.y, y: s.z * d.x - s.x * d.z, z: s.x * d.y - s.y * d.x }, out = (f, o, w = 0, up = 0) => v.bit(a.x + d.x * w, a.y + d.y * w, a.z + d.z * w, { vx: d.x * f + s.x * o[0] + u.x * o[1], vy: d.y * f + s.y * o[0] + u.y * o[1] + up, vz: d.z * f + s.z * o[0] + u.z * o[1], ...o[2] });
+    for (let i = 0; i < 4; i++) out(5 + i * 5, [r(), r(), { c: i < 2 ? '#fff6d8' : '#ffb450', c2: '#8a7a68', a: 1.1 - i * 0.15, b: 1.7, life: 0.07 + i * 0.015 }], i * 0.35);
+    for (let i = 0; i < 26; i++) { const k = i / 26; out(2 + k * 17, [r() * (0.5 + k * 1.3), r() * (0.5 + k * 1.3), { c: ['#f4f2ee', '#d6d3cd', '#b9b5ae'][i % 3], c2: '#a9a7a3', a: 0.35 + k * 0.25, b: 1.5 + Math.random() * 1.5, life: 0.5 + Math.random() * 0.6 }], 0, 0.3); }
+    for (let i = 0; i < 16; i++) { const t = i / 16 * TAU; out(4.5, [Math.cos(t) * 4.2, Math.sin(t) * 4.2, { c: '#f1efea', c2: '#c4c1bb', a: 0.3, b: 1.1, life: 0.55 }], 0.15); }
+    const low = v.w.ground(a.x, a.z, a.y, a.y).y; if (a.y - low < 5 && low > 0) for (let i = 0; i < 12; i++) { const t = i / 12 * TAU; v.bit(a.x + Math.cos(t) * 0.8, low + 0.25, a.z + Math.sin(t) * 0.8, { c: '#c9b894', c2: '#b9ab90', a: 0.4, b: 1.9, life: 0.7, vx: Math.cos(t) * 5 + d.x * 2, vy: 0.5, vz: Math.sin(t) * 5 + d.z * 2 }); }
+    let n = 0; this.#add(new T.Group(), 1.4, (f, dt) => { if (!dt || (n -= dt) > 0) return; n = 0.07; out(0.9 * (1 - f), [r() * 0.2, r() * 0.2, { c: '#dedbd5', c2: '#b5b2ac', a: 0.2, b: 1 + 0.6 * (1 - f), life: 0.9 }], 0, 0.9); });
   }
   /** The missile of a Mega Digger opens: six shovels, close together. */
   #open(b) {
@@ -232,9 +273,9 @@ export class Shots {
   }
   /** The little pictures for the list: drawn once, all with the game's own renderer, between two pictures of the game. */
   icon(id) {
-    const all = this.icons ||= new Map(); if (all.has(id)) return all.get(id); const gl = this.v.gl, el = gl.domElement, N = 132, { g } = model(id === 'meteor' ? 'meteor/1' : id); let out = '';
+    const all = this.icons ||= new Map(); if (all.has(id)) return all.get(id); const gl = this.v.gl, el = gl.domElement, N = 132, { g } = model(id === 'meteor' ? 'meteor/1' : id === 'keg' ? 'round' : id); let out = '';
     if (!this.booth) { const s = this.booth = new T.Scene(); s.add(new T.HemisphereLight(0xffffff, 0x8a86a0, 2.2)); const d = new T.DirectionalLight(0xffffff, 2.6); d.position.set(2, 4, 5); s.add(d); } const s = this.booth, cam = new T.PerspectiveCamera(20, el.width / el.height, 0.1, 50);
-    const mid = V(0, 0, 0), turn = new T.Group(); turn.add(g); s.add(turn); turn.rotation.set(id === 'meteor' ? 0.6 : 0.35, id === 'rocket' || id === 'keg' || id === 'seek' || id === 'drill' || id === 'nuke' || id === 'firework' || id === 'broad' || id === 'quake' || id === 'wall' || id === 'bigdig' ? 2.2 : id === 'meteor' ? -0.95 : -0.5, 0.18); s.updateMatrixWorld(true); let lo = V(9, 9, 9), hi = V(-9, -9, -9); g.traverse(o => { if (!o.isMesh || !o.visible) return; if (!o.geometry.boundingSphere) o.geometry.computeBoundingSphere(); const q = o.geometry.boundingSphere, c = q.center.clone().applyMatrix4(o.matrixWorld), r = q.radius * Math.max(o.scale.x, o.scale.y, o.scale.z) * (id === 'meteor' || id === 'thor' ? 0.6 : 0.98); lo.min(V(c.x - r, c.y - r, c.z - r)); hi.max(V(c.x + r, c.y + r, c.z + r)); }); mid.copy(lo).add(hi).multiplyScalar(0.5); const big = Math.max(hi.x - lo.x, hi.y - lo.y) / 2, short = Math.min(1, el.width / el.height); cam.position.set(mid.x, mid.y, mid.z + big * 1.06 / Math.tan(10 * Math.PI / 180) / short); cam.updateMatrixWorld();
+    const mid = V(0, 0, 0), turn = new T.Group(); turn.add(g); s.add(turn); if (id === 'keg') turn.rotation.set(0.32, 2.45, 0); else turn.rotation.set(id === 'meteor' ? 0.6 : 0.35, id === 'rocket' || id === 'seek' || id === 'drill' || id === 'nuke' || id === 'firework' || id === 'broad' || id === 'quake' || id === 'wall' || id === 'bigdig' ? 2.2 : id === 'meteor' ? -0.95 : -0.5, 0.18); s.updateMatrixWorld(true); let lo = V(9, 9, 9), hi = V(-9, -9, -9); g.traverse(o => { if (!o.isMesh || !o.visible) return; if (!o.geometry.boundingSphere) o.geometry.computeBoundingSphere(); const q = o.geometry.boundingSphere, c = q.center.clone().applyMatrix4(o.matrixWorld), r = q.radius * Math.max(o.scale.x, o.scale.y, o.scale.z) * (id === 'meteor' || id === 'thor' ? 0.6 : 0.98); lo.min(V(c.x - r, c.y - r, c.z - r)); hi.max(V(c.x + r, c.y + r, c.z + r)); }); mid.copy(lo).add(hi).multiplyScalar(0.5); const big = Math.max(hi.x - lo.x, hi.y - lo.y) / 2, short = Math.min(1, el.width / el.height); cam.position.set(mid.x, mid.y, mid.z + big * 1.06 / Math.tan(10 * Math.PI / 180) / short); cam.updateMatrixWorld();
     const info = gl.info.render, frame = info.frame, a = gl.getClearAlpha(), c = gl.getClearColor(new T.Color()); gl.setClearColor(0xdfeaf7, 1); gl.render(s, cam); info.frame = frame; gl.setClearColor(c, a); const m = Math.min(el.width, el.height), q = document.createElement('canvas'); q.width = q.height = N; try { q.getContext('2d').drawImage(el, (el.width - m) / 2, (el.height - m) / 2, m, m, 0, 0, N, N); out = q.toDataURL('image/png'); } catch (e) {} s.remove(turn); all.set(id, out); return out;
   }
 }
