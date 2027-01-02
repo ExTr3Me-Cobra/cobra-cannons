@@ -1,15 +1,15 @@
 // Draws the island, the sea, the cannons and the explosions, and shows the list of events the host sends (see sim.js).
-import { Stones } from './stones.js?v=2701021307';
-import { Herd, fuse, free } from './herd.js?v=2701021307';
+import { Stones } from './stones.js?v=2701021403';
+import { Herd, fuse, free } from './herd.js?v=2701021403';
 import * as T from './lib/three.js?h=865732442';
-import { Shots } from './shots.js?v=2701021307';
-import { Built, mast as rig } from './built.js?v=2701021307';
-import { gear } from './adrift.js?v=2701021307';
-import { laid } from './isle.js?v=2701021307';
-import { War } from './war.js?v=2701021307';
-import { Lava } from './lava.js?v=2701021307';
-import { N, SIZE, CELL, HALF, color, sides, BED, seat, points, muzzle, lowest, rng, INSTANT, weapon, kill, KILL_S, QUICK, THUUMP, REAL_TWISTER, sandstorm } from './sim.js?v=2701021307';
-import { play as sound } from './sound.js?v=2701021307';
+import { Shots } from './shots.js?v=2701021403';
+import { Built, mast as rig } from './built.js?v=2701021403';
+import { gear } from './adrift.js?v=2701021403';
+import { laid } from './isle.js?v=2701021403';
+import { War } from './war.js?v=2701021403';
+import { Lava } from './lava.js?v=2701021403';
+import { N, SIZE, CELL, HALF, color, sides, BED, seat, points, muzzle, lowest, rng, INSTANT, weapon, kill, KILL_S, QUICK, THUUMP, REAL_TWISTER, sandstorm } from './sim.js?v=2701021403';
+import { play as sound } from './sound.js?v=2701021403';
 
 // The three kinds of weather: the sky from top to horizon, the three layers of a cloud, the haze, the light, and the sea (shallow, deep).
 const LOOKS = {
@@ -655,7 +655,7 @@ export class View {
   /** The little map: north is up. [mine]: whose turn it is, shown with the way the barrel points. */
   drawMap(canvas, mine) {
     const w = this.w; if (!w) return; const { N, SIZE, HALF, parts } = w, g = canvas.getContext('2d'), S = canvas.width, at = v => (v + HALF) / SIZE * S;
-    if (this.mapOld || !this.mapPic) { this.mapOld = false; const M = (N - 1) / 2; this.mapPic = paint(M, M, g => { const d = g.createImageData(M, M); for (let j = 0; j < M; j++) for (let i = 0; i < M; i++) { const n = j * 2 * N + i * 2, own = parts && parts[w.from[n]], map = own ? own.map : w.map, desert = map === 'desert', frost = map === 'frost', odd = ODD.has(map), X = i * 2 * CELL - HALF - (own ? own.x : 0), Z = j * 2 * CELL - HALF - (own ? own.z : 0), y = w.roof && w.roof[n] ? w.over[n] : w.h[n], k = (j * M + i) * 4, s = Math.floor(clamp(y, 0, 14) / 2) * 7; const c = w.melt[n] > 0.03 && !(w.roof && w.roof[n]) ? w.water ? [52, 128, 176] : [255, 98, 24] : w.ash[Math.floor(j * 2) * N + Math.floor(i * 2)] > 0.5 && y > 0 ? [62, 54, 58] : y < -1.5 ? [38, 116, 176] : y < 0 ? [72, 170, 200] : odd ? (w.stuff && w.stuff[n] ? w.stuff[n] === 1 ? [188, 182, 176] : [134, 88, 50] : map === 'wreck' ? y > 8 ? [84, 84, 88] : y < 1.2 ? [132, 126, 112] : [164 + s * 0.5, 154 + s * 0.5, 130] : map === 'isle' ? (c => c ? c.map(v => v * 255) : y < 1.4 ? [150, 130, 104] : [82 + s, 132 + s, 58 + s * 0.6])(LAID[laid(X, Z)]) : map === 'twister' ? [70 + s, 118 + s, 84 + s] : map === 'fort' ? y > 11 ? [Math.min(178, 96 + y * 2), Math.min(168, 88 + y * 2), Math.min(156, 78 + y * 2)] : [96 + s, 142 + s, 72 + s * 0.6] : map === 'tide' ? y + w.sunk > 4.6 ? [104, 160, 70] : y + w.sunk > 3.2 ? [238, 212, 146] : [212, 184, 126] : [226 + s * 0.3, 206, 152]) : frost ? w.ice[Math.floor(j * 2) * N + Math.floor(i * 2)] ? [140, 205, 236] : y < 1.3 ? [150, 160, 175] : y > 30 ? [255, 255, 255] : y > 12 ? [176, 188, 208] : [214 + s, 226 + s, 240] : y < 1.3 ? [240, 214, 150] : desert ? Math.hypot(X, Z) < 26 ? [104, 160, 62] : y > 9.5 ? [196, 120, 76] : [238 - s * 0.5, 196 - s, 118 - s] : [70 + s, 140 + s, 60 + s * 0.6]; d.data.set(own && !lava ? y < 0 ? [3, y < -1.5 ? 22 : 54, y < -1.5 ? 12 : 30, 255] : [c[0] * 0.62, c[1] * 0.8 + 18, c[2] * 0.6, 255] : [...c, 255], k); } g.putImageData(d, 0, 0); }); }
+    if (this.mapOld || !this.mapPic) { this.mapOld = false; const M = (N - 1) / 2; this.mapPic = paint(M, M, g => { const d = g.createImageData(M, M); for (let j = 0; j < M; j++) for (let i = 0; i < M; i++) { const n = j * 2 * N + i * 2, own = parts && parts[w.from[n]], map = own ? own.map : w.map, desert = map === 'desert', frost = map === 'frost', odd = ODD.has(map), X = i * 2 * CELL - HALF - (own ? own.x : 0), Z = j * 2 * CELL - HALF - (own ? own.z : 0), y = w.roof && w.roof[n] ? w.over[n] : w.h[n], k = (j * M + i) * 4, s = Math.floor(clamp(y, 0, 14) / 2) * 7, lava = w.melt[n] > 0.03 && !(w.roof && w.roof[n]); const c = lava ? w.water ? [52, 128, 176] : [255, 98, 24] : w.ash[Math.floor(j * 2) * N + Math.floor(i * 2)] > 0.5 && y > 0 ? [62, 54, 58] : y < -1.5 ? [38, 116, 176] : y < 0 ? [72, 170, 200] : odd ? (w.stuff && w.stuff[n] ? w.stuff[n] === 1 ? [188, 182, 176] : [134, 88, 50] : map === 'wreck' ? y > 8 ? [84, 84, 88] : y < 1.2 ? [132, 126, 112] : [164 + s * 0.5, 154 + s * 0.5, 130] : map === 'isle' ? (c => c ? c.map(v => v * 255) : y < 1.4 ? [150, 130, 104] : [82 + s, 132 + s, 58 + s * 0.6])(LAID[laid(X, Z)]) : map === 'twister' ? [70 + s, 118 + s, 84 + s] : map === 'fort' ? y > 11 ? [Math.min(178, 96 + y * 2), Math.min(168, 88 + y * 2), Math.min(156, 78 + y * 2)] : [96 + s, 142 + s, 72 + s * 0.6] : map === 'tide' ? y + w.sunk > 4.6 ? [104, 160, 70] : y + w.sunk > 3.2 ? [238, 212, 146] : [212, 184, 126] : [226 + s * 0.3, 206, 152]) : frost ? w.ice[Math.floor(j * 2) * N + Math.floor(i * 2)] ? [140, 205, 236] : y < 1.3 ? [150, 160, 175] : y > 30 ? [255, 255, 255] : y > 12 ? [176, 188, 208] : [214 + s, 226 + s, 240] : y < 1.3 ? [240, 214, 150] : desert ? Math.hypot(X, Z) < 26 ? [104, 160, 62] : y > 9.5 ? [196, 120, 76] : [238 - s * 0.5, 196 - s, 118 - s] : [70 + s, 140 + s, 60 + s * 0.6]; d.data.set(own && !lava ? y < 0 ? [3, y < -1.5 ? 22 : 54, y < -1.5 ? 12 : 30, 255] : [c[0] * 0.62, c[1] * 0.8 + 18, c[2] * 0.6, 255] : [...c, 255], k); } g.putImageData(d, 0, 0); }); }
     g.imageSmoothingEnabled = true; g.drawImage(this.mapPic, 0, 0, S, S); g.lineCap = 'round';
     if (w.twist && REAL_TWISTER) {      // the wind: arrows that go round with it, longer where it blows harder
       for (const [R, n] of [[34, 4], [78, 7], [126, 10]]) for (let i = 0; i < n; i++) { const a = i / n * 6.283 + this.time * 9 / R, X = w.twist.x + Math.cos(a) * R, Z = w.twist.z + Math.sin(a) * R, v = w.windAt(X, Z), f = Math.hypot(v.x, v.z), l = S * (0.035 + Math.min(0.11, f * 0.011)), ux = v.x / f, uz = v.z / f, x = at(X) + ux * l / 2, z = at(Z) + uz * l / 2, q = S * 0.028; if (!f) continue; for (const [c, b] of [['#1b2136', 0.034], ['#fff', 0.015]]) { g.strokeStyle = c; g.lineWidth = S * b; g.beginPath(); g.moveTo(x - ux * l, z - uz * l); g.lineTo(x, z); g.moveTo(x - (ux - uz * 0.8) * q, z - (uz + ux * 0.8) * q); g.lineTo(x, z); g.lineTo(x - (ux + uz * 0.8) * q, z - (uz - ux * 0.8) * q); g.stroke(); } }

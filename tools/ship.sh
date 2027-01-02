@@ -5,6 +5,7 @@
 cd "$(dirname "$0")/.." || exit 1; msg=$1; shift; export NODE_PATH=${NODE_PATH:-$(npm root -g)} PICS=${PICS:-/tmp}; t=$(mktemp -d); cut -c1-400 "$msg" > /dev/null || exit 1
 was=$(grep -o "main.js?v=[0-9]*" docs/index.html | cut -d= -f2); n=$(sh tools/stamp.sh | cut -d" " -f2); while [ "$n" = "$was" ]; do sleep 5; n=$(sh tools/stamp.sh | cut -d" " -f2); done;      # (two in the same minute would have the same number, and no device would fetch the second)
  from=$(date +%s); i=0
+[ $# -gt 0 ] && { node tools/names.mjs || { echo "FAILED names: not pushed"; exit 1; }; }
 [ "$1" = auto ] && { shift; l=$(node tools/check.mjs); while read -r c; do set -- "$@" "$c"; done <<END
 $l
 END
