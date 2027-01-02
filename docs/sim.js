@@ -1,6 +1,6 @@
 // The rules of the game, with no graphics and no network in them, so they can be tested on their own.
 // The host's device works out every shot here and sends everyone the list of what happened; the others only show it.
-import { isle, laid, HOUSES, PIER, TOWER, TREES, LEVEL } from './isle.js?v=2701012347';
+import { isle, laid, HOUSES, PIER, TOWER, TREES, LEVEL } from './isle.js?v=2701020103';
 /** A small map. Each World has its own N, SIZE and HALF (the squares of the ground stay as big): use those, these are only for a small one. */
 export const N = 161, SIZE = 128, CELL = SIZE / (N - 1), HALF = SIZE / 2;
 /** The wind on The Maelstrom. true: like a real twister, strongest near it, with a pull toward it and arrows on the little map. false: as it was first, the same everywhere. */
@@ -43,7 +43,7 @@ export const REACH = 108;
 export const SKIES = [['day', 'Sunny'], ['dusk', 'Sunset'], ['storm', 'Storm']];
 export const TURN_MS = 45000;
 /** Driving on the own turn: what it costs, how far that goes (the screen calls it ten feet: the user wants it so, though it is ten times that), and how fast with the stick all the way up. */
-export const DRIVE = { id: 'drive', cost: 250 }, DRIVE_FAR = 30.5, DRIVE_FAST = 6;
+export const DRIVE = { id: 'drive', cost: 250 }, DRIVE_FAR = 15.25, DRIVE_FAST = 6;
 
 // blast: how wide, hurt: damage at the centre, dig: how deep the hole is. kind says how it behaves (see fly below).
 export const WEAPONS = [
@@ -724,9 +724,9 @@ export function fire(w, id, yaw, pitch, power, weaponId, r = Math.random, dry = 
     const x = round(b.x), y = round(Math.max(b.y, ground)), z = round(b.z), l = Math.hypot(b.vx, b.vz) || 1, ux = b.vx / l, uz = b.vz / l;
     if (b.spark) { if (hit && hit.lost && b.y > ground + 0.2) return true; end(); if (hit && hit.id && (hit === me || hit.team !== me.team)) { if (hit.shield) harm(hit, SPARK, 'fire'); else { harm(hit, SPARK, 'fire'); light(hit); } }      // one of the bits of a firework, or of a meteor: those go on burning where they come down
       else if (b.kind === 'ember' && pool == null && ground > 0.1 && !w.inside(b.x, b.z, b.y) && Math.abs(x) < w.HALF - 1 && Math.abs(z) < w.HALF - 1) { const f = { x, z, n: 2, by: me.id }; w.fires.push(f); say('blaze', { f }); for (const p of w.up()) if (!p.lost && !p.fire && w.amid(p)) light(p); } return true; }
-    if (b.kind === 'firework') {      // straight into someone it kills; then a dome of sparks in rings, each ring in a colour of its own
-      end(); if (hit && hit.id && hit.team !== me.team) harm(hit, 999); say('burst', { x, y: round(y + 1.5), z, c: [0, 1, 2].map(() => Math.floor(r() * 8)) }); blast(x, y, z, arm);
-      const Y = Math.max(y, w.at(x, z, y)) + 1.6, turn = r() * 6.283; [[18, 0.3, 13], [16, 0.75, 14], [14, 1, 11], [12, 1.25, 14]].forEach(([n, up, v]) => { const c = Math.floor(r() * 8); for (let i = 0; i < n; i++) { const a = turn + i / n * 6.283 + (r() - 0.5) * 0.25, q = v * (0.55 + r() * 0.6); later.push({ at: t, b: { kind: 'star/' + c, spark: true, free: 1e9 /* no twister holds it */, x, y: Y, z, vx: Math.sin(a) * Math.cos(up) * q, vy: Math.sin(up) * q, vz: Math.cos(a) * Math.cos(up) * q } }); } }); return true; }
+    if (b.kind === 'firework') {      // straight into someone it kills; then a dome of sparks in rings, all in one colour, another one every time
+      const c = Math.floor(r() * 8); end(); if (hit && hit.id && hit.team !== me.team) harm(hit, 999); say('burst', { x, y: round(y + 1.5), z, c: [c, c, c] }); blast(x, y, z, arm);
+      const Y = Math.max(y, w.at(x, z, y)) + 1.6, turn = r() * 6.283; [[18, 0.3, 13], [16, 0.75, 14], [14, 1, 11], [12, 1.25, 14]].forEach(([n, up, v]) => { for (let i = 0; i < n; i++) { const a = turn + i / n * 6.283 + (r() - 0.5) * 0.25, q = v * (0.55 + r() * 0.6); later.push({ at: t, b: { kind: 'star/' + c, spark: true, free: 1e9 /* no twister holds it */, x, y: Y, z, vx: Math.sin(a) * Math.cos(up) * q, vy: Math.sin(up) * q, vz: Math.cos(a) * Math.cos(up) * q } }); } }); return true; }
     if (b.kind === 'void') {      // it eats its way down in a bowl that gets wider, with everyone and every tree around it, and then blows up
       end(); const D = 4.2, R = 30; say('void', { x, y, z, r: R, d: D }); later.push({ at: t + 0.4, run() { change({ k: 'gust', in: 1, x, y, z, r: 26 }); for (const p of near(x, y, z, R)) { const d = Math.hypot(p.x - x, p.z - z); if (d > 2.6) shove(p, 'drag', x + (p.x - x) / d * 2.4, z + (p.z - z) / d * 2.4, round(1 + d / 18)); } } }, { at: t + D, run() { say('shock', { x, y, z, r: 24 }); blast(x, Math.max(-4, w.at(x, z, y)), z, arm); } });
       for (let i = 0; i < 7; i++) later.push({ at: t + 0.7 + i * 0.45, run() { const Y = w.at(x, z, y); if (Y > -4.5 || i > 3) change({ k: 'hole', x, y: Math.max(Y, -3) + 6, z, r: 5 + i * 1.8, d: 7.6, ...(i < 6 ? { s: 1 } : {}) }); } }); return true; }

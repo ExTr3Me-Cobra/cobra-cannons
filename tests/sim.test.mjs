@@ -302,7 +302,7 @@ test('the experimental attacks: each does its own thing', () => {
   for (const a of S.WEAPONS.filter(a => a.x)) { const m = at(a.id, 1); assert.ok(m.o.end < 16, a.id + ' ends'); assert.ok(!/NaN|null/.test(JSON.stringify(m.o.ev)), a.id); if (!['push', 'carve', 'quake', 'wall'].includes(a.id)) assert.ok(m.has('hurt') || (a.id === 'void' && m.has('lost')), a.id + ' hurts'); }
   let m = at('void', 12); assert.equal(m.has('drag'), 1); assert.ok(Math.hypot(m.q.x - m.d.x, m.q.z) < 4 || m.q.hp < 1, 'dragged in');
   m = at('seek', 14); assert.ok(m.q.hp < 100, 'finds its way'); m = at('laser', 0); assert.equal(m.has('ray'), 14);
-  m = at('firework', 0); assert.ok(m.has('lost') && m.has('burst'), 'straight into someone: gone'); assert.equal(m.o.ev.filter(e => e.k === 'ball' && e.kind.startsWith('star/')).length, 60);
+  m = at('firework', 0); assert.ok(m.has('lost') && m.has('burst'), 'straight into someone: gone'); assert.equal(m.o.ev.filter(e => e.k === 'ball' && e.kind.startsWith('star/')).length, 60); assert.equal(new Set(m.o.ev.filter(e => e.k === 'ball' && e.kind.startsWith('star/')).map(e => e.kind)).size, 1, 'all in one colour');
   m = at('firework', 9); { const n = m.o.ev.filter(e => e.k === 'hurt'); assert.ok(!m.has('lost') && n.length && n.every(e => e.n === 4) && m.has('lit') && m.w.players[1].fire === 2, 'each spark stings, and sets them on fire'); }
   for (const id of ['duck', 'zap', 'piano', 'shock', 'swap', 'leech', 'finale', 'vulcan']) assert.equal(S.weapon(id).id, 'ball', id + ' is gone');
 });
