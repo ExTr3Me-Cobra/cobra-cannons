@@ -56,7 +56,7 @@ Keep it that way when adding something:
 * Every id once in `index.html` (`tests/key.mjs` looks). There is no button for the name or the key: the sign-in screen comes up by itself when the key does not work any more (`badKey`). Big maps are drawn in pieces, with the shadows around the camera (`#near`), and a change to the ground only redoes the spot (`ground(e)`).
 - **The cave** (Frostfang Peak, `#cave` in `sim.js`): `h` is the floor in there and `under`/`over` (where `roof` is 1) are the roof above it. Anything that asks for the ground near the mountain passes its own height: `w.at(x, z, y)`, `normal`, `seat`, `solid`, `inside`. Changes to the ground carry `y`, and `u` when made inside. `spot` never gives a place in the cave; `CAVE` (10%) decides first and then `lair` does.
 - **Coming back after long**: a phone may stop drawing while the code runs on. `afresh` in `main.js` loads the page again after 3 minutes away on the menu, or when no picture comes for 5 s after a return; a match is carried over. The menu never keeps a big map. Test: `tests/wake.mjs`.
-- **Ammunition** (`shots.js`): a model for every kind, how it turns in the air, its picture in the list (`icon`) and the big effects. A new weapon: a row in `WEAPONS` and what it does in `fire` (`sim.js`), a model in `MAKE`, its events in `Shots.event`. `x: 1` puts it on the Experimental page. Whatever lasts on the screen goes through `#add`.
+- **Ammunition** (`shots.js`): a model for every kind, how it turns in the air, its picture in the list (`icon`) and the big effects. A new weapon: a row in `WEAPONS` and what it does in `fire` (`sim.js`), a model in `MAKE`, its events in `Shots.event`. `g` says in which part of the list it stands (Attack if missing); there is no page of experimental ones any more. Whatever lasts on the screen goes through `#add`.
 - **Driving** (`drive` in `WEAPONS`): in the list of attacks, but it does not use the turn (the user wants it so), 25 gold for each foot as it begins. The screen sends bits of the way (`{t:'drive', d, yaw}`), the host moves the cannon with `World.creep` and tells everyone (`{t:'drove'}`; `n` feet so far this turn, `broke`: out of gold). It ends with Stop, no gold or no time.
 - **Last Aim** (`G.aimed`, `still()` in `main.js`): only there while the cannon stands and leans exactly as when that shot was fired.
 - **Feet**: `FOOT` in `sim.js` (1.525 units) is the one measure for every distance the player gives in feet. Use it for anything new that is said in feet.
@@ -110,3 +110,10 @@ Keep it that way when adding something:
   7. Everything slow goes through `tools/slot.mjs`, or this machine does four things at a quarter of the speed.
 - Alone in the room a match has no time limit (`alone` in `host.js`). Lives without end (`w.endless`, ∞ in the room) can be picked alone or in Creative Mode, and both begin with them.
 - Creative Mode has a switch for the host at the top of the match (`#chase`, `room.quick`): off means no camera follows an attack on any screen, and shots go `QUICK` times as fast. The `shot` message carries it (`quick`).
+
+## Drawing and weight
+
+- `herd.js`: things that stand all over a map go into a `Herd` (squares that are culled), not one big InstancedMesh. `open` in `view.js` gives back everything of the stage, so pictures that are shared belong in `looks` or must not hang on a stage material's `map`.
+- Shadows are drawn only when something with a shadow moved (`#shade`). Something new that moves and casts one has to be named there, or its shadow moves four times a second only.
+- `stones.js`: stones out of craters and under what falls. Only for the eye. `#topple` breaks falling land into lumps.
+- The Terrain Laser takes `BITES` small holes a step along the way the barrel went. They are ordinary `hole` edits.

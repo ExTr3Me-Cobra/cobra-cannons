@@ -1,9 +1,9 @@
 // The rules of the game, with no graphics and no network in them, so they can be tested on their own.
 // The host's device works out every shot here and sends everyone the list of what happened; the others only show it.
-import { isle, laid, HOUSES, PIER, TOWER, TREES, LEVEL } from './isle.js?v=2701020457';
-import { KINDS, vessel, holed, stove, bare, strand } from './adrift.js?v=2701020457';
-import { Flow, momentOf, unpack as lay } from './liquid.js?v=2701020457';
-import { ARC, LAKE, TOP, FOOT as TOE, wall, rocks, land as vale, settle as level, fill } from './dam.js?v=2701020457';
+import { isle, laid, HOUSES, PIER, TOWER, TREES, LEVEL } from './isle.js?v=2701020505';
+import { KINDS, vessel, holed, stove, bare, strand } from './adrift.js?v=2701020505';
+import { Flow, momentOf, unpack as lay } from './liquid.js?v=2701020505';
+import { ARC, LAKE, TOP, FOOT as TOE, wall, rocks, land as vale, settle as level, fill } from './dam.js?v=2701020505';
 /** A small map. Each World has its own N, SIZE and HALF (the squares of the ground stay as big): use those, these are only for a small one. */
 export const N = 161, SIZE = 128, CELL = SIZE / (N - 1), HALF = SIZE / 2;
 /** The wind on The Maelstrom. true: like a real twister, strongest near it, with a pull toward it and arrows on the little map. false: as it was first, the same everywhere. */
@@ -74,7 +74,7 @@ export const WEAPONS = [
   { id: 'hop', g: 'move', name: 'Lucky Hop', cost: 500, kind: 'hop', tip: 'Moves you somewhere random' },
   { id: 'drive', g: 'move', name: 'Drive', cost: 25 /* for each foot */, kind: 'drive', tip: 'Roll as far as your gold and time go. Doesn\'t use your turn' },
   { id: 'warp', g: 'move', name: 'Warp Shot', cost: 800, kind: 'warp', tip: 'Moves you to where it lands, even into the sea' },
-  // Experimental (x): on a page of their own, and nothing to do with pirates
+  // (x: these have nothing to do with pirates. In the list they stand among the others)
   { id: 'void', x: 1, name: 'Black Hole', cost: 2500, kind: 'void', blast: 15, hurt: 140, dig: 4, tip: 'Swallows the land and everyone near, then collapses' },
   { id: 'laser', x: 1, name: 'Space Laser', cost: 900, kind: 'laser', blast: 3.2, hurt: 75, dig: 5.5, tip: 'Burns a trench from orbit, the way you shot' },
   { id: 'seek', x: 1, name: 'Homing Missile', cost: 800, kind: 'seek', blast: 4.5, hurt: 65, dig: 1.8, tip: 'Turns toward the nearest enemy in flight' },
@@ -465,9 +465,13 @@ export class World {
   }
   normal(x, z, y) { const e = 0.6, nx = this.at(x - e, z, y) - this.at(x + e, z, y), nz = this.at(x, z - e, y) - this.at(x, z + e, y), l = Math.sqrt(nx * nx + nz * nz + 4 * e * e); return { x: nx / l, y: 2 * e / l, z: nz / l }; }
   /** Changes the ground. shape: hole, mound, column (steep sides) or level (flat, at height d). */
-  edit(e) { if (!this.edits.length) this.#uproot(); this.fell = []; const was = this.burning && e.k !== 'pour' && e.k !== 'flood' && e.k !== 'tide' && this.h.slice(); this.#edit(e); if ((e.k === 'hole' && !e.s /* more of it is coming: what floats comes down a little later */) || (e.k === 'crack' && !e.s) || (e.k === 'level' && this.roofs)) this.#loose(); this.squares = null; if (was) this.#sunk(was); if (e.k !== 'clear') this.#uproot(); }
+  edit(e) { if (!this.edits.length) this.#uproot(); this.fell = []; const was = this.burning && e.k !== 'pour' && e.k !== 'flood' && e.k !== 'tide' && this.h.slice(); this.#edit(e); if ((e.k === 'hole' && !e.s /* more of it is coming: what floats comes down a little later */) || (e.k === 'crack' && !e.s) || (e.k === 'level' && this.roofs)) this.#loose(); this.squares = null; if (was) this.#sunk(was, e); if (e.k !== 'clear') this.#uproot(); }
   /** Earth that comes up in lava, or falls into it, takes its place: a thin layer is put out, in a deep one the top stays as high. */
-  #sunk(was) { const { h, melt, N } = this; for (let k = 0; k < N * N; k++) if (melt[k] && h[k] > was[k]) { const d = melt[k] - (h[k] - was[k]); melt[k] = d > 0.05 ? d : 0; if (!melt[k]) this.ash[k] = 0; } else if (melt[k] && h[k] < was[k] && h[k] + melt[k] < 0.1) { h[k] += melt[k]; melt[k] = 0; /* the sea comes over it */ } this.#count(); }
+  #sunk(was, e) {
+    const { h, melt, N, HALF } = this, near = e.k === 'hole' || e.k === 'mound' || e.k === 'column' || e.k === 'level', lo = v => near ? Math.max(0, Math.floor((v - e.r + HALF) / CELL) - 2) : 0, hi = v => near ? Math.min(N - 1, Math.ceil((v + e.r + HALF) / CELL) + 2) : N - 1, j1 = hi(e.z), i0 = lo(e.x), i1 = hi(e.x); let drop = 0;
+    const one = k => { if (!melt[k] || h[k] === was[k]) return; if (h[k] > was[k]) { const d = melt[k] - (h[k] - was[k]); melt[k] = d > 0.05 ? d : 0; if (!melt[k]) { this.ash[k] = 0; drop++; } } else if (h[k] + melt[k] < 0.1) { h[k] += melt[k]; melt[k] = 0; drop++; /* the sea comes over it */ } };
+    for (let j = lo(e.z); j <= j1; j++) for (let i = i0; i <= i1; i++) one(j * N + i); if (near) { const had = new Set(); for (const f of this.fell) if (!had.has(f.k)) { had.add(f.k); const i = f.k % N, j = (f.k - i) / N; if (j < lo(e.z) || j > j1 || i < i0 || i > i1) one(f.k); } } this.burning -= drop;
+  }
   /** Trees go with the ground they stand on, also if it went from below or slid away. */
   #uproot() { for (const p of this.palms) { if (!p.up) continue; const y = this.at(p.x, p.z) - this.sunk; if (p.g == null) p.g = y; else if (y < p.g - 0.6) p.up = false; } }
   #edit(e) {
@@ -650,6 +654,8 @@ export const heading = (yaw, pitch) => ({ x: Math.sin(yaw) * Math.cos(pitch), y:
 /** The way a shot would fly without wind, for the dotted aim guide: points along it until it comes down or [secs] have passed. */
 /** The Terrain Laser: straight from the barrel to what it meets (hit), or out of the map. */
 export const BED_LEFT = 1.2;
+/** How many bites the Terrain Laser takes at each step, and the short way round from one direction to another. */
+const BITES = 5, turned = (a, b) => Math.atan2(Math.sin(b - a), Math.cos(b - a));
 /** How far an Almighty Push goes, and how hard it hits a place: from 1 close by to 0.35 at the end, 0 outside. */
 export const PUSH = 48;
 export const gusted = (e, x, z) => { const a = x - e.x, b = z - e.z, d = Math.hypot(a, b); return d < 0.5 || d > e.r || (!e.in && (a * e.dx + b * e.dz) / d < 0.77) ? 0 : 1 - 0.65 * d / e.r; };
@@ -830,8 +836,12 @@ export function fire(w, id, yaw, pitch, power, weaponId, r = Math.random, dry = 
   };
   if (raid) ; else if (arm.kind === 'tower' && !dry) { t = 0.3; say('puff', { x: me.x, y: me.y, z: me.z }); change({ k: 'column', x: me.x, y: me.y, z: me.z, r: 3.4, d: 7 }); }
   else if (arm.kind === 'hop' && !dry) { t = 0.3; say('puff', { x: me.x, y: me.y, z: me.z }); t = 0.9; const to = (w.den && r() < CAVE && w.lair(r, 14)) || w.hidden(r, me), e = w.bed(to, true); if (e) change(e); move(me, to); }
-  else if (arm.rate && power === 2) { if (!dry) change({ k: 'hole', x: me.x, y: -99, z: me.z, r: 0.01, d: 0 }); }      // it is over: takes nothing, but whatever floats now comes down
-  else if (arm.kind === 'carve') { const q = reach(w, me, yaw, pitch); if (!dry) { say('beam', { p: id, x: round(q.x), y: round(q.y), z: round(q.z), hit: q.hit }); if (q.hit && (q.y > BED_LEFT + 0.1 || w.at(q.x, q.z, q.y) > BED_LEFT + 0.1)) change({ k: 'hole', x: q.x, y: q.y, z: q.z, r: 5, d: 5.5, f: BED_LEFT, ...(power ? {} : { s: 1 }) }); } }      // one step of it; the bottom layer stays, so nobody drowns
+  else if (arm.rate && power === 2) { if (!dry) delete w.swept; if (!dry) change({ k: 'hole', x: me.x, y: -99, z: me.z, r: 0.01, d: 0 }); }      // it is over: takes nothing, but whatever floats now comes down
+  else if (arm.kind === 'carve') {      // one step of it: small bites, one behind the other along the way the barrel went since the last step. The bottom layer stays, so nobody drowns
+    if (!dry) {
+      const was = w.swept && w.swept.id === id && Math.abs(turned(w.swept.yaw, yaw)) < 0.7 ? w.swept : { yaw, pitch }; w.swept = { id, yaw, pitch }; let q = reach(w, me, yaw, pitch); say('beam', { p: id, x: round(q.x), y: round(q.y), z: round(q.z), hit: q.hit });
+      for (let n = 1; n <= BITES; n++) { const f = n / BITES; q = reach(w, me, was.yaw + turned(was.yaw, yaw) * f, was.pitch + (pitch - was.pitch) * f); if (q.hit && (q.y > BED_LEFT + 0.1 || w.at(q.x, q.z, q.y) > BED_LEFT + 0.1)) change({ k: 'hole', x: q.x, y: q.y, z: q.z, r: 2.8, d: 3.5, f: BED_LEFT, ...(power && n === BITES ? {} : { s: 1 }) }); }
+    } }
   else if (arm.kind === 'drive') ;      // (no shot, and no end of the turn: the host moves the cannon, see drive in host.js)
   else if (arm.kind === 'push') {      // over the ground, the way the cannon looks. How high the barrel points does not matter
     const d = points(w, me, yaw, 0), l = Math.hypot(d.x, d.z) || 1, g = { k: 'gust', x: me.x, y: me.y, z: me.z, r: PUSH, dx: round(d.x / l), dz: round(d.z / l) }; if (!dry) { t = 0.35; say('gust', { p: id, x: round(me.x), y: round(me.y), z: round(me.z), dx: g.dx, dz: g.dz, r: PUSH }); change(g);
