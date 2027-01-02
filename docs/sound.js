@@ -1,5 +1,5 @@
 // Every sound but the song is made here, so there are no other sound files. Nothing plays before the first tap: browsers do not allow it.
-import { note } from './diag.js?v=2701020310';
+import { note } from './diag.js?v=2701020335';
 // Songs (tools/song.js): one for the menu and one for each map, loaded when needed. Each file holds half a second of itself before and after one
 // full round, so the jump back is never heard. Here: the seconds of one round.
 export const ROUNDS = { menu: 69.888, cove: 47.52, twins: 51.2, isles: 55.2, ridge: 51.2, volcano: 52.8, desert: 1200 / 13, frost: 57.6, tide: 48, wreck: 57.6, fort: 57.6, twister: 66.304, trench: 104.34782608695653, isle: 66.048, glitch: 576 / 7 }; const LEAD = 0.5;

@@ -1,16 +1,16 @@
 // The screens, the controls, and what each device does with what the host tells it.
-import { machine, party } from './slots.js?v=2701020310';
-import { cost, GROUPS, group, seat, DRIVE_FAST, reach, PUSH, WORLD, resettle, WEAPONS, INSTANT, weapon, MAPS, MEDIUM, LARGE, SKIES, COLORS, color, PUFFY, PUFFY_GOLD, path, newMatch, decoy, unpack, MAX_PITCH, lowest, points, sandstorm } from './sim.js?v=2701020310';
-import { note, pic, vitals, send as sendLog, on as logOn, setOn as setLog, BUILD } from './diag.js?v=2701020310';
-import { keepAwake, awakeState } from './awake.js?v=2701020310';
-import { freshen, newer, fetched, moveTo, settled, carry, carried } from './update.js?v=2701020310';
-import { View } from './view.js?v=2701020310';
-import { Host } from './host.js?v=2701020310';
-import { isPrivate, roomName, opens, HostRoom, joinRoom, takeLink, openRooms, sweepLeft, signIn, signedIn, who, invite, hasKey, canOnline, device, VERSION } from './net.js?v=2701020310';
-import { bells, enlist, people as crewOf, send as sendInvite, allow } from './invite.js?v=2701020310';
-import { skinStart } from './skin.js?v=2701020310';
-import { fill, inApp, ios, needsHome, addHome, keepInvite, keptInvite, tall } from './home.js?v=2701020310';
-import { play as sound, wake, muted, setMuted, music, setMusic, theme, inMatch, tuneState } from './sound.js?v=2701020310';
+import { machine, party } from './slots.js?v=2701020335';
+import { cost, GROUPS, group, seat, DRIVE_FAST, reach, PUSH, WORLD, resettle, WEAPONS, INSTANT, weapon, MAPS, MEDIUM, LARGE, SKIES, COLORS, color, PUFFY, PUFFY_GOLD, path, newMatch, decoy, unpack, MAX_PITCH, lowest, points, sandstorm } from './sim.js?v=2701020335';
+import { note, pic, vitals, send as sendLog, on as logOn, setOn as setLog, BUILD } from './diag.js?v=2701020335';
+import { keepAwake, awakeState } from './awake.js?v=2701020335';
+import { freshen, newer, fetched, moveTo, settled, carry, carried } from './update.js?v=2701020335';
+import { View } from './view.js?v=2701020335';
+import { Host } from './host.js?v=2701020335';
+import { isPrivate, roomName, opens, HostRoom, joinRoom, takeLink, openRooms, sweepLeft, signIn, signedIn, who, invite, hasKey, canOnline, device, VERSION } from './net.js?v=2701020335';
+import { bells, enlist, people as crewOf, send as sendInvite, allow } from './invite.js?v=2701020335';
+import { skinStart } from './skin.js?v=2701020335';
+import { fill, inApp, ios, needsHome, addHome, keepInvite, keptInvite, tall } from './home.js?v=2701020335';
+import { play as sound, wake, muted, setMuted, music, setMusic, theme, inMatch, tuneState } from './sound.js?v=2701020335';
 
 const $ = id => document.getElementById(id), el = (tag, text, cls) => { const e = document.createElement(tag); if (text != null) e.textContent = text; if (cls) e.className = cls; return e; };
 const SCREENS = ['home', 'menu', 'sign', 'online', 'list', 'lobby', 'hud', 'over', 'ask'], show = id => { for (const s of SCREENS) $(s).hidden = s !== id; $('arms').hidden = $('locked').hidden = $('alms').hidden = $('guests').hidden = $('bell').hidden = true; };
@@ -317,7 +317,7 @@ function people() {
 /** The host's switch in Creative Mode: whether the camera goes with every attack, on all screens. Without it they are over sooner (QUICK). */
 function chaser() { const b = $('chase'), on = !room.quick; b.hidden = !(room.host && G && G.w.free); b.setAttribute('aria-pressed', on); b.lastChild.textContent = on ? 'On' : 'Off'; }
 $('chase').onclick = () => { if (!room || !room.engine) return; room.quick = !room.quick; room.engine.quick = room.quick; chaser(); };
-function controls() { chaser();  const a = weapon(G.arm), mine = G.state === 'aim'; $('ctl').style.visibility = mine ? '' : 'hidden'; $('sights').hidden = $('again').hidden = !mine; if (!mine) park(); $('again').disabled = !still(); $('arm').children[0].textContent = a.name; $('arm').children[1].textContent = cost(G.w, a) ? a.rate ? a.rate + ' a second' : a.kind === 'drive' ? cost(G.w, a) * 10 + ' per 10 ft' : cost(G.w, a) + ' gold' : 'Free'; $('pow').style.visibility = INSTANT.has(a.kind) ? 'hidden' : ''; $('fire').textContent = a.rate ? lit() ? 'Stop' : 'Fire' : a.kind === 'drive' ? 'Drive' : INSTANT.has(a.kind) ? 'Use' : 'Fire'; $('mark').hidden = G.last == null; $('mark').style.left = (G.last ?? 0) * 100 + '%'; showPower(); if (!mine) $('arms').hidden = true; }
+function controls() { chaser();  const a = weapon(G.arm), mine = G.state === 'aim'; $('ctl').style.visibility = mine ? '' : 'hidden'; $('sights').hidden = $('again').hidden = !mine; if (!mine) park(); $('again').disabled = !still(); $('arm').children[0].textContent = a.name; $('arm').children[1].textContent = cost(G.w, a) ? a.rate ? a.rate + ' a second' : a.kind === 'drive' ? cost(G.w, a) * 10 + ' per 10 ft' : cost(G.w, a) + ' gold' : 'Free'; $('pow').style.visibility = INSTANT.has(a.kind) || a.kind === 'rocket' ? 'hidden' : ''; $('fire').textContent = a.rate ? lit() ? 'Stop' : 'Fire' : a.kind === 'drive' ? 'Drive' : INSTANT.has(a.kind) ? 'Use' : 'Fire'; $('mark').hidden = G.last == null; $('mark').style.left = (G.last ?? 0) * 100 + '%'; showPower(); if (!mine) $('arms').hidden = true; }
 /** The Terrain Laser burns (the last step of it was just now). */
 const lit = () => !!G && !!G.lit && Date.now() - G.lit < 1200;
 function trigger() { if (wheels.on) return halt();

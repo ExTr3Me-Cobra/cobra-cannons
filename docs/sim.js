@@ -1,14 +1,14 @@
 // The rules of the game, with no graphics and no network in them, so they can be tested on their own.
 // The host's device works out every shot here and sends everyone the list of what happened; the others only show it.
-import { isle, laid, HOUSES, PIER, TOWER, TREES, LEVEL } from './isle.js?v=2701020310';
-import { Flow, momentOf, unpack as lay } from './liquid.js?v=2701020310';
+import { isle, laid, HOUSES, PIER, TOWER, TREES, LEVEL } from './isle.js?v=2701020335';
+import { Flow, momentOf, unpack as lay } from './liquid.js?v=2701020335';
 /** A small map. Each World has its own N, SIZE and HALF (the squares of the ground stay as big): use those, these are only for a small one. */
 export const N = 161, SIZE = 128, CELL = SIZE / (N - 1), HALF = SIZE / 2;
 /** The wind on The Maelstrom. true: like a real twister, strongest near it, with a pull toward it and arrows on the little map. false: as it was first, the same everywhere. */
 export const REAL_TWISTER = true;
 /** How thick the deck of a ship is, for a ball. */
 const DECK = 0.6;
-export const GRAVITY = 16, SPEED_MIN = 8, SPEED_MAX = 46, STEP = 1 / 60, MAX_PITCH = 1.45, MIN_PITCH = -1.25;
+export const GRAVITY = 16, SPEED_MIN = 8, SPEED_MAX = 46, STEP = 1 / 60, ROCKET = 58 /* how fast a Rocket flies, always: it has no power to choose */, MAX_PITCH = 1.45, MIN_PITCH = -1.25;
 /** How high the bottom of the sea lies. */
 export const BED = -2.3;
 export const COLORS = ['#ff4d4d', '#2ea8ff', '#ffc52e', '#4fd662'];
@@ -62,11 +62,11 @@ export const WEAPONS = [
   { id: 'bigdig', g: 'use', name: 'Mega Digger', cost: 200, blast: 8, hurt: 25, dig: 7, tip: 'Digs down to the sea' },
   { id: 'cross', name: 'Scattershot', cost: 300, kind: 'cross', blast: 2.2, hurt: 12, dig: 0.8, tip: 'Splits into eight slivers 20 feet from the target' },
   { id: 'bounce', name: 'Bouncer', cost: 300, kind: 'bounce', blast: 3.4, hurt: 45, dig: 1, tip: 'Explodes on every bounce' },
-  { id: 'rocket', name: 'Rocket', cost: 400, kind: 'rocket', blast: 5, hurt: 80, dig: 2, tip: 'Flies flat and ignores wind' },
+  { id: 'rocket', name: 'Rocket', cost: 400, kind: 'rocket', blast: 5, hurt: 80, dig: 2, tip: 'Flies dead straight, whatever the wind' },
   { id: 'roller', name: 'Roller', cost: 400, kind: 'roller', blast: 5.5, hurt: 90, dig: 2, tip: 'Rolls downhill, then explodes' },
   { id: 'keg', name: 'Powder Keg', cost: 500, blast: 8.5, hurt: 110, dig: 3.5, tip: 'A very big explosion' },
   { id: 'drill', name: 'Drill Bomb', cost: 300, kind: 'drill', blast: 5, hurt: 75, dig: 6, tip: 'Burrows in, then blows a pit' },
-  { id: 'broad', name: 'Broadside', cost: 700, kind: 'broad', blast: 3.2, hurt: 40, dig: 1.2, tip: 'The ship sends seven more missiles after yours' },
+  { id: 'broad', name: 'Broadside', cost: 700, kind: 'broad', blast: 3.2, hurt: 40, dig: 1.2, tip: 'A flare shows the ship where to fire its seven guns' },
   { id: 'rum', g: 'use', name: 'Barrel of Rum', cost: 250, kind: 'rum', tip: 'Heals you by 50' },
   { id: 'shield', g: 'use', name: 'Plasma Shield', cost: 350, kind: 'shield', tip: 'Stops the next hit you take' },
   { id: 'hop', g: 'move', name: 'Lucky Hop', cost: 500, kind: 'hop', tip: 'Moves you somewhere random' },
@@ -408,6 +408,8 @@ export class World {
   spotOf(x, z, near) { const { N, HALF } = this, i = Math.round((x + HALF) / CELL), j = Math.round((z + HALF) / CELL); for (let q = -near; q <= near; q++) for (let o = -near; o <= near; o++) { const a = i + o, b = j + q; if (a >= 0 && b >= 0 && a < N && b < N && this.melt[b * N + a]) return true; } return false; }
   /** The lava runs wherever it can now: the whole run (see Flow), or null if it lies still. up: where more of it wells up. Only the host works this out. */
   pour(up = []) { if (!this.burning && !up.length) return null; const f = new Flow(this, up); return f.run() ? f : null; }
+  /** Whether a Rocket, which never comes down, is out of sight here. */
+  beyond(x, y, z) { const E = this.HALF + 50; return Math.abs(x) > E || Math.abs(z) > E || y > 130; }
   /** Whether there is enough left in the volcano for it to erupt: not once it is drained past the half. */
   get full() { const l = this.lava; return !!l && l.y >= l.full / 2; }
   /** Where the wall of the crater has been shot open, or tunnelled through, so that there is a way out of it: one spot on the far side of each opening, four at most. */
@@ -601,8 +603,8 @@ export function reach(w, p, yaw, pitch) {
   const d = points(w, p, yaw, pitch), m = muzzle(w, p, yaw, pitch); let { x, y, z } = m, hit = false; while (!hit && y > -4 && y < 200 && Math.abs(x) < w.HALF && Math.abs(z) < w.HALF) { x += d.x * 0.4; y += d.y * 0.4; z += d.z * 0.4; hit = w.solid(x, y, z, 0, y - d.y * 0.4); } if (!hit && y > -4) { x += d.x * 600; y += d.y * 600; z += d.z * 600; } return { from: m, x, y, z, hit };
 }
 export function path(w, p, yaw, pitch, power, weaponId, secs) {
-  const d = points(w, p, yaw, pitch), m = muzzle(w, p, yaw, pitch), v = SPEED_MIN + (SPEED_MAX - SPEED_MIN) * power, g = GRAVITY * (weapon(weaponId).kind === 'rocket' ? 0.45 : 1), out = []; let { x, y, z } = m, vy = d.y * v;
-  for (let n = 1; n <= secs * 60; n++) { vy -= g * STEP; x += d.x * v * STEP; y += vy * STEP; z += d.z * v * STEP; if (w.caught(x, y, z)) { out.push([x, y, z]); break; } if (w.solid(x, y, z, 0.2, y - vy * STEP)) { out.push([x, y, z]); break; } if (n % 4 === 0) out.push([x, y, z]); }
+  const d = points(w, p, yaw, pitch), m = muzzle(w, p, yaw, pitch), straight = weapon(weaponId).kind === 'rocket', v = straight ? ROCKET : SPEED_MIN + (SPEED_MAX - SPEED_MIN) * power, g = straight ? 0 : GRAVITY, out = []; let { x, y, z } = m, vy = d.y * v;
+  for (let n = 1; n <= secs * 60; n++) { vy -= g * STEP; x += d.x * v * STEP; y += vy * STEP; z += d.z * v * STEP; if (w.caught(x, y, z)) { out.push([x, y, z]); break; } if (w.solid(x, y, z, 0.2, y - vy * STEP)) { out.push([x, y, z]); break; } if (straight && w.beyond(x, y, z)) break; if (n % 4 === 0) out.push([x, y, z]); }
   return out;
 }
 /** The moment a shot takes a life, whoever's and however (one's own too: blown up, drowned, burned or crushed): just before it happens. null if it takes none, or if
@@ -778,7 +780,7 @@ export function fire(w, id, yaw, pitch, power, weaponId, r = Math.random, dry = 
   else if (arm.kind === 'rum' && !dry) { t = 0.4; me.hp = Math.min(100, me.hp + 50); say('heal', { p: id, hp: me.hp }); }
   else if (arm.kind === 'shield' && !dry) { t = 0.4; me.shield = true; say('shield', { p: id, on: true }); }
   else {
-    const d = points(w, me, yaw, pitch), m = muzzle(w, me, yaw, pitch), v = (SPEED_MIN + (SPEED_MAX - SPEED_MIN) * Math.max(0, Math.min(1, power)));
+    const d = points(w, me, yaw, pitch), m = muzzle(w, me, yaw, pitch), v = arm.kind === 'rocket' ? ROCKET : SPEED_MIN + (SPEED_MAX - SPEED_MIN) * Math.max(0, Math.min(1, power));
     balls.push({ kind: arm.kind || 'ball', x: m.x, y: m.y, z: m.z, vx: d.x * v, vy: d.y * v, vz: d.z * v, t0: 0, pts: [], left: 4 }); if (!dry) say('shot', { p: id, w: arm.id });
   }
   /** Water and lava do not stop a shot: it goes in with a splash, and on to the ground below. */
@@ -806,7 +808,7 @@ export function fire(w, id, yaw, pitch, power, weaponId, r = Math.random, dry = 
         const p = prey(b.x, b.z); if (t - b.t0 > 8) { end(); blast(b.x, b.y, b.z, arm); continue; }
         if (p) { const v = Math.max(22, Math.min(34, Math.hypot(b.vx, b.vy, b.vz))), dx = p.x - b.x, dy = p.y + 1 - b.y, dz = p.z - b.z, d = Math.hypot(dx, dy, dz) || 1, f = 0.055, lift = d > 18 && w.at(b.x + dx / d * 7, b.z + dz / d * 7) > b.y - 2 ? 0.9 : 0; let X = b.vx / v * (1 - f) + dx / d * f, Y = b.vy / v * (1 - f) + (dy / d + lift) * f, Z = b.vz / v * (1 - f) + dz / d * f; const q = v / (Math.hypot(X, Y, Z) || 1); b.vx = X * q; b.vy = Y * q; b.vz = Z * q; b.led = true; } }
       const light = b.kind === 'rocket';
-      if (!b.led) b.vy -= GRAVITY * (light ? 0.45 : b.spark ? 0.8 : 1) * STEP; if (!light && !b.led && !STILL.has(b.kind)) { const a = w.windAt(b.x, b.z); b.vx += a.x * STEP; b.vz += a.z * STEP; }
+      if (!b.led && !light) b.vy -= GRAVITY * (b.spark ? 0.8 : 1) * STEP; if (!light && !b.led && !STILL.has(b.kind)) { const a = w.windAt(b.x, b.z); b.vx += a.x * STEP; b.vz += a.z * STEP; }
       b.x += b.vx * STEP; b.y += b.vy * STEP; b.z += b.vz * STEP;
       if (b.kind === 'cross' && !dry && n > 9) {
         const v = Math.hypot(b.vx, b.vy, b.vz) || 1, foe = w.up().filter(p => p !== me && p.team !== me.team && !p.lost && Math.hypot(p.x - b.x, p.y + 0.9 - b.y, p.z - b.z) < SPLIT && w.inside(p.x, p.z, p.y) === w.inside(b.x, b.z, b.y)).sort((p, q) => Math.hypot(p.x - b.x, p.z - b.z) - Math.hypot(q.x - b.x, q.z - b.z))[0];
@@ -822,7 +824,7 @@ export function fire(w, id, yaw, pitch, power, weaponId, r = Math.random, dry = 
       if (!hit && w.rods.length && w.rodAt(b.x, b.y, b.z, 0.25)) hit = { thing: true };
       const spot = w.ground(b.x, b.z, b.y, b.y - b.vy * STEP), ceiling = b.y > spot.c - 0.2, ground = spot.y, pool = w.liquid(b.x, b.z, b.y), lava = pool > 0 ? pool : null;
       dip(b);
-      if (!hit && !ceiling && b.y > ground + 0.2) { if (b.y < -20) end(); continue; }
+      if (!hit && !ceiling && b.y > ground + 0.2) { if (b.y < -20 || (light && w.beyond(b.x, b.y, b.z))) end(); continue; }
       if (dry) { down = { x: b.x, y: b.y, z: b.z, t }; end(); continue; }
       if (ceiling && !hit && b.y < spot.c + 1.3 /* not into the side of it */ && (b.kind === 'roller' || b.kind === 'mound' || b.kind === 'warp')) { b.y = spot.c - 0.3; b.vy = Math.min(0, -b.vy * 0.3); b.vx *= 0.7; b.vz *= 0.7; continue; }      // these come down again and work on the floor
       if (odd(b, end, hit, ground, pool)) continue;
@@ -968,7 +970,7 @@ export function think(w, id, skill = 1, tries = 0, r = Math.random) {
     }
   } else {
     /** The best way to land something right there: several angles, each time closer. */
-    const search = (who, what) => { foe = who; arm = what; best = null; for (const pitch of arm.kind === 'rocket' ? [0.15, 0.35, 0.6] : [0.75, 1, 0.5, 1.2, 0.28]) {
+    const search = (who, what) => { foe = who; arm = what; best = null; if (arm.kind === 'rocket') { const up = Math.atan2((foe.y ?? w.at(foe.x, foe.z)) - me.y - 0.6, Math.max(1, far(foe))); for (let n = -4; n < 8; n++) { keep(aim(to(foe), up + n * 0.015, 1, arm)); if (best && best.miss < 1) break; } return best; }      /* straight at them, or not at all */ for (const pitch of [0.75, 1, 0.5, 1.2, 0.28]) {
       let yaw = to(foe), power = 0.5, step = 0.25; const want = far(foe);
       for (let n = 0; n < 13; n++) { const a = aim(yaw, pitch, power, arm); if (!a) break; keep(a); if (best && best.miss < 1) break; if (far(a) > 4) { const turn = to(foe) - to(a); yaw += Math.atan2(Math.sin(turn), Math.cos(turn)); } power = Math.max(0, Math.min(1, power + (far(a) < want ? step : -step))); step *= 0.62; }
       if (best && best.miss < 2) break; } return best; }, hits = (a, what) => a && a.miss < wide(what) * 0.75;
