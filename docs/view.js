@@ -1,11 +1,12 @@
 // Draws the island, the sea, the cannons and the explosions, and shows the list of events the host sends (see sim.js).
 import * as T from './lib/three.js?h=865732442';
-import { Shots } from './shots.js?v=2701020233';
-import { Built, mast as rig } from './built.js?v=2701020233';
-import { laid } from './isle.js?v=2701020233';
-import { War } from './war.js?v=2701020233';
-import { N, SIZE, CELL, HALF, color, sides, BED, seat, points, muzzle, lowest, rng, INSTANT, weapon, kill, KILL_S, QUICK, REAL_TWISTER, sandstorm } from './sim.js?v=2701020233';
-import { play as sound } from './sound.js?v=2701020233';
+import { Shots } from './shots.js?v=2701020241';
+import { Built, mast as rig } from './built.js?v=2701020241';
+import { laid } from './isle.js?v=2701020241';
+import { War } from './war.js?v=2701020241';
+import { Lava } from './lava.js?v=2701020241';
+import { N, SIZE, CELL, HALF, color, sides, BED, seat, points, muzzle, lowest, rng, INSTANT, weapon, kill, KILL_S, QUICK, REAL_TWISTER, sandstorm } from './sim.js?v=2701020241';
+import { play as sound } from './sound.js?v=2701020241';
 
 // The three kinds of weather: the sky from top to horizon, the three layers of a cloud, the haze, the light, and the sea (shallow, deep).
 const LOOKS = {
@@ -60,7 +61,7 @@ export class View {
     this.scene.add(this.air = new T.HemisphereLight(0xdcecff, 0x6f7f52, 1.7));
     const sun = this.sun = new T.DirectionalLight(0xfff0d0, 2.6); sun.position.set(60, 85, 35); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048);
     Object.assign(sun.shadow.camera, { left: -72, right: 72, top: 72, bottom: -72, near: 10, far: 230 }); sun.shadow.bias = -0.0006; sun.shadow.normalBias = 0.5; this.scene.add(sun);
-    this.#sky(); this.#sea(); this.#puffs(); this.#life(); this.weather('day'); this.fit(); addEventListener('resize', () => this.fit());
+    this.#sky(); this.#sea(); this.molten = new Lava(this); this.#puffs(); this.#life(); this.weather('day'); this.fit(); addEventListener('resize', () => this.fit());
   }
   fit() { const w = innerWidth, h = this.high = this.canvas.clientHeight || innerHeight; this.gl.setPixelRatio(this.sharp); this.gl.setSize(w, h, false); this.cam.aspect = w / h; this.wide = w < h ? 72 : 55; this.cam.fov = this.wide * this.zoom; this.cam.updateProjectionMatrix(); }
   #sky() {
@@ -153,7 +154,6 @@ export class View {
     if (this.now === 'storm') {
       if (this.time > this.nextFlash) { this.nextFlash = this.time + 7 + Math.random() * 12; this.flash = 1; if (this.w && this.w.players.length) sound.thunder(); } this.flash = Math.max(0, this.flash - dt * 2.2); this.air.intensity = LOOKS.storm.all + this.flash * 2.4; this.sky.material.color.setScalar(1 + this.flash * 0.9);
     } else this.sky.material.color.setScalar(1);
-    if (this.hot) { this.hot.position.y = mix(this.hot.position.y, this.w.lava.y - 0.1, Math.min(1, dt * 1.5)); if (this.moat) this.moat.position.y = Math.max(0, this.hot.position.y + 0.1 - this.w.lava.y); this.hot.material[1].color.setRGB(1, 0.26 + 0.09 * Math.sin(this.time * 1.7), 0.03); { const s = 0.92 + 0.08 * Math.sin(this.time * 1.7); this.hot.material[0].color.setRGB(s, s, s); this.magma.offset.y = this.time * 0.012 % 1; } if (Math.random() < dt * 5) { const q = Math.random() * 6.28, d = Math.random() * 7; this.bit(this.w.lava.x + Math.sin(q) * d, this.w.lava.y + 0.3, this.w.lava.z + Math.cos(q) * d, { c: '#ffb52e', c2: '#5a4848', a: 0.5, b: 2.6, life: 2.6, vx: 0.5, vy: 3.5 + Math.random() * 2, vz: 0 }); } }
   }
   #sea() {
     this.deep = new T.DataTexture(new Float32Array(N * N), N, N, T.RedFormat, T.FloatType); this.deep.minFilter = this.deep.magFilter = T.NearestFilter;
@@ -210,15 +210,7 @@ export class View {
       const w1 = Math.min(PART, N - 1 - x), h1 = Math.min(PART, N - 1 - z), list = new Uint32Array(w1 * h1 * 6); let q = 0; for (let j = z; j < z + h1; j++) for (let i = x; i < x + w1; i++) { const a = j * N + i, b = a + N; list[q++] = a; list[q++] = b; list[q++] = a + 1; list[q++] = b; list[q++] = b + 1; list[q++] = a + 1; }
       const g = new T.BufferGeometry(); for (const name of ['position', 'normal', 'color', 'uv']) g.setAttribute(name, geo.attributes[name]); g.setIndex(new T.BufferAttribute(list, 1)); g.boundingSphere = { center: V((x + w1 / 2) * CELL - SIZE / 2, 18, (z + h1 / 2) * CELL - SIZE / 2), radius: Math.hypot(PART * CELL * 0.71, 55) }; const m = new T.Mesh(g, skinOf); m.receiveShadow = m.castShadow = true; this.land.add(m);
     }
-    for (const p of w.players) this.#clear(p.x, p.z); this.#palms(); this.weather(w.map === 'glitch' || w.mask ? 'glitch' : w.sky); this.#falls(); this.#span(w); this.bottom.color.set(w.map === 'frost' ? 0x8fa3b5 : 0xedc778); this.hot = this.flow = this.sheet = this.lid = this.moat = null; if (w.lava) { this.hot = new T.Mesh(new T.CylinderGeometry(w.lava.r, w.lava.r, 24, 48, 1).translate(0, -11.9, 0), [new T.MeshBasicMaterial({ map: this.magma ||= this.#magma() }), new T.MeshBasicMaterial({ color: 0xff5a10 })]);      /* all the way down, so it is full of lava where the mountain is broken open */ this.hot.position.set(w.lava.x, w.lava.y - 0.1, w.lava.z); this.stage.add(this.hot); } for (const p of w.players) this.#cannon(p); this.chests = []; this.stage.position.y = 0; this.swell = 0; this.veil = w.blizzard ? 1 : 0; this.#extras(); this.ground(); this.setChests();
-  }
-  /** The side of the lava: bright veins that run down between darker, cooler crust. It repeats in both directions. */
-  #magma() {
-    const t = new T.CanvasTexture(paint(512, 256, (g, W, H) => {
-      const q = rng(12); g.fillStyle = '#f2500c'; g.fillRect(0, 0, W, H); const blob = (x, y, a, b, c) => { for (const o of [-W, 0, W]) for (const p of [-H, 0, H]) { g.fillStyle = c; g.beginPath(); g.ellipse(x + o, y + p, a, b, 0, 0, 7); g.fill(); } };
-      for (let i = 0; i < 70; i++) blob(q() * W, q() * H, 8 + q() * 26, 14 + q() * 46, `rgba(${150 + q() * 50 | 0},${22 + q() * 20 | 0},6,.5)`); for (let i = 0; i < 46; i++) blob(q() * W, q() * H, 4 + q() * 13, 6 + q() * 22, `rgba(${62 + q() * 40 | 0},14,10,.75)`);
-      for (let i = 0; i < 60; i++) { let x = q() * W, y = q() * H; const n = 5 + q() * 9, c = q() < 0.5 ? 'rgba(255,196,60,.85)' : 'rgba(255,140,24,.8)'; for (let j = 0; j < n; j++) { blob(x, y, 2 + q() * 3.5, 7, c); y += 9; x += (q() - 0.5) * 7; } }
-    })); t.wrapS = t.wrapT = T.RepeatWrapping; t.repeat.set(4, 2); t.colorSpace = T.SRGBColorSpace; t.anisotropy = 4; return t;
+    for (const p of w.players) this.#clear(p.x, p.z); this.#palms(); this.weather(w.map === 'glitch' || w.mask ? 'glitch' : w.sky); this.#falls(); this.#span(w); this.bottom.color.set(w.map === 'frost' ? 0x8fa3b5 : 0xedc778); this.lid = null; for (const p of w.players) this.#cannon(p); this.chests = []; this.stage.position.y = 0; this.swell = 0; this.veil = w.blizzard ? 1 : 0; this.#extras(); this.molten.open(w); this.ground(); this.setChests();
   }
   /** The Glitch: which water is the sea or joined to it. That has the grid on it, all other water looks like water. When the ground between them breaks, the grid runs in from there. */
   #ocean() {
@@ -299,7 +291,7 @@ export class View {
   /** The walls and boards the laser has cut, in one go. */
   #chip() { const q = this.chips; this.chips = null; this.chipped = performance.now(); if (q && this.built) this.built.set({ x: (q.x0 + q.x1) / 2, z: (q.z0 + q.z1) / 2, r: Math.hypot(q.x1 - q.x0, q.z1 - q.z0) / 2 }); }
   /** What goes over the whole map after a change. While the Terrain Laser burns it waits, for a second at most. */
-  rest() { const w = this.w; if (this.chips) this.#chip(); this.owed = false; this.rested = performance.now(); this.deep.image.data.set(w.h); this.deep.needsUpdate = true; if (w.parts) this.#ocean(); this.#pools(); this.setPalms(); this.setKegs(); this.mapOld = true; this.setChests(); this.shots.rods(); }
+  rest() { const w = this.w; if (this.chips) this.#chip(); this.owed = false; this.rested = performance.now(); this.deep.image.data.set(w.h); this.deep.needsUpdate = true; if (w.parts) this.#ocean(); this.molten.sync(); this.setPalms(); this.setKegs(); this.mapOld = true; this.setChests(); this.shots.rods(); }
   /** The mountain over the cave: its top, its under side, and the edge where it ends in the open. Made anew when a change touches it. */
   #roof(e) {
     const w = this.w; if (!w.den) return; const { N, HALF, h, roof, over, den } = w; if (e && Math.hypot(e.x - den.x, e.z - den.z) > 90) return;
@@ -450,7 +442,7 @@ export class View {
     else if (e.k === 'edit' && e.e.k === 'gust') {      // trees fly to where they stand now
       const was = w.palms.map(p => p.up && [p.x, w.at(p.x, p.z), p.z]); w.edit(e.e); w.palms.forEach((p, i) => { delete p.to; if (e.e.in) { if (was[i] && !p.up) { p.fly = was[i]; p.to = [e.e.x, e.e.y + 5, e.e.z]; p.late = Math.hypot(was[i][0] - e.e.x, was[i][2] - e.e.z) / 32; } } else if (was[i] && (p.x !== was[i][0] || p.z !== was[i][2])) { p.fly = was[i]; p.late = Math.hypot(was[i][0] - e.e.x, was[i][2] - e.e.z) / 70; } }); this.flying = 0; this.mapOld = true; if (this.war && e.e.in) this.war.blast(e.e.x, e.e.y, e.e.z, e.e.r); else if (this.war) for (const d of [12, 26, 40]) this.war.blast(e.e.x + e.e.dx * d, w.at(e.e.x + e.e.dx * d, e.e.z + e.e.dz * d), e.e.z + e.e.dz * d, d * 0.5); }
     else if (e.k === 'edit') { if (e.e.k === 'rod') { w.edit(e.e); this.shots.rods(); return; } const old = (e.e.k === 'column' || e.e.k === 'wall' || e.e.k === 'cone') && w.h.slice(), was = old && w.players.map(p => w.at(p.x, p.z, p.y)); if (e.e.k === 'tide') { w.edit(e.e); for (const q of w.players) { q.y += e.e.d; const a = this.cannons.get(q.id); a.y += e.e.d; } this.ground(); this.swell = -e.e.d; this.stage.position.y = this.swell; this.run.told(e, p); return; }
-      const dry = e.e.k === 'hole' && w.at(e.e.x, e.e.z) > 0; w.edit(e.e); if (this.war) this.war.dug(e.e); if (e.e.k === 'clear') { this.run.told(e, p); return; } const wide = w.fell.length ? { ...e.e, r: Math.max(e.e.r, ...w.fell.map(f => Math.hypot(f.x - e.e.x, f.z - e.e.z) + 1)) } : e.e; const cut = w.fell.filter(f => f.way > 0.3), now = cut.map(f => w.h[f.k]); cut.forEach(f => { w.h[f.k] = f.from; }); const laser = this.cutting; this.cutting = laser || !!e.e.s; this.ground(wide); this.cutting = laser; if (!laser && e.e.s && this.owed && performance.now() - this.rested > 1000) this.rest(); cut.forEach((f, i) => { w.h[f.k] = now[i]; }); if (cut.length) this.#topple(cut, wide); else if (w.fell.length > 2) this.#crash(w.fell); if ((e.e.k === 'rock' || e.e.k === 'lava') && this.flow) this.flow.cool = 0;
+      const dry = e.e.k === 'hole' && w.at(e.e.x, e.e.z) > 0; w.edit(e.e); if (e.e.k === 'pour') this.molten.end(); if (this.war) this.war.dug(e.e); if (e.e.k === 'clear') { this.run.told(e, p); return; } const wide = w.fell.length ? { ...e.e, r: Math.max(e.e.r, ...w.fell.map(f => Math.hypot(f.x - e.e.x, f.z - e.e.z) + 1)) } : e.e; const cut = w.fell.filter(f => f.way > 0.3), now = cut.map(f => w.h[f.k]); cut.forEach(f => { w.h[f.k] = f.from; }); const laser = this.cutting; this.cutting = laser || !!e.e.s; this.ground(wide); this.cutting = laser; if (!laser && e.e.s && this.owed && performance.now() - this.rested > 1000) this.rest(); cut.forEach((f, i) => { w.h[f.k] = now[i]; }); if (cut.length) this.#topple(cut, wide); else if (w.fell.length > 2) this.#crash(w.fell);
       if (dry && w.at(e.e.x, e.e.z) < 0) { this.ripple(e.e.x, e.e.z); for (let i = 0; i < 16; i++) { const a = i * 0.39, r = e.e.r * 0.8; this.bit(e.e.x + Math.sin(a) * r, 0.2, e.e.z + Math.cos(a) * r, { c: i % 2 ? '#eafcff' : '#8fdcf0', a: 0.5, b: 1.1, life: 0.9, g: 9, vx: -Math.sin(a) * 4, vy: 3 + Math.random() * 2, vz: -Math.cos(a) * 4 }); } }      // the sea rushes in
       if (old) { sound.rumble(); this.rise = { f: 0, at: e.e, spots: [], gain: w.players.map((p, i) => w.at(p.x, p.z, p.y) - was[i]) }; for (let k = 0; k < old.length; k++) if (old[k] !== w.h[k]) this.rise.spots.push([k, old[k]]); this.#grow(0); } }
     else if (e.k === 'tide') { sound.rumble(); sound.splash(); }
@@ -506,7 +498,7 @@ export class View {
     // A phone that cannot keep up gets a less sharp picture, then no shadows.
     this.slow = raw > 0.03 && raw < 0.5 ? this.slow + 1 : Math.max(0, this.slow - 2); if (this.slow > 60) { this.slow = 0; if (this.sharp > 1) { this.sharp = Math.max(1, this.sharp - 0.4); this.fit(); } else if (this.sun.castShadow) this.sun.castShadow = false; }
     this.shots.frame(Math.min(raw, 0.25) * pace, raw); if (this.flying != null && this.w) { this.flying += dt; if (this.flying > 2.2) { this.flying = null; for (const p of this.w.palms) delete p.fly; } this.setPalms(); } this.#slide(dt); if (this.war) this.war.step(dt); this.#storm(dt); if (this.swell) { const v = 0.62 * dt * (1 + 0.5 * Math.sin(this.time * 2)); this.swell = Math.abs(this.swell) <= v ? 0 : this.swell - Math.sign(this.swell) * v; this.stage.position.y = this.swell; } { const d = (this.w ? this.w.sunk : 0) - this.swell; this.bed.position.y = -d; this.water.material.uniforms.floor_.value = d - BED; }      /* on High Tide the bottom of the sea sinks with the land */ if (this.funnel) this.#whirl(dt);
-    if (this.rise) this.#grow(Math.min(raw, 0.25)); if (this.flow) this.#flowing(Math.min(raw, 0.25) * pace); if (this.sheet) this.#glow(dt); if (this.w && this.w.parts && this.mere && this.mere.live.length) this.#seep(dt);
+    if (this.rise) this.#grow(Math.min(raw, 0.25)); if (this.w) this.molten.frame(dt, Math.min(raw, 0.25) * pace); if (this.w && this.w.parts && this.mere && this.mere.live.length) this.#seep(dt);
     if (this.w) for (const p of this.w.players) {
       const c = this.cannons.get(p.id); if (c.toYaw != null) { c.yaw = turnTo(c.yaw, c.toYaw, Math.min(1, dt * 14)); c.pitch = mix(c.pitch, c.toPitch, Math.min(1, dt * 14)); }
       if (c.goal) { const k = Math.min(1, dt * 11); c.x = mix(c.x, c.goal.x, k); c.z = mix(c.z, c.goal.z, k); if (Math.hypot(c.x - c.goal.x, c.z - c.goal.z) < 0.004) { c.x = c.goal.x; c.z = c.goal.z; c.goal = null; } }
@@ -520,41 +512,9 @@ export class View {
     this.#alive(dt); this.#camera(Math.min(raw, pace < 1 ? 0.25 : 0.05)); this.#near(); this.water.material.uniforms.time.value = this.time; if (this.code && this.code.visible) { this.code.material.uniforms.time.value = this.time; this.code.position.copy(this.cam.position); } this.water.material.uniforms.eye.value.copy(this.cam.position); this.sky.position.copy(this.cam.position); this.gl.render(this.scene, this.cam);
     if (this.snap && this.time >= this.snap.at) { const { wide, tell } = this.snap, from = this.gl.domElement, c = document.createElement('canvas'); this.snap = null; try { c.width = wide; c.height = Math.round(wide * from.height / from.width); c.getContext('2d').drawImage(from, 0, 0, c.width, c.height); tell(c.toDataURL('image/jpeg', 0.55)); } catch (e) {} }
   }
-  /** The lava runs down: one soft drop on each spot, all of them drawn at once. */
-  #pour(e) { const { N, HALF } = this.w;      // (the map's own, as they differ in size)
-    this.#dry(); const n = e.c.length, m = new T.InstancedMesh(new T.SphereGeometry(1, 8, 5), new T.MeshBasicMaterial({ color: 0xff5a10 }), n); m.frustumCulled = false; m.count = 0; this.stage.add(m); this.flow = { m, c: e.c, s: e.s, t: 0, cool: null };
-    const k = e.c[Math.floor(n * 0.6)]; this.seen = V((k % N) * CELL - HALF, Math.max(0.5, this.w.h[k]), Math.floor(k / N) * CELL - HALF); if (this.w.lava) { const x = this.w.lava.x - this.seen.x, z = this.w.lava.z - this.seen.z, l = Math.hypot(x, z); if (l > 3) this.way = [x / l, z / l]; }      /* watched from where it runs to */ this.shake = Math.max(this.shake, 0.6); sound.rumble(); sound.sizzle();
-  }
-  /** The lava that lies on the ground: one thin sheet over its spots, whose edges go under the earth. */
-  #pools() { const { N, HALF } = this.w;
-    const w = this.w, h = w.h, m = w.molten; if (this.sheet) { this.stage.remove(this.sheet); this.sheet.geometry.dispose(); this.sheet.material.dispose(); this.sheet = null; } this.embers = []; this.vents = []; this.#fill(); if (!w.burning) return;
-    const p = [], c = [], put = k => { const i = k % N, j = (k - i) / N, q = Math.sin(i * 12.99 + j * 78.23) * 43758.5, v = q - Math.floor(q); p.push(i * CELL - HALF, m[k] ? h[k] + 0.22 : Math.max(h[k] - 0.2, -0.25), j * CELL - HALF); if (v < 0.16) c.push(0.42, 0.04, 0.01); else c.push(1, 0.1 + v * 0.3, 0.01); };
-    for (let j = 0; j < N - 1; j++) for (let i = 0; i < N - 1; i++) { const k = j * N + i; if (m[k]) { this.embers.push(k); if (j && i && (h[k + 1] < 0 || h[k - 1] < 0 || h[k + N] < 0 || h[k - N] < 0)) this.vents.push(k); } if (m[k] || m[k + 1] || m[k + N] || m[k + N + 1]) for (const q of [k, k + N, k + 1, k + 1, k + N, k + N + 1]) put(q); }
-    const g = new T.BufferGeometry(); g.setAttribute('position', new T.BufferAttribute(new Float32Array(p), 3)); g.setAttribute('color', new T.BufferAttribute(new Float32Array(c), 3));
-    this.sheet = new T.Mesh(g, new T.MeshBasicMaterial({ vertexColors: true, side: T.DoubleSide })); this.sheet.frustumCulled = false; this.stage.add(this.sheet);
-  }
-  /** The lava that stands in what was dug out beside the shaft. */
-  #fill() {
-    const w = this.w, { N, HALF, h } = w; if (this.moat) { this.stage.remove(this.moat); this.moat.geometry.dispose(); this.moat = null; } if (!w.lava) return; const full = w.brim(), p = []; if (!full.size) return;
-    const near = new Set(); for (const k of full.keys()) for (const o of [0, -1, -N, -N - 1]) near.add(k + o);
-    for (const k of near) { const all = [k, k + N, k + 1, k + N + 1], y = Math.max(...all.map(n => full.get(n) ?? -9)) - 0.1; for (const n of [all[0], all[1], all[2], all[2], all[1], all[3]]) p.push((n % N) * CELL - HALF, full.has(n) ? full.get(n) - 0.1 : Math.min(y, h[n] < y ? y : h[n] - 0.05), Math.floor(n / N) * CELL - HALF); }
-    const g = new T.BufferGeometry(); g.setAttribute('position', new T.BufferAttribute(new Float32Array(p), 3)); this.moat = new T.Mesh(g, this.hot.material[1]); this.moat.frustumCulled = false; this.stage.add(this.moat);
-  }
-  /** Where lava meets water. */
-  #steam(k, small) { const { N, HALF, h } = this.w; this.bit((k % N) * CELL - HALF + Math.random() - 0.5, Math.max(0, h[k]) + 0.4, Math.floor(k / N) * CELL - HALF + Math.random() - 0.5, { c: '#ffffff', c2: '#c9d2d8', a: small ? 0.6 : 0.9, b: small ? 2.6 : 4.4, life: small ? 2.2 : 2.6, vx: Math.random() - 0.3, vy: small ? 1.6 : 3.4, vz: Math.random() - 0.5 }); }
-  #glow(dt) { const { N, HALF } = this.w;
-    if (this.vents.length && Math.random() < dt * Math.min(9, this.vents.length * 0.5)) this.#steam(this.vents[Math.floor(Math.random() * this.vents.length)], 1);
-    const s = 0.9 + 0.1 * Math.sin(this.time * 2.2); this.sheet.material.color.setRGB(s, s, s);
-    if (this.embers.length && Math.random() < dt * 4) { const k = this.embers[Math.floor(Math.random() * this.embers.length)]; this.bit((k % N) * CELL - HALF, this.w.h[k] + 0.4, Math.floor(k / N) * CELL - HALF, { c: '#ffb52e', c2: '#5a4848', a: 0.3, b: 1.5, life: 1.6, vx: 0.3, vy: 2 }); }
-  }
-  #dry() { const f = this.flow; if (!f) return; this.stage.remove(f.m); f.m.geometry.dispose(); f.m.material.dispose(); f.m.dispose(); this.flow = null; }
-  #flowing(dt) {
-    const { N, HALF } = this.w, f = this.flow, h = this.w.h, o = this.drop ||= new T.Object3D(); f.t += dt; if (f.cool != null) { f.t = Math.max(f.t, 9); f.cool += dt / 1.5; if (f.cool >= 1) return this.#dry(); } else if (f.t > 12) return this.#dry();
-    const cool = f.cool || 0; let n = 0; while (n < f.c.length && f.s[n] / 100 <= f.t) n++; f.m.count = n;
-    for (let i = 0; i < n; i++) { const k = f.c[i], big = Math.min(1, 0.2 + (f.t - f.s[i] / 100) * 3); o.position.set((k % N) * CELL - HALF, Math.max(h[k], -0.1) + 0.1 - 0.6 * cool, Math.floor(k / N) * CELL - HALF); o.scale.set(big, 0.45 * big, big); o.updateMatrix(); f.m.setMatrixAt(i, o.matrix); } f.m.instanceMatrix.needsUpdate = true;
-    f.m.material.color.setRGB(1, 0.26 + 0.08 * Math.sin(this.time * 5), 0.03);
-    if (n && f.cool == null) for (let i = 0; i < 3; i++) { const k = f.c[Math.floor(Math.random() * n)]; if (h[k] < 0.1 && Math.random() < dt * 26) this.#steam(k); } if (n && f.cool == null && f.t > (f.hiss || 0) && h[f.c[n - 1]] < 0) { f.hiss = f.t + 0.6; sound.hiss(); }
-    if (n && f.cool == null && Math.random() < dt * 30) { const k = f.c[Math.max(0, n - 1 - Math.floor(Math.random() * 40))], sea = h[k] < 0; this.bit((k % N) * CELL - HALF, Math.max(0, h[k]) + 0.6, Math.floor(k / N) * CELL - HALF, sea ? { c: '#ffffff', a: 0.8, b: 3.4, life: 1.5, vy: 3 } : { c: '#ffb52e', c2: '#5a4848', a: 0.5, b: 2, life: 1.2, vy: 2.5 }); }
+  /** The lava runs: watched from where it comes from, to where it goes. */
+  #pour(e) {
+    this.molten.pour(e); this.seen = V(e.x, e.y, e.z); const l = this.w.lava; if (l) { const x = l.x - e.x, z = l.z - e.z, d = Math.hypot(x, z); if (d > 3) this.way = [x / d, z / d]; } this.shake = Math.max(this.shake, 0.6); sound.rumble(); sound.sizzle();
   }
   /** A tower comes up out of the ground instead of just being there. Only the picture: the rules have it at full height at once. */
   #grow(dt) {
@@ -613,7 +573,7 @@ export class View {
   /** The little map: north is up. [mine]: whose turn it is, shown with the way the barrel points. */
   drawMap(canvas, mine) {
     const w = this.w; if (!w) return; const { N, SIZE, HALF, parts } = w, g = canvas.getContext('2d'), S = canvas.width, at = v => (v + HALF) / SIZE * S;
-    if (this.mapOld || !this.mapPic) { this.mapOld = false; const M = (N - 1) / 2; this.mapPic = paint(M, M, g => { const d = g.createImageData(M, M); for (let j = 0; j < M; j++) for (let i = 0; i < M; i++) { const n = j * 2 * N + i * 2, own = parts && parts[w.from[n]], map = own ? own.map : w.map, desert = map === 'desert', frost = map === 'frost', odd = ODD.has(map), X = i * 2 * CELL - HALF - (own ? own.x : 0), Z = j * 2 * CELL - HALF - (own ? own.z : 0), y = w.roof && w.roof[n] ? w.over[n] : w.h[n], k = (j * M + i) * 4, s = Math.floor(clamp(y, 0, 14) / 2) * 7; const lava = w.lava && y < w.lava.y && ((i * 2 * CELL - HALF - w.lava.x) ** 2 + (j * 2 * CELL - HALF - w.lava.z) ** 2) < w.lava.r ** 2 || (w.lava && w.brim().has(n)), c = lava || (y > 0 && w.molten[Math.floor(j * 2) * N + Math.floor(i * 2)]) ? [255, 98, 24] : w.ash[Math.floor(j * 2) * N + Math.floor(i * 2)] > 0.5 && y > 0 ? [62, 54, 58] : y < -1.5 ? [38, 116, 176] : y < 0 ? [72, 170, 200] : odd ? (w.stuff && w.stuff[n] ? w.stuff[n] === 1 ? [188, 182, 176] : [134, 88, 50] : map === 'isle' ? (c => c ? c.map(v => v * 255) : y < 1.4 ? [150, 130, 104] : [82 + s, 132 + s, 58 + s * 0.6])(LAID[laid(X, Z)]) : map === 'twister' ? [70 + s, 118 + s, 84 + s] : map === 'fort' ? y > 11 ? [Math.min(178, 96 + y * 2), Math.min(168, 88 + y * 2), Math.min(156, 78 + y * 2)] : [96 + s, 142 + s, 72 + s * 0.6] : map === 'tide' ? y + w.sunk > 4.6 ? [104, 160, 70] : y + w.sunk > 3.2 ? [238, 212, 146] : [212, 184, 126] : [226 + s * 0.3, 206, 152]) : frost ? w.ice[Math.floor(j * 2) * N + Math.floor(i * 2)] ? [140, 205, 236] : y < 1.3 ? [150, 160, 175] : y > 30 ? [255, 255, 255] : y > 12 ? [176, 188, 208] : [214 + s, 226 + s, 240] : y < 1.3 ? [240, 214, 150] : desert ? Math.hypot(X, Z) < 26 ? [104, 160, 62] : y > 9.5 ? [196, 120, 76] : [238 - s * 0.5, 196 - s, 118 - s] : [70 + s, 140 + s, 60 + s * 0.6]; d.data.set(own && !lava ? y < 0 ? [3, y < -1.5 ? 22 : 54, y < -1.5 ? 12 : 30, 255] : [c[0] * 0.62, c[1] * 0.8 + 18, c[2] * 0.6, 255] : [...c, 255], k); } g.putImageData(d, 0, 0); }); }
+    if (this.mapOld || !this.mapPic) { this.mapOld = false; const M = (N - 1) / 2; this.mapPic = paint(M, M, g => { const d = g.createImageData(M, M); for (let j = 0; j < M; j++) for (let i = 0; i < M; i++) { const n = j * 2 * N + i * 2, own = parts && parts[w.from[n]], map = own ? own.map : w.map, desert = map === 'desert', frost = map === 'frost', odd = ODD.has(map), X = i * 2 * CELL - HALF - (own ? own.x : 0), Z = j * 2 * CELL - HALF - (own ? own.z : 0), y = w.roof && w.roof[n] ? w.over[n] : w.h[n], k = (j * M + i) * 4, s = Math.floor(clamp(y, 0, 14) / 2) * 7; const c = w.melt[n] > 0.03 && !(w.roof && w.roof[n]) ? [255, 98, 24] : w.ash[Math.floor(j * 2) * N + Math.floor(i * 2)] > 0.5 && y > 0 ? [62, 54, 58] : y < -1.5 ? [38, 116, 176] : y < 0 ? [72, 170, 200] : odd ? (w.stuff && w.stuff[n] ? w.stuff[n] === 1 ? [188, 182, 176] : [134, 88, 50] : map === 'isle' ? (c => c ? c.map(v => v * 255) : y < 1.4 ? [150, 130, 104] : [82 + s, 132 + s, 58 + s * 0.6])(LAID[laid(X, Z)]) : map === 'twister' ? [70 + s, 118 + s, 84 + s] : map === 'fort' ? y > 11 ? [Math.min(178, 96 + y * 2), Math.min(168, 88 + y * 2), Math.min(156, 78 + y * 2)] : [96 + s, 142 + s, 72 + s * 0.6] : map === 'tide' ? y + w.sunk > 4.6 ? [104, 160, 70] : y + w.sunk > 3.2 ? [238, 212, 146] : [212, 184, 126] : [226 + s * 0.3, 206, 152]) : frost ? w.ice[Math.floor(j * 2) * N + Math.floor(i * 2)] ? [140, 205, 236] : y < 1.3 ? [150, 160, 175] : y > 30 ? [255, 255, 255] : y > 12 ? [176, 188, 208] : [214 + s, 226 + s, 240] : y < 1.3 ? [240, 214, 150] : desert ? Math.hypot(X, Z) < 26 ? [104, 160, 62] : y > 9.5 ? [196, 120, 76] : [238 - s * 0.5, 196 - s, 118 - s] : [70 + s, 140 + s, 60 + s * 0.6]; d.data.set(own && !lava ? y < 0 ? [3, y < -1.5 ? 22 : 54, y < -1.5 ? 12 : 30, 255] : [c[0] * 0.62, c[1] * 0.8 + 18, c[2] * 0.6, 255] : [...c, 255], k); } g.putImageData(d, 0, 0); }); }
     g.imageSmoothingEnabled = true; g.drawImage(this.mapPic, 0, 0, S, S); g.lineCap = 'round';
     if (w.twist && REAL_TWISTER) {      // the wind: arrows that go round with it, longer where it blows harder
       for (const [R, n] of [[34, 4], [78, 7], [126, 10]]) for (let i = 0; i < n; i++) { const a = i / n * 6.283 + this.time * 9 / R, X = w.twist.x + Math.cos(a) * R, Z = w.twist.z + Math.sin(a) * R, v = w.windAt(X, Z), f = Math.hypot(v.x, v.z), l = S * (0.035 + Math.min(0.11, f * 0.011)), ux = v.x / f, uz = v.z / f, x = at(X) + ux * l / 2, z = at(Z) + uz * l / 2, q = S * 0.028; if (!f) continue; for (const [c, b] of [['#1b2136', 0.034], ['#fff', 0.015]]) { g.strokeStyle = c; g.lineWidth = S * b; g.beginPath(); g.moveTo(x - ux * l, z - uz * l); g.lineTo(x, z); g.moveTo(x - (ux - uz * 0.8) * q, z - (uz + ux * 0.8) * q); g.lineTo(x, z); g.lineTo(x - (ux + uz * 0.8) * q, z - (uz - ux * 0.8) * q); g.stroke(); } }
