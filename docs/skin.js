@@ -2,7 +2,7 @@
 // the page asks for, but not a picture (a canvas). So in that browser alone, every element with such colors gets a canvas behind its words, painted with the very colors its
 // style asks for (cx: a canvas; px, pxb, pxt, pxh ...: what is hidden of the element itself). It follows by itself: whatever changes on the page is looked at again before the
 // next picture of the screen. What it cannot see are ::before and ::after, so nothing with a color of its own that matters is made with those.
-import { note } from './diag.js?v=2701020547';
+import { note } from './diag.js?v=2701020552';
 const $ = id => document.getElementById(id);
 const skin = { on: /SamsungBrowser/.test(navigator.userAgent), of: new WeakMap(), live: new Set(), ro: null, mo: null, timer: 0, pics: new Map(), drawn: new Map(), icons: new WeakMap(), edges: new WeakMap(), flames: new Set(), again: () => {} };
 const skinNot = 'canvas, svg, svg *, video, input, select, option, textarea, script, style, link, br';

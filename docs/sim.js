@@ -1,9 +1,9 @@
 // The rules of the game, with no graphics and no network in them, so they can be tested on their own.
 // The host's device works out every shot here and sends everyone the list of what happened; the others only show it.
-import { isle, laid, HOUSES, PIER, TOWER, TREES, LEVEL } from './isle.js?v=2701020547';
-import { KINDS, vessel, holed, stove, bare, strand } from './adrift.js?v=2701020547';
-import { Flow, momentOf, unpack as lay } from './liquid.js?v=2701020547';
-import { ARC, LAKE, TOP, FOOT as TOE, wall, rocks, land as vale, settle as level, fill } from './dam.js?v=2701020547';
+import { isle, laid, HOUSES, PIER, TOWER, TREES, LEVEL } from './isle.js?v=2701020552';
+import { KINDS, vessel, holed, stove, bare, strand } from './adrift.js?v=2701020552';
+import { Flow, momentOf, unpack as lay } from './liquid.js?v=2701020552';
+import { ARC, LAKE, TOP, FOOT as TOE, wall, rocks, land as vale, settle as level, fill } from './dam.js?v=2701020552';
 /** A small map. Each World has its own N, SIZE and HALF (the squares of the ground stay as big): use those, these are only for a small one. */
 export const N = 161, SIZE = 128, CELL = SIZE / (N - 1), HALF = SIZE / 2;
 /** The wind on The Maelstrom. true: like a real twister, strongest near it, with a pull toward it and arrows on the little map. false: as it was first, the same everywhere. */
@@ -676,7 +676,7 @@ export function path(w, p, yaw, pitch, power, weaponId, secs) {
  *  nature did it. Every screen stops time there for KILL_S seconds, and the host waits that much longer with the next turn. x, y, z: where; missing when it is the cannon itself. */
 export const KILL_S = 2.8;
 /** Fire: what it takes each turn, what one spark of a firework does, how near a flame burns, and how many burning pieces a meteor throws. */
-export const FIRE = 5, FLAMES = 3, EMBERS = 16; const SPARK = 4;
+export const FIRE = 5, FLAMES = 3, EMBERS = 64; const SPARK = 4;
 /** How many times faster a shot goes that no camera follows: the host's switch in Creative Mode. */
 export const QUICK = 3;
 export function kill(o) {
@@ -835,7 +835,7 @@ export function fire(w, id, yaw, pitch, power, weaponId, r = Math.random, dry = 
       end(); if (pool != null) return true; if (hit && hit.id) harm(hit, 999, 'chunk'); blast(x, y, z, arm); const g = w.at(x, z, y); if (g > 0.1 && !w.inside(x, z, y) && Math.abs(x) < w.HALF - 1 && Math.abs(z) < w.HALF - 1) { const f = { x, z, n: 2 }; w.fires.push(f); say('blaze', { f }); for (const p of w.up()) if (!p.lost && !p.fire && w.amid(p)) light(p); } return true; }
     if (b.kind === 'rock') {      // whoever lives through it is on fire, and burning pieces fly all around
       end(); say('impact', { x, y, z, r: arm.blast }); blast(x, y, z, arm, hit); for (const p of near(x, y, z, arm.blast + 1.2)) light(p);
-      const Y = Math.max(y, w.at(x, z, y), 0) + 3, turn = r() * 6.283; for (let i = 0; i < EMBERS; i++) { const a = turn + (i + r() * 0.7) / EMBERS * 6.283, q = 8 + r() * 15, up = 9 + r() * 8; later.push({ at: t + 0.05, b: { kind: 'ember', spark: true, free: 1e9, x: x + Math.sin(a) * 2, y: Y, z: z + Math.cos(a) * 2, vx: Math.sin(a) * q, vy: up, vz: Math.cos(a) * q } }); } return true; }
+      const Y = Math.max(y, w.at(x, z, y), 0) + 3, turn = r() * 6.283; for (let i = 0; i < EMBERS; i++) { const a = turn + (i + r() * 0.7) / EMBERS * 6.283, q = 5 + r() * 18, up = 8 + r() * 9; later.push({ at: t + 0.05, b: { kind: 'ember', spark: true, few: 1, age: 0 /* only ten points a second of these, there are so many */, free: 1e9, x: x + Math.sin(a) * 2, y: Y, z: z + Math.cos(a) * 2, vx: Math.sin(a) * q, vy: up, vz: Math.cos(a) * q } }); } return true; }
     if (b.kind === 'nuke') { end(); say('nuke', { x, y, z }); blast(x, y, z, arm, hit); last = t + 3; return true; }
     return false;
   };
@@ -864,7 +864,7 @@ export function fire(w, id, yaw, pitch, power, weaponId, r = Math.random, dry = 
   for (let n = 0; (balls.length || later.length) && n < 60 * 25; n++) {
     for (const l of later.slice()) if (t >= l.at) { later.splice(later.indexOf(l), 1); if (l.run) { l.run(); continue; } const k = { kind: 'shell', t0: round(t), pts: [], ...l.b }; balls.push(k); tracks.push(k); }
     for (const b of balls.slice()) {
-      if (n % 2 === 0 && !dry) { if (b.spark) b.pts.push(tenth(b.x), tenth(b.y), tenth(b.z)); else b.pts.push(round(b.x), round(b.y), round(b.z)); }
+      if (!dry && (b.few ? b.age++ % 6 === 0 : n % 2 === 0)) { if (b.spark) b.pts.push(tenth(b.x), tenth(b.y), tenth(b.z)); else b.pts.push(round(b.x), round(b.y), round(b.z)); }
       const end = () => { b.pts.push(round(b.x), round(b.y), round(b.z)); b.over = true; balls.splice(balls.indexOf(b), 1); };
       if (!b.held && !(b.free > n) && !b.whirl && !b.dug && w.held(b.x, b.z)) { b.held = true; if (!dry && !b.one /* eight slivers, one howl */) say('held', { x: round(b.x), y: round(b.y), z: round(b.z) }); }
       if (b.dug) {      // a Drill Charge: holds on, then goes straight on through the rock until it is out again, or ten feet in. What comes out is only the charge
@@ -939,7 +939,7 @@ export function fire(w, id, yaw, pitch, power, weaponId, r = Math.random, dry = 
     w.edit(e); say('edit', { e }); settle(); w.chests.forEach((c, i) => { if (w.liquid(c.x, c.z) != null) { w.chests[i] = w.chest(r); say('hide', { i, c: w.chests[i] }); } }); last = t + (raid ? 0.9 : 0.3);
   }
   let fell = 0; for (const p of w.players) if (p.lost) { delete p.lost; if (p.lives > 0) p.down = true; fell = 1; }      // off the map until their own turn
-  for (const b of tracks) ev.push({ t: b.t0, k: 'ball', kind: b.kind, pts: b.pts });
+  for (const b of tracks) ev.push({ t: b.t0, k: 'ball', kind: b.kind, pts: b.pts, ...(b.few ? { rate: 10 } : {}) /* points a second, 30 if it does not say */ });
   ev.sort((a, b) => a.t - b.t);      // (a stable sort: things at the same moment stay in the order they happened)
   return { by: id, w: arm.id, ev, end: round(Math.max(last, ...ev.map(e => e.k === 'ball' ? e.t + e.pts.length / 90 : e.t)) + (INSTANT.has(arm.kind) ? 1.9 : 0.8) + fell) };
 }

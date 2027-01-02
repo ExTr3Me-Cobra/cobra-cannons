@@ -1,15 +1,15 @@
 // Draws the island, the sea, the cannons and the explosions, and shows the list of events the host sends (see sim.js).
-import { Stones } from './stones.js?v=2701020547';
-import { Herd, fuse, free } from './herd.js?v=2701020547';
+import { Stones } from './stones.js?v=2701020552';
+import { Herd, fuse, free } from './herd.js?v=2701020552';
 import * as T from './lib/three.js?h=865732442';
-import { Shots } from './shots.js?v=2701020547';
-import { Built, mast as rig } from './built.js?v=2701020547';
-import { gear } from './adrift.js?v=2701020547';
-import { laid } from './isle.js?v=2701020547';
-import { War } from './war.js?v=2701020547';
-import { Lava } from './lava.js?v=2701020547';
-import { N, SIZE, CELL, HALF, color, sides, BED, seat, points, muzzle, lowest, rng, INSTANT, weapon, kill, KILL_S, QUICK, REAL_TWISTER, sandstorm } from './sim.js?v=2701020547';
-import { play as sound } from './sound.js?v=2701020547';
+import { Shots } from './shots.js?v=2701020552';
+import { Built, mast as rig } from './built.js?v=2701020552';
+import { gear } from './adrift.js?v=2701020552';
+import { laid } from './isle.js?v=2701020552';
+import { War } from './war.js?v=2701020552';
+import { Lava } from './lava.js?v=2701020552';
+import { N, SIZE, CELL, HALF, color, sides, BED, seat, points, muzzle, lowest, rng, INSTANT, weapon, kill, KILL_S, QUICK, REAL_TWISTER, sandstorm } from './sim.js?v=2701020552';
+import { play as sound } from './sound.js?v=2701020552';
 
 // The three kinds of weather: the sky from top to horizon, the three layers of a cloud, the haze, the light, and the sea (shallow, deep).
 const LOOKS = {
@@ -520,8 +520,8 @@ export class View {
     const r = this.run; r.t += dt; while (r.at < r.ev.length && r.ev[r.at].t <= r.t) this.#event(r.ev[r.at++]);
     let lead = null;
     for (const b of this.balls.slice()) {
-      const f = (r.t - b.e.t) * 30, i = Math.floor(f), q = b.e.pts, last = q.length / 3 - 1, a = Math.min(i, last) * 3, c = Math.min(i + 1, last) * 3, k = Math.min(1, f - i); b.m.position.set(mix(q[a], q[c], k), mix(q[a + 1], q[c + 1], k), mix(q[a + 2], q[c + 2], k)); if (f > 0) this.shots.turn(b, f, { x: q[c] - q[a], y: q[c + 1] - q[a + 1], z: q[c + 2] - q[a + 2] }, dt);
-      if (b.trail && (b.puff -= dt) < 0) { b.puff = this.balls.length > 6 ? 0.09 : 0.035; const s = b.m.position, [c, c2, a, z] = b.trail; this.bit(s.x, s.y, s.z, { c, c2, a, b: z, life: 0.7 }); }
+      const f = (r.t - b.e.t) * (b.e.rate || 30), i = Math.floor(f), q = b.e.pts, last = q.length / 3 - 1, a = Math.min(i, last) * 3, c = Math.min(i + 1, last) * 3, k = Math.min(1, f - i); b.m.position.set(mix(q[a], q[c], k), mix(q[a + 1], q[c + 1], k), mix(q[a + 2], q[c + 2], k)); if (f > 0) this.shots.turn(b, f, { x: q[c] - q[a], y: q[c + 1] - q[a + 1], z: q[c + 2] - q[a + 2] }, dt);
+      if (b.trail && (b.puff -= dt) < 0) { b.puff = this.balls.length > 24 ? 0.16 : this.balls.length > 6 ? 0.09 : 0.035; const s = b.m.position, [c, c2, a, z] = b.trail; this.bit(s.x, s.y, s.z, { c, c2, a, b: z, life: 0.7 }); }
       if (f >= last) { this.stage.remove(b.m); this.balls.splice(this.balls.indexOf(b), 1); this.seen = b.m.position.clone(); if (this.pack && piece(b)) this.pack.down.push({ p: this.seen, left: 1 }); } else if (!lead && !FALLS.has(b.e.kind) && !b.e.kind.startsWith('star')) lead = { rod: b.kind === 'rod' || b.kind === 'rock', p: b.m.position, d: V(q[c] - q[a], q[c + 1] - q[a + 1], q[c + 2] - q[a + 2]) };
     }
     this.lead = lead; if (r.t >= r.end) { for (const b of this.balls) this.stage.remove(b.m); this.balls = []; this.run = null; this.lead = this.seen = null; if (r.done) r.done(); }
@@ -534,7 +534,7 @@ export class View {
   #pace(raw) {
     const r = this.run, k = r && r.kill; if (r && r.quick) return QUICK; if (!k || k.f >= 1) return 1;
     if (k.f == null) {
-      if (r.t >= k.at || r.t + raw < k.at) return 1; this.#play(Math.max(0, k.at - r.t)); if (this.run !== r) return 1; const c = this.cannons.get(k.p); if (k.x == null) { k.x = c.x; k.y = c.y + 1; k.z = c.z; } const ball = k.lava ? [k.x, k.y, k.z] : r.ev.filter(e => e.k === 'ball' && e.pts.length > 5).map(e => e.pts.slice(Math.max(0, Math.min(e.pts.length / 3 - 1, Math.round((k.at - e.t) * 30))) * 3).slice(0, 3)).sort((a, b) => Math.hypot(a[0] - k.x, a[2] - k.z) - Math.hypot(b[0] - k.x, b[2] - k.z))[0] || [k.x, k.y, k.z];
+      if (r.t >= k.at || r.t + raw < k.at) return 1; this.#play(Math.max(0, k.at - r.t)); if (this.run !== r) return 1; const c = this.cannons.get(k.p); if (k.x == null) { k.x = c.x; k.y = c.y + 1; k.z = c.z; } const ball = k.lava ? [k.x, k.y, k.z] : r.ev.filter(e => e.k === 'ball' && e.pts.length > 5).map(e => e.pts.slice(Math.max(0, Math.min(e.pts.length / 3 - 1, Math.round((k.at - e.t) * (e.rate || 30)))) * 3).slice(0, 3)).sort((a, b) => Math.hypot(a[0] - k.x, a[2] - k.z) - Math.hypot(b[0] - k.x, b[2] - k.z))[0] || [k.x, k.y, k.z];
       k.mid = V((ball[0] + c.x) / 2, Math.max((ball[1] + c.y + 1) / 2, c.y + 0.8), (ball[2] + c.z) / 2); k.wide = Math.max(7.5, Math.hypot(ball[0] - c.x, ball[2] - c.z) * 1.1 + 5); k.f = 0; k.from = Math.atan2(this.eye.x - k.mid.x, this.eye.z - k.mid.z); k.far = Math.hypot(this.eye.x - k.mid.x, this.eye.z - k.mid.z); k.high = this.eye.y; k.look = this.look.clone(); sound.slowmo(KILL_S);
     }
     k.f = Math.min(1, k.f + Math.min(raw, 0.25) / KILL_S); return 0.035;
