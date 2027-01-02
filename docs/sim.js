@@ -1,9 +1,9 @@
 // The rules of the game, with no graphics and no network in them, so they can be tested on their own.
 // The host's device works out every shot here and sends everyone the list of what happened; the others only show it.
-import { isle, laid, HOUSES, PIER, TOWER, TREES, LEVEL } from './isle.js?v=2701020635';
-import { KINDS, vessel, holed, stove, bare, strand } from './adrift.js?v=2701020635';
-import { Flow, momentOf, unpack as lay } from './liquid.js?v=2701020635';
-import { ARC, LAKE, TOP, FOOT as TOE, wall, rocks, land as vale, settle as level, fill } from './dam.js?v=2701020635';
+import { isle, laid, HOUSES, PIER, TOWER, TREES, LEVEL } from './isle.js?v=2701020642';
+import { KINDS, vessel, holed, stove, bare, strand } from './adrift.js?v=2701020642';
+import { Flow, momentOf, unpack as lay } from './liquid.js?v=2701020642';
+import { ARC, LAKE, TOP, FOOT as TOE, wall, rocks, land as vale, settle as level, fill } from './dam.js?v=2701020642';
 /** A small map. Each World has its own N, SIZE and HALF (the squares of the ground stay as big): use those, these are only for a small one. */
 export const N = 161, SIZE = 128, CELL = SIZE / (N - 1), HALF = SIZE / 2;
 /** The wind on The Maelstrom. true: like a real twister, strongest near it, with a pull toward it and arrows on the little map. false: as it was first, the same everywhere. */
@@ -35,7 +35,7 @@ export const MORE = 0.8;
 export const PILLAR = 2.4, APART = 36;
 /** Blackpowder Fort: what a barrel does when it goes up. */
 /** Seconds from the start of docs/launcher.wav to its loudest sample: a grenade leaves the barrel right then. A new recording has to keep to it. */
-export const THUUMP = 0.16;
+export const THUUMP = 0.12;
 const KEG = { blast: 5.5, hurt: 65, dig: 2 };
 /** What the bombers on No Man's Land drop, how many of them come, and how many bombs each has. */
 /** An eruption: the burning rocks it throws, and how far from its middle the wall of the crater is at its highest. */

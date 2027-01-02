@@ -1,8 +1,8 @@
 // What flies: a model for every kind of ammunition, its little picture for the list, and the big effects of the experimental ones.
 // A model looks along +z. how: 'fly' (nose first), 'back' (backspin) or 'swim' (upright, looks where it goes). spin: turns about its own nose, as a thrown football does; slow; up, down: the nose is that end of the model.
 import * as T from './lib/three.js?h=865732442';
-import { play as sound } from './sound.js?v=2701020635';
-import { WEAPONS, reach, ROD } from './sim.js?v=2701020635';
+import { play as sound } from './sound.js?v=2701020642';
+import { WEAPONS, reach, ROD } from './sim.js?v=2701020642';
 const V = (x, y, z) => new T.Vector3(x, y, z), mats = new Map(), TAU = 6.28319;
 const mat = (c, kind = 'dull') => { const id = c + kind; if (!mats.has(id)) mats.set(id, kind === 'glow' ? new T.MeshBasicMaterial({ color: c }) : kind === 'shine' ? new T.MeshPhongMaterial({ color: c, shininess: 90, specular: 0x8890a0 }) : new T.MeshLambertMaterial({ color: c, side: kind === 'thin' ? T.DoubleSide : 0 })); return mats.get(id); };
 const put = (g, geo, m, x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0, s = null) => { const o = new T.Mesh(geo, m); o.position.set(x, y, z); o.rotation.set(rx, ry, rz); if (s) o.scale.set(...s); o.castShadow = true; g.add(o); return o; };

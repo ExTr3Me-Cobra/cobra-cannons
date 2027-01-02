@@ -1,7 +1,7 @@
 // Every sound but the songs and the Grenade Launcher (launcher.wav) is made here. Nothing plays before the first tap: browsers do not allow it.
-import { fire, keep } from './guns.js?v=2701020635';
-import { THUUMP } from './sim.js?v=2701020635';
-import { note } from './diag.js?v=2701020635';
+import { fire, keep } from './guns.js?v=2701020642';
+import { THUUMP } from './sim.js?v=2701020642';
+import { note } from './diag.js?v=2701020642';
 // Songs (tools/song.js): one for the menu and one for each map, loaded when needed. Each file holds half a second of itself before and after one
 // full round, so the jump back is never heard. Here: the seconds of one round.
 export const ROUNDS = { menu: 69.888, cove: 47.52, isles: 55.2, ridge: 51.2, volcano: 52.8, desert: 1200 / 13, frost: 69.12, tide: 74.88, wreck: 96, fort: 58.8, twister: 66.304, trench: 104.34782608695653, isle: 75.2, dam: 80, glitch: 9600 / 94 }; const LEAD = 0.5;
@@ -18,7 +18,7 @@ export function wake() {
 }
 let grenade = null, fetching = false;
 /** The one recording, fetched once and kept unpacked. */
-async function load() { if (grenade || fetching || !ctx) return; fetching = true; const c = ctx; try { const r = await fetch('launcher.wav?v=1'); if (!r.ok) throw new Error('status ' + r.status); const got = await r.arrayBuffer(); grenade = await new Promise((yes, no) => c.decodeAudioData(got, yes, no)); } catch (e) { note('sound', 'no launcher: ' + e.message); } fetching = false; }
+async function load() { if (grenade || fetching || !ctx) return; fetching = true; const c = ctx; try { const r = await fetch('launcher.wav?v=2'); if (!r.ok) throw new Error('status ' + r.status); const got = await r.arrayBuffer(); grenade = await new Promise((yes, no) => c.decodeAudioData(got, yes, no)); } catch (e) { note('sound', 'no launcher: ' + e.message); } fetching = false; }
 function begin(made) { ctx = made; load(); note('sound', 'made, ' + ctx.state); listen(ctx); out = ctx.createGain(); out.gain.value = muted ? 0 : 0.7; const c = ctx.createDynamicsCompressor(); out.connect(c); c.connect(ctx.destination);
       hiss = ctx.createBuffer(1, ctx.sampleRate * 2, ctx.sampleRate); const d = hiss.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
 }
