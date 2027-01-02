@@ -1,8 +1,8 @@
 // Every sound but the songs and the Grenade Launcher (launcher.wav) is made here. Nothing plays before the first tap: browsers do not allow it.
-import { fire, keep } from './guns.js?v=2701021403';
-import { THUUMP } from './sim.js?v=2701021403';
-import { note } from './diag.js?v=2701021403';
-import { air, sounding } from './flight.js?v=2701021403';
+import { fire, keep } from './guns.js?v=2701021412';
+import { THUUMP } from './sim.js?v=2701021412';
+import { note } from './diag.js?v=2701021412';
+import { air, sounding } from './flight.js?v=2701021412';
 // Songs (tools/song.js): one for the menu and one for each map, loaded when needed. Each file holds half a second of itself before and after one
 // full round, so the jump back is never heard. Here: the seconds of one round.
 export const ROUNDS = { menu: 69.888, cove: 47.52, isles: 55.2, ridge: 51.2, volcano: 52.8, desert: 1200 / 13, frost: 69.12, tide: 74.88, wreck: 96, fort: 58.8, twister: 66.304, trench: 104.34782608695653, isle: 75.2, dam: 80, glitch: 9600 / 94 }; const LEAD = 0.5;
@@ -107,7 +107,7 @@ export const play = {
   boom(r) { noise(0.6 + r * 0.1, 1, 1400, 50); tone(95, 26, 0.5 + r * 0.06, 1); },
   splash() { noise(0.7, 0.5, 3500, 500, 'bandpass'); tone(420, 120, 0.2, 0.2); },
   puff() { noise(0.35, 0.3, 900, 200); tone(260, 620, 0.25, 0.2, 'triangle'); },
-  /** The battle on No Man's Land, see guns.js. side: where the next ones come from, -1 left to 1 right; v: how near, 0 to 1. In the waiting room all of it is faint. */
+  /** The battle on Trench, see guns.js. side: where the next ones come from, -1 left to 1 right; v: how near, 0 to 1. In the waiting room all of it is faint. */
   side(to) { war.to = to; },
   gun(kind, v, late) { battle(fire, kind, { near: Math.min(1, v), late }); },
   /** An engine: to be said again and again for as long as it runs. */

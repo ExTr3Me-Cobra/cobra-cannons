@@ -1,4 +1,4 @@
-// The guns of No Man's Land, as they sound from some way off. Each sound is worked out once, sample by sample, a few versions of each, and then only played back: one shot costs four nodes, however much is in it.
+// The guns of Trench, as they sound from some way off. Each sound is worked out once, sample by sample, a few versions of each, and then only played back: one shot costs four nodes, however much is in it.
 // What is in a shot, the way it is outdoors: the crack of the bullet, which is faster than sound; then the report from the muzzle; then that again from the ground and the ruins; and last the roll that comes back from the hills.
 const RATE = 24000, rnd = Math.random, TAU = Math.PI * 2;
 const empty = long => new Float32Array(Math.floor(long * RATE));

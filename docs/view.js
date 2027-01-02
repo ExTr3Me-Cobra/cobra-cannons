@@ -1,15 +1,15 @@
 // Draws the island, the sea, the cannons and the explosions, and shows the list of events the host sends (see sim.js).
-import { Stones } from './stones.js?v=2701021403';
-import { Herd, fuse, free } from './herd.js?v=2701021403';
+import { Stones } from './stones.js?v=2701021412';
+import { Herd, fuse, free } from './herd.js?v=2701021412';
 import * as T from './lib/three.js?h=865732442';
-import { Shots } from './shots.js?v=2701021403';
-import { Built, mast as rig } from './built.js?v=2701021403';
-import { gear } from './adrift.js?v=2701021403';
-import { laid } from './isle.js?v=2701021403';
-import { War } from './war.js?v=2701021403';
-import { Lava } from './lava.js?v=2701021403';
-import { N, SIZE, CELL, HALF, color, sides, BED, seat, points, muzzle, lowest, rng, INSTANT, weapon, kill, KILL_S, QUICK, THUUMP, REAL_TWISTER, sandstorm } from './sim.js?v=2701021403';
-import { play as sound } from './sound.js?v=2701021403';
+import { Shots } from './shots.js?v=2701021412';
+import { Built, mast as rig } from './built.js?v=2701021412';
+import { gear } from './adrift.js?v=2701021412';
+import { laid } from './isle.js?v=2701021412';
+import { War } from './war.js?v=2701021412';
+import { Lava } from './lava.js?v=2701021412';
+import { N, SIZE, CELL, HALF, color, sides, BED, seat, points, muzzle, lowest, rng, INSTANT, weapon, kill, KILL_S, QUICK, THUUMP, REAL_TWISTER, sandstorm } from './sim.js?v=2701021412';
+import { play as sound } from './sound.js?v=2701021412';
 
 // The three kinds of weather: the sky from top to horizon, the three layers of a cloud, the haze, the light, and the sea (shallow, deep).
 const LOOKS = {
@@ -52,7 +52,7 @@ function strange(w, map, k, x, z, y, up, v, d) {
     const wet = clamp((1.5 + Math.sin(x * 0.13) * 0.3 - y) / 0.9, 0, 1), line = Math.max(0, 1 - Math.abs(y - 1.75 - Math.sin(x * 0.4 + z * 0.3) * 0.22) / 0.2) * clamp(Math.sin(x * 0.9 + z * 0.7) + 0.5, 0, 1), straw = clamp((Math.sin(x * 0.19 + 2) * Math.cos(z * 0.16) + v * 0.4 - 0.15) * 1.8, 0, 0.75) * clamp((y - 2.6) / 1, 0, 1), by = w.stuff && (w.stuff[k - 1] || w.stuff[k + 1] || w.stuff[k - w.N] || w.stuff[k + w.N]), crag = Math.max(by ? 0 : rock, clamp((y - 8.5 - v * 2) / 2, 0, 0.9));
     r = mix(0.7 + v * 0.05, 0.47 + v * 0.03, wet); g = mix(0.66 + v * 0.05, 0.445 + v * 0.03, wet); b = mix(0.575 + v * 0.05, 0.4 + v * 0.03, wet); r = mix(r, 0.25, line * 0.8); g = mix(g, 0.27, line * 0.8); b = mix(b, 0.18, line * 0.8); r = mix(r, 0.5, straw); g = mix(g, 0.46, straw); b = mix(b, 0.3, straw); const dull = 0.2 + v * 0.06 + (Math.floor(y * 1.1 + v) % 2 ? 0.03 : 0); r = mix(r, dull + 0.01, crag); g = mix(g, dull + 0.01, crag); b = mix(b, dull + 0.025, crag); }
   else if (map === 'trench') {      // mud, with grass left only behind the lines; boards hold up the sides of the trenches
-    const green = clamp((Math.abs(x) - 62 + Math.sin(z * 0.13) * 9 + v * 10) / 26, 0, 1) * clamp((y - 3) / 2, 0, 1), sand = clamp((3 - y) / 2, 0, 1) * clamp((Math.hypot(x, z) - 128) / 8, 0, 1), wall = clamp((0.66 - up) / 0.1, 0, 1) * (d < 0.15 ? 1 : 0.15) * (1 - sand), line = (Math.floor((x + z) * 1.9) % 2 ? 0.05 : -0.04) + (v - 0.5) * 0.06, wet = clamp((5 - y) / 2, 0, 0.6) * (Math.abs(x) < 26 ? 1 : 0.4); r = mix(0.44 + v * 0.05, 0.36 + v * 0.05, green); g = mix(0.35 + v * 0.04, 0.44 + v * 0.05, green); b = mix(0.235 + v * 0.02, 0.17, green); r = mix(r, 0.29, wet); g = mix(g, 0.25, wet); b = mix(b, 0.2, wet); r = mix(r, 0.8, sand); g = mix(g, 0.7, sand); b = mix(b, 0.48, sand); r = mix(r, 0.37 + line, wall); g = mix(g, 0.25 + line * 0.8, wall); b = mix(b, 0.15 + line * 0.6, wall);
+    const green = clamp((Math.abs(x) - 62 + Math.sin(z * 0.13) * 9 + v * 10) / 26, 0, 1) * clamp((y - 3) / 2, 0, 1), sand = clamp((3 - y) / 2, 0, 1) * clamp((Math.hypot(x, z) - 128) / 8, 0, 1), wall = clamp((0.66 - up) / 0.1, 0, 1) * (d < 0.15 ? 1 : 0.15) * (1 - sand), line = (Math.floor((x + z) * 1.9) % 2 ? 0.05 : -0.04) + (v - 0.5) * 0.06, wet = clamp((5 - y) / 2, 0, 0.6) * (Math.abs(x) < 26 ? 1 : 0.4); r = mix(0.44 + v * 0.05, 0.36 + v * 0.05, green); g = mix(0.35 + v * 0.04, 0.44 + v * 0.05, green); b = mix(0.235 + v * 0.02, 0.17, green); r = mix(r, 0.29, wet); g = mix(g, 0.25, wet); b = mix(b, 0.2, wet); const dug = w.soil ? w.soil[k] * (1 - wall) * (0.75 + v * 0.35) : 0; r = mix(r, 0.72, dug); g = mix(g, 0.64, dug); b = mix(b, 0.5, dug); r = mix(r, 0.8, sand); g = mix(g, 0.7, sand); b = mix(b, 0.48, sand); r = mix(r, 0.37 + line, wall); g = mix(g, 0.25 + line * 0.8, wall); b = mix(b, 0.15 + line * 0.6, wall);
   }
   else if (map === 'isle') {      // dry scrub, brown rock along the sea and on the cliffs, sand where there is a beach
     const wild = clamp(Math.sin(x * 0.11 + Math.sin(z * 0.07) * 2) * 0.5 + 0.5, 0, 1) * 0.1, shore = clamp((1.7 + v * 0.8 - y) / 0.8, 0, 1), bare = y < 0.15 || up < 0.6; let n = 0; r = 0.3 + wild + v * 0.05; g = 0.5 + wild * 0.5 + v * 0.05; b = 0.2 + wild * 0.3; r = mix(r, 0.55 + v * 0.08, Math.max(shore, rock)); g = mix(g, 0.47 + v * 0.07, Math.max(shore, rock)); b = mix(b, 0.38 + v * 0.06, Math.max(shore, rock)); if (y < -0.2) { r = mix(r, 0.85, 0.6); g = mix(g, 0.8, 0.6); b = mix(b, 0.62, 0.6); }
