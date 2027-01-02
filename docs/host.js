@@ -1,6 +1,6 @@
 // Runs a match: whose turn it is, what a shot does, who has won. It runs on one device, the host's (also when playing alone against
 // the computer), and tells every device, its own included, through [tell].
-import { nature, blaze, cost, kill, KILL_S, QUICK, TANK_S, FOOT, newMatch, unpack, pack, standing, fire, think, weapon, SKIES, TURN_MS, MAX_PITCH, MIN_PITCH, lowest, wager, prize, deal } from './sim.js?v=2701020241';
+import { nature, blaze, cost, kill, KILL_S, QUICK, TANK_S, FOOT, newMatch, unpack, pack, standing, fire, think, weapon, SKIES, TURN_MS, MAX_PITCH, MIN_PITCH, lowest, wager, prize, deal } from './sim.js?v=2701020310';
 const num = (v, a, b) => typeof v === 'number' && Number.isFinite(v) ? Math.max(a, Math.min(b, v)) : null;
 /** How long a match waits for someone who went to another app on their own turn. */
 export const PAUSE = 120000;
@@ -34,7 +34,7 @@ export class Host {
     if (this.w.env && this.since >= up.length) { this.since = 0; this.turn = null; if (this.w.props) this.w.roll(1); const tanks = this.w.tanks(), o = nature(this.w); if (o && tanks) o.tanks = tanks; if (o) return this.#show(o, 0, 0); }
     const tanks = this.w.march() || undefined; this.rolled = Date.now(); this.since++; do this.last = (this.last + 1) % all.length; while (all[this.last].lives <= 0);
     const p = all[this.last], spawn = p.down ? this.w.spawn(p) : undefined; this.turn = p.id; this.cooled = false; if (this.n++ >= all.length) p.gold += 50; if (this.n % all.length === 1) this.w.blow();
-    this.ends = Date.now() + TURN_MS; this.said = { t: 'turn', p: p.id, n: this.n, gold: p.gold, wind: this.w.wind, left: alone ? undefined : TURN_MS, free: alone || undefined, spawn, env: this.w.env ? up.length - this.since : undefined, calm: this.w.env && !this.w.tide ? this.w.calm : undefined, blizzard: this.w.blizzard || undefined, front: this.w.front || undefined, still: this.w.twist && this.w.twist.off ? 1 : undefined, tanks }; this.tell(this.said);
+    this.ends = Date.now() + TURN_MS; this.said = { t: 'turn', p: p.id, n: this.n, gold: p.gold, wind: this.w.wind, left: alone ? undefined : TURN_MS, free: alone || undefined, spawn, env: this.w.env ? up.length - this.since : undefined, calm: this.w.env && !this.w.tide ? this.w.calm : undefined, blizzard: this.w.blizzard || undefined, front: this.w.front || undefined, boil: this.w.lava ? this.w.boil : undefined, still: this.w.twist && this.w.twist.off ? 1 : undefined, tanks }; this.tell(this.said);
     if (alone) return; if (p.bot) this.after(this.quick ? 400 : 900, () => this.#bot(p)); else if (this.#waits(p.id)) this.#pause(p.id); else this.after(this.away.has(p.id) ? 2500 : TURN_MS + 1500, () => this.next());
   }
   #bot(p) {

@@ -1,8 +1,8 @@
 // What flies: a model for every kind of ammunition, its little picture for the list, and the big effects of the experimental ones.
 // A model looks along +z. how: 'fly' (nose first), 'roll' (over the ground), 'back' (backspin) or 'swim' (upright, looks where it goes). spin: turns about its own nose, as a thrown football does; slow; up, down: the nose is that end of the model.
 import * as T from './lib/three.js?h=865732442';
-import { play as sound } from './sound.js?v=2701020241';
-import { WEAPONS, reach, ROD } from './sim.js?v=2701020241';
+import { play as sound } from './sound.js?v=2701020310';
+import { WEAPONS, reach, ROD } from './sim.js?v=2701020310';
 const V = (x, y, z) => new T.Vector3(x, y, z), mats = new Map(), TAU = 6.28319;
 const mat = (c, kind = 'dull') => { const id = c + kind; if (!mats.has(id)) mats.set(id, kind === 'glow' ? new T.MeshBasicMaterial({ color: c }) : kind === 'shine' ? new T.MeshPhongMaterial({ color: c, shininess: 90, specular: 0x8890a0 }) : new T.MeshLambertMaterial({ color: c, side: kind === 'thin' ? T.DoubleSide : 0 })); return mats.get(id); };
 const put = (g, geo, m, x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0, s = null) => { const o = new T.Mesh(geo, m); o.position.set(x, y, z); o.rotation.set(rx, ry, rz); if (s) o.scale.set(...s); o.castShadow = true; g.add(o); return o; };
@@ -54,6 +54,7 @@ const MAKE = {
   rod(g) {      // a smooth pole of tungsten, as long as it is heavy: a sharp nose, small fins, nothing else
     put(g, rod(0.5, 0.5, 17, 20), mat(0x59606b, 'shine'), 0, 0, -1.5, H); put(g, cone(0.5, 4, 20), mat(0x6b7380, 'shine'), 0, 0, 9, H); put(g, rod(0.44, 0.5, 0.5, 20), mat(0x3a4049, 'shine'), 0, 0, -10.2, -H); for (const z of [-7.4, 6.9]) put(g, rod(0.515, 0.515, 0.12, 20), mat(0x3a4049), 0, 0, z, H); fins(g, 4, 0x3a4049, -9, 0.85, 1); plasma(g, 11, 1); return 'fly'; },
   meteor(g) { const q = new T.Group(); g.add(q); const how = MAKE.rock(q); q.scale.setScalar(0.5); return how; },
+  chunk(g) { return MAKE.meteor(g); },
   /** Burnt stone with cracks that glow, in a coat of fire. The stone turns (core), the fire streams away behind it. */
   rock(g) {
     const core = new T.Group(); core.name = 'core'; g.add(core); put(core, stone(), new T.MeshLambertMaterial({ vertexColors: true })); put(core, ball(0.925, 28), mat(0xffa21c, 'glow')).castShadow = false; coat(g, 1, 1); return 'fly';
@@ -107,8 +108,8 @@ const made = new Map();
 function model(kind) { if (!made.has(kind)) { const g = new T.Group(), id = kind.split('/'); const how = (MAKE[id[0]] || MAKE.ball)(g, +id[1]) || 'fly spin'; made.set(kind, { g, how }); } const m = made.get(kind), g = m.g.clone(); return { g, how: m.how }; }
 /** What to draw for a ball of this kind, fired with that weapon. */
 const PLAIN = new Set(['digger', 'bigdig', 'keg']);
-const SIZE = { ball: 1, keg: 1.25, bigdig: 1.05, digger: 1.1, bounce: 1.05, mound: 1.1, nuke: 1.35, rock: 4.6, void: 1.15, bomb: 1 };
-const TRAIL = { sliver: ['#ffe9a8', '#ffb84a', 0.16, 0.04], rocket: ['#ffb340', '#8a8078', 0.45, 1.1], seek: ['#9fe6ff', '#d8dde2', 0.35, 0.9], warp: ['#c79aff', '#7a3fe0', 0.4, 0.7], void: ['#b24bff', '#1a0a30', 0.5, 0.2], rock: ['#ff8a1f', '#3a302e', 4, 10], ember: ['#ffb02e', '#ff4a1a', 0.75, 0.15], firework: ['#ffe680', '#ff8a3a', 0.4, 0.5], meteor: ['#ff9a1f', '#4a3a36', 0.5, 1.1], laser: ['#45f0ff', '#2f62d9', 0.25, 0.1], quake: ['#ff8a3a', '#6a5a4c', 0.25, 0.5], mound: ['#9a7444', '#5b3a1b', 0.22, 0.45], broad: ['#ffb340', '#d8dde2', 0.4, 1], nuke: ['#f4f4f4', '#9a9a9a', 0.5, 1.4], rod: null, wall: ['#ffffff', '#b9b4ab', 0.45, 1.1] };
+const SIZE = { ball: 1, keg: 1.25, bigdig: 1.05, digger: 1.1, bounce: 1.05, mound: 1.1, nuke: 1.35, rock: 4.6, chunk: 2.3, void: 1.15, bomb: 1 };
+const TRAIL = { sliver: ['#ffe9a8', '#ffb84a', 0.16, 0.04], rocket: ['#ffb340', '#8a8078', 0.45, 1.1], seek: ['#9fe6ff', '#d8dde2', 0.35, 0.9], warp: ['#c79aff', '#7a3fe0', 0.4, 0.7], void: ['#b24bff', '#1a0a30', 0.5, 0.2], rock: ['#ff8a1f', '#3a302e', 4, 10], chunk: ['#ff9a2a', '#3a302e', 1, 2.6], ember: ['#ffb02e', '#ff4a1a', 0.75, 0.15], firework: ['#ffe680', '#ff8a3a', 0.4, 0.5], meteor: ['#ff9a1f', '#4a3a36', 0.5, 1.1], laser: ['#45f0ff', '#2f62d9', 0.25, 0.1], quake: ['#ff8a3a', '#6a5a4c', 0.25, 0.5], mound: ['#9a7444', '#5b3a1b', 0.22, 0.45], broad: ['#ffb340', '#d8dde2', 0.4, 1], nuke: ['#f4f4f4', '#9a9a9a', 0.5, 1.4], rod: null, wall: ['#ffffff', '#b9b4ab', 0.45, 1.1] };
 export class Shots {
   constructor(view) { this.v = view; this.fx = []; this.glides = new Map(); }
   /** A ball sets off: its model, and how it turns. */
@@ -131,7 +132,7 @@ export class Shots {
     else if (b.how === 'back') { if (flat > 1e-4) { b.turn -= dt * 8; g.rotation.set(0, 0, 0); g.rotateY(Math.atan2(d.x, d.z)); g.rotateX(b.turn); } }      // a ball with backspin
     else if (b.how === 'roll') { if (flat > 1e-4) { b.turn += s * 30 * dt / 0.6; g.rotation.set(0, 0, 0); g.rotateY(Math.atan2(d.x, d.z)); g.rotateX(b.turn); } }
     else { b.turn += dt; if (flat > 1e-3) b.face = Math.atan2(d.x, d.z); g.rotation.set(b.how.endsWith('sway') ? Math.sin(b.turn * 3) * 0.16 : Math.max(-0.7, Math.min(0.7, -Math.atan2(d.y, flat || 0.01) * 0.5)), b.face || 0, b.how.endsWith('sway') ? Math.sin(b.turn * 2.3) * 0.2 : 0); if (b.how.endsWith('flap')) for (const c of g.children) if (c.name) c.rotation.z = (c.name === 'right' ? 1 : -1) * Math.sin(b.turn * 24) * 0.9; }
-    for (const c of g.children) this.#burn(c, dt); if (b.kind === 'meteor') for (const c of g.children[0].children) this.#burn(c, dt);
+    for (const c of g.children) this.#burn(c, dt); if (b.kind === 'meteor' || b.kind === 'chunk') for (const c of g.children[0].children) this.#burn(c, dt);
   }
   #burn(c, dt) { if (c.name === 'flame') c.scale.set(1, 1, c.fire ? 0.88 + Math.random() * 0.24 : 0.75 + Math.random() * 0.6); else if (c.name === 'spin') c.rotation.z = c.turn += dt * 11; else if (c.name === 'core') { c.rotation.x += dt * 1.5; c.rotation.y += dt * 0.6; } else if (c.name === 'lick') { c.late += dt * 11; c.scale.set(1, 1, 0.85 + 0.4 * Math.sin(c.late) + Math.random() * 0.2); } }
   /** All that burns: what lies around, and the cannons. Two kinds of flame, one inside the other, all drawn at once. */

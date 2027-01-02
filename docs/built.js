@@ -2,7 +2,7 @@
 // the ground in sim.js (#ships, #forts, #village), which is what balls hit and cannons stand on. A piece is gone once the ground under it has been shot away.
 import * as T from './lib/three.js?h=865732442';
 const BANDS = [[0.6, 0.2, 0.15], [0.17, 0.34, 0.44], [0.24, 0.38, 0.24], [0.7, 0.52, 0.22], [0.2, 0.19, 0.2]], GOLD = [0.86, 0.64, 0.24], BLACK = [0.09, 0.08, 0.08], mix = (a, b, f) => a + (b - a) * f;
-import { ground, PAD, COMPASS } from './isle.js?v=2701020241';
+import { ground, PAD, COMPASS } from './isle.js?v=2701020310';
 let skin = null, rock = null, plaster = null;
 /** Planks: seams, butts, grain and nails, pale, so that every board can have its own color. 8 planks high. */
 function planks() {

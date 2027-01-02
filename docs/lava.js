@@ -1,8 +1,8 @@
 // The picture of the lava: one smooth skin over all of it, in the crater, on the slopes and in pits. Made of tiles that are only there where lava is, so a big map costs no more than its lava.
 import * as T from './lib/three.js?h=865732442';
-import { CELL } from './sim.js?v=2701020241';
-import { Flow, stepAt } from './liquid.js?v=2701020241';
-import { play as sound } from './sound.js?v=2701020241';
+import { CELL } from './sim.js?v=2701020310';
+import { Flow, stepAt } from './liquid.js?v=2701020310';
+import { play as sound } from './sound.js?v=2701020310';
 
 const TILE = 16, NONE = -99;
 /** Clouds of crust (r), the cracks between plates (g) and fine grain (b); it repeats in both directions. */
@@ -21,7 +21,7 @@ export class Lava {
   constructor(view) { this.v = view; }
   /** For a new match. */
   open(w) {
-    this.close(); this.w = w; this.flow = null; this.live = null; if (!w.lava && !w.burning) return; this.#make(); this.sync(true);
+    this.close(); this.w = w; this.flow = this.last = this.spout = null; this.live = null; if (!w.lava && !w.burning) return; this.#make(); this.sync(true);
   }
   close() { if (this.skin) { this.skin.parent?.remove(this.skin); this.skin.geometry.dispose(); this.skin.material.dispose(); this.skin.dispose(); this.pic.dispose(); this.age.dispose(); } this.skin = null; }
   #make() {
@@ -65,12 +65,24 @@ export class Lava {
   }
   /** It breaks out: every device lets it run again, step by step, as the host did. */
   pour(e) {
-    const w = this.w; if (!this.skin) this.#make(); this.flow = new Flow(w, e.off); this.flow.T = e.s; this.flow.S = e.n; this.flow.t = 0; this.seen = new Uint8Array(w.N * w.N); this.done = 0; this.live = []; for (let k = 0; k < this.goal.length; k++) if (this.goal[k] > NONE) { this.seen[k] = 1; this.live.push(k); } this.soft = 9; this.beat = this.hiss = 0; this.black = new Set(); this.trees = new Map(); w.palms.forEach((p, i) => { if (p.up) this.trees.set(Math.round((p.z + w.HALF) / CELL) * w.N + Math.round((p.x + w.HALF) / CELL), i); }); this.burns = [];
+    this.end(); const w = this.w; if (!this.skin) this.#make(); this.flow = new Flow(w, e.up); this.flow.T = e.s; this.flow.S = e.n; this.flow.t = 0; this.seen = new Uint8Array(w.N * w.N); this.done = 0; this.live = []; for (let k = 0; k < this.goal.length; k++) if (this.goal[k] > NONE) { this.seen[k] = 1; this.live.push(k); } this.soft = 9; this.beat = this.hiss = 0; this.black = new Set(); this.trees = new Map(); w.palms.forEach((p, i) => { if (p.up) this.trees.set(Math.round((p.z + w.HALF) / CELL) * w.N + Math.round((p.x + w.HALF) / CELL), i); }); this.burns = [];
   }
   /** The host's word on where it came to lie is in the world now. */
-  end() { if (!this.flow) return; this.flow = null; this.hush = 1; this.sync(); }
+  end() { if (!this.flow) return; const e = this.last, w = this.w; this.flow = this.last = null; if (!e) return this.sync(); for (const i of this.felled) w.palms[i].up = false; this.v.ground(e); this.v.rest(); }
+  /** That word has come while it still runs here: the world has it at once, the picture goes on to the end and only then shows the ground as it is. false: it has run already. */
+  land(e) {
+    const f = this.flow, w = this.w; if (!f || f.t > f.T - 0.15) return false; f.from = f.from.slice(); f.land = f.land.slice(); const up = w.palms.map(p => p.up); w.edit(e); this.last = e; this.felled = []; w.palms.forEach((p, i) => { if (up[i] && !p.up) { this.felled.push(i); p.up = up[i]; } }); return true;
+  }
+  /** The volcano erupts: fountains out of the top and out of every opening, for a while. */
+  erupt(e) { this.spout = { at: e.at, t: 0, beat: 0.9 }; }
+  #spout(raw) {
+    const q = this.spout, v = this.v, R = Math.random; q.t += raw; if (q.t > 7.5) { this.spout = null; return; } const force = Math.min(1, q.t * 3) * Math.min(1, (7.5 - q.t) / 2.5); if ((q.beat -= raw) < 0) { q.beat = 1.1; sound.rumble(); } v.shake = Math.max(v.shake, 0.4 * force);
+    q.at.forEach(([x, y, z], i) => { const big = i ? 0.55 : 1; for (let n = raw * 62 * big * force + R(); n >= 1; n--) { const a = R() * 6.283, s = R() * 7 * big; v.bit(x + Math.sin(a) * 2 * big, y + 0.5, z + Math.cos(a) * 2 * big, { look: 'hard', c: R() < 0.4 ? '#ffe27a' : '#ff9a24', c2: '#e0340c', a: (0.9 + R() * 1.3) * (0.5 + big / 2), b: 0.4, life: 1.6 + R() * 0.8, g: 15, vx: Math.sin(a) * s, vy: (15 + R() * 13) * (0.5 + big / 2), vz: Math.cos(a) * s }); }
+      for (let n = raw * 20 * big * force + R(); n >= 1; n--) v.bit(x + R() * 3 - 1.5, y + 1, z + R() * 3 - 1.5, { c: '#ffd35a', c2: '#e8430e', a: 2.6 * big, b: 1.2 * big, life: 0.8, vx: R() * 4 - 2, vy: (16 + R() * 12) * (0.5 + big / 2), vz: R() * 4 - 2 });
+      for (let n = raw * 9 * big * force + R(); n >= 1; n--) v.bit(x + R() * 5 - 2.5, y + 2, z + R() * 5 - 2.5, { c: R() < 0.3 ? '#ff8a3a' : '#5a4c4a', c2: '#2c2626', a: 3 * big, b: 11 * big, life: 2.6, vx: R() * 5 - 2.5, vy: 16 + R() * 12, vz: R() * 5 - 2.5 }); });
+  }
   frame(dt, raw) {
-    if (!this.skin) return; const w = this.w, v = this.v, { N, HALF } = w, R = Math.random, at = k => [(k % N) * CELL - HALF, Math.floor(k / N) * CELL - HALF], f = this.flow; this.skin.material.uniforms.time.value = v.time;
+    if (!this.skin) return; const w = this.w, v = this.v, { N, HALF } = w, R = Math.random, at = k => [(k % N) * CELL - HALF, Math.floor(k / N) * CELL - HALF], f = this.flow; this.skin.material.uniforms.time.value = v.time; if (this.spout) this.#spout(raw); if (f && this.last && f.t >= f.T + 0.2) return this.end();
     if (f) {
       f.t += raw; const to = stepAt(f.t, f.T, f.S), until = performance.now() + 9; let on = true; while (f.steps < to && on && performance.now() < until) { on = f.step(); for (let i = 0; i < 3 && f.steps < to && on; i++) on = f.step(); }
       const ring = [0, 1, -1, N, -N, N + 1, N - 1, 1 - N, -1 - N], fresh = []; for (; this.done < f.all.length; this.done++) { const k = f.all[this.done]; if (f.came[k] > 0) fresh.push(k); for (const o of ring) if (!this.seen[k + o]) { this.seen[k + o] = 1; this.live.push(k + o); } } const grew = fresh.length; this.#aim(this.live, f.h, f.d, true); if (grew) this.#tiles(this.live);

@@ -1,16 +1,16 @@
 // The screens, the controls, and what each device does with what the host tells it.
-import { machine, party } from './slots.js?v=2701020241';
-import { cost, GROUPS, group, seat, DRIVE_FAST, reach, PUSH, WORLD, resettle, WEAPONS, INSTANT, weapon, MAPS, MEDIUM, LARGE, SKIES, COLORS, color, PUFFY, PUFFY_GOLD, path, newMatch, decoy, unpack, MAX_PITCH, lowest, points, sandstorm } from './sim.js?v=2701020241';
-import { note, pic, vitals, send as sendLog, on as logOn, setOn as setLog, BUILD } from './diag.js?v=2701020241';
-import { keepAwake, awakeState } from './awake.js?v=2701020241';
-import { freshen, newer, fetched, moveTo, settled, carry, carried } from './update.js?v=2701020241';
-import { View } from './view.js?v=2701020241';
-import { Host } from './host.js?v=2701020241';
-import { isPrivate, roomName, opens, HostRoom, joinRoom, takeLink, openRooms, sweepLeft, signIn, signedIn, who, invite, hasKey, canOnline, device, VERSION } from './net.js?v=2701020241';
-import { bells, enlist, people as crewOf, send as sendInvite, allow } from './invite.js?v=2701020241';
-import { skinStart } from './skin.js?v=2701020241';
-import { fill, inApp, ios, needsHome, addHome, keepInvite, keptInvite, tall } from './home.js?v=2701020241';
-import { play as sound, wake, muted, setMuted, music, setMusic, theme, inMatch, tuneState } from './sound.js?v=2701020241';
+import { machine, party } from './slots.js?v=2701020310';
+import { cost, GROUPS, group, seat, DRIVE_FAST, reach, PUSH, WORLD, resettle, WEAPONS, INSTANT, weapon, MAPS, MEDIUM, LARGE, SKIES, COLORS, color, PUFFY, PUFFY_GOLD, path, newMatch, decoy, unpack, MAX_PITCH, lowest, points, sandstorm } from './sim.js?v=2701020310';
+import { note, pic, vitals, send as sendLog, on as logOn, setOn as setLog, BUILD } from './diag.js?v=2701020310';
+import { keepAwake, awakeState } from './awake.js?v=2701020310';
+import { freshen, newer, fetched, moveTo, settled, carry, carried } from './update.js?v=2701020310';
+import { View } from './view.js?v=2701020310';
+import { Host } from './host.js?v=2701020310';
+import { isPrivate, roomName, opens, HostRoom, joinRoom, takeLink, openRooms, sweepLeft, signIn, signedIn, who, invite, hasKey, canOnline, device, VERSION } from './net.js?v=2701020310';
+import { bells, enlist, people as crewOf, send as sendInvite, allow } from './invite.js?v=2701020310';
+import { skinStart } from './skin.js?v=2701020310';
+import { fill, inApp, ios, needsHome, addHome, keepInvite, keptInvite, tall } from './home.js?v=2701020310';
+import { play as sound, wake, muted, setMuted, music, setMusic, theme, inMatch, tuneState } from './sound.js?v=2701020310';
 
 const $ = id => document.getElementById(id), el = (tag, text, cls) => { const e = document.createElement(tag); if (text != null) e.textContent = text; if (cls) e.className = cls; return e; };
 const SCREENS = ['home', 'menu', 'sign', 'online', 'list', 'lobby', 'hud', 'over', 'ask'], show = id => { for (const s of SCREENS) $(s).hidden = s !== id; $('arms').hidden = $('locked').hidden = $('alms').hidden = $('guests').hidden = $('bell').hidden = true; };
@@ -254,13 +254,13 @@ function next() {
     const m = queue.shift(), p = m.p && G.w.players.find(p => p.id === m.p);
     if (m.t === 'aim') { if (!(m.p === room.me && G.turn === room.me)) { view.aim(m.p, m.yaw, m.pitch); G.theirs = { q: m.q, w: m.w, s: m.s === true }; G.near = m.z || 1; view.above = G.high = !!m.v; /* the island from above and the zoom too */ } }
     else if (m.t === 'turn') {
-      G.paused = false; G.call = 0; G.high = false; G.near = 1; G.turn = m.p; G.fare = { n: 0, paid: 0 }; park(); G.ends = m.free ? Infinity : Date.now() + m.left; G.w.wind = m.wind; G.env = m.env; if (m.calm != null) G.w.calm = m.calm; G.w.blizzard = m.blizzard || false; if (m.front) G.w.front = m.front; if (G.w.props) { G.w.roll(1); G.w.drive(m.tanks); } if (G.w.twist) G.w.twist.off = !!m.still;      /* what the host says counts, so no screen keeps either a turn too long */ p.gold = m.gold; if (m.spawn) { Object.assign(p, { hp: 100 }); delete p.down; const e = m.spawn.e; if (e && !G.w.edits.some(q => q.k === 'level' && q.x === e.x && q.z === e.z && q.d === e.d)) { G.w.edit(e); view.ground(e); } view.arrive(p, m.spawn); } G.state = m.p === room.me ? 'aim' : 'wait'; view.mode = 'aim'; view.focus = m.p; view.above = false; view.seen = null; G.theirs = null; sentAs = '';
+      G.paused = false; G.call = 0; G.high = false; G.near = 1; G.turn = m.p; G.fare = { n: 0, paid: 0 }; park(); G.ends = m.free ? Infinity : Date.now() + m.left; G.w.wind = m.wind; G.env = m.env; if (m.calm != null) G.w.calm = m.calm; G.w.blizzard = m.blizzard || false; if (m.front) G.w.front = m.front; if (m.boil) G.w.boil = m.boil; if (G.w.props) { G.w.roll(1); G.w.drive(m.tanks); } if (G.w.twist) G.w.twist.off = !!m.still;      /* what the host says counts, so no screen keeps either a turn too long */ p.gold = m.gold; if (m.spawn) { Object.assign(p, { hp: 100 }); delete p.down; const e = m.spawn.e; if (e && !G.w.edits.some(q => q.k === 'level' && q.x === e.x && q.z === e.z && q.d === e.d)) { G.w.edit(e); view.ground(e); } view.arrive(p, m.spawn); } G.state = m.p === room.me ? 'aim' : 'wait'; view.mode = 'aim'; view.focus = m.p; view.above = false; view.seen = null; G.theirs = null; sentAs = '';
       if (G.state === 'aim') { const c = view.cannons.get(room.me); G.yaw = c.yaw; G.pitch = c.pitch; turnBy(0, 0); if (cost(G.w, weapon(G.arm)) > p.gold) G.arm = 'ball'; sound.turn(); if (navigator.vibrate) try { navigator.vibrate(60); } catch (e) {} if (!slots.open) banner('Your turn'); } else banner(p.name + '\'s turn'); people(); controls();
     } else if (m.t === 'shot') {
       park(); G.state = 'show'; G.by = m.o.by; G.shown = m; G.turn = null;
       if (m.o.tanks && G.w.props) { G.w.ways.clear(); for (const [i, x, z, a] of m.o.tanks) Object.assign(G.w.props[i], { x, z, a }); }      // where the host had them when it was fired
-      if (m.o.env) {      // the turn of the sea, of the blizzard, of the twister or of the bombers
-        G.env = 0; controls(); people(); view.above = false; const t = m.o.ev.find(e => e.k === 'tide'), z = m.o.ev.find(e => e.k === 'blizzard'), y = m.o.ev.find(e => e.k === 'twister'); banner(m.o.env === 'raid' ? 'Bombers overhead!' : y ? y.on ? 'The twister is back!' : 'The twister dies down' : z ? (z.on ? z.on === 'sand' : sandstorm(G.w)) ? z.on ? 'A sandstorm blows in!' : 'The sandstorm clears' : z.on ? 'A blizzard blows in!' : 'The blizzard clears' : 'The tide rises');
+      if (m.o.env) {      // the turn of the sea, of the blizzard, of the twister, of the bombers or of the volcano
+        G.env = 0; controls(); people(); view.above = false; const t = m.o.ev.find(e => e.k === 'tide'), z = m.o.ev.find(e => e.k === 'blizzard'), y = m.o.ev.find(e => e.k === 'twister'); banner(m.o.env === 'erupt' ? 'The volcano erupts!' : m.o.env === 'raid' ? 'Bombers overhead!' : y ? y.on ? 'The twister is back!' : 'The twister dies down' : z ? (z.on ? z.on === 'sand' : sandstorm(G.w)) ? z.on ? 'A sandstorm blows in!' : 'The sandstorm clears' : z.on ? 'A blizzard blows in!' : 'The blizzard clears' : 'The tide rises');
         view.show(m.o, told, m.quick); view.run.done = () => { if (!G) return; G.shown = null; settle(m.now); note('sum', sum()); next(); }; continue;
       }
       const by = G.w.players.find(p => p.id === m.o.by), c = view.cannons.get(by.id); view.aim(by.id, m.yaw, m.pitch); c.yaw = m.yaw; c.pitch = m.pitch; by.gold -= cost(G.w, weapon(m.o.w)); people(); controls(); if (m.o.w !== 'ball') feed(by.name + (by.name === 'You' ? ' use ' : ' uses ') + weapon(m.o.w).name);
@@ -293,15 +293,15 @@ function told(e, p) {
   else if (e.k === 'lit') { feed(p.name + (p.name === 'You' ? ' are' : ' is') + ' on fire!'); people(); }
   else if (e.k === 'heal') { feed(p.name + (p.name === 'You' ? ' drink up' : ' drinks up')); people(); } else if (e.k === 'shield') { feed(e.on ? p.name + (p.name === 'You' ? ' put up a Plasma Shield' : ' puts up a Plasma Shield') : (p.name === 'You' ? 'Your' : p.name + '\'s') + ' Plasma Shield took the hit'); people(); }
   else if (e.k === 'nuke') banner('The Big One!');
-  else if (e.k === 'flow') banner(G.w.lava ? 'The volcano breaks open!' : 'Lava!'); else if (e.k === 'quake') banner('Earthquake!');
-  else if (e.k === 'lost') { feed(e.why === 'sea' ? p.name + ' fell into the sea!' : e.why === 'tide' ? p.name + ' was swept away by the tide!' : e.why === 'lava' ? p.name + ' fell into the lava!' : e.why === 'sand' ? p.name + ' was buried by the sandstorm!' : e.why === 'crush' ? p.name + ' was crushed against the ceiling!' : e.why === 'burn' ? p.name + ' was caught by the lava!' : e.why === 'fire' ? p.name + ' burned up!' : G.shown && G.shown.o.env === 'raid' ? p.name + ' was bombed!' : p.name + ' was blown up!'); if (!e.lives) banner(p.name + ' is out'); else if (p.id === room.me) feed('You come back on your next turn'); people(); }
+  else if (e.k === 'quake') banner('Earthquake!');
+  else if (e.k === 'lost') { feed(e.why === 'sea' ? p.name + ' fell into the sea!' : e.why === 'tide' ? p.name + ' was swept away by the tide!' : e.why === 'lava' ? p.name + ' fell into the lava!' : e.why === 'sand' ? p.name + ' was buried by the sandstorm!' : e.why === 'crush' ? p.name + ' was crushed against the ceiling!' : e.why === 'burn' ? p.name + ' was caught by the lava!' : e.why === 'chunk' ? p.name + ' was hit by lava rock!' : e.why === 'fire' ? p.name + ' burned up!' : G.shown && G.shown.o.env === 'raid' ? p.name + ' was bombed!' : p.name + ' was blown up!'); if (!e.lives) banner(p.name + ' is out'); else if (p.id === room.me) feed('You come back on your next turn'); people(); }
 }
 let bannerOff = 0; function banner(t) { $('banner').textContent = t; $('banner').classList.add('on'); clearTimeout(bannerOff); bannerOff = setTimeout(() => $('banner').classList.remove('on'), 1700); }
 function feed(t) { const d = el('div', t); $('feed').append(d); while ($('feed').children.length > 4) $('feed').firstChild.remove(); setTimeout(() => d.remove(), 2200); }
 /** What nature does next and when, under the names. Red if it means you. */
 function omen() {
   const w = G.w; if (!w.env || G.env == null) return []; const me = w.players.find(p => p.id === room.me), here = me && me.lives > 0 && !me.down, when = G.env > 0 ? ' in ' + G.env + (G.env > 1 ? ' turns' : ' turn') : G.turn ? ' next' : ' now'; let text, bad = false;
-  const f = w.front, name = (w.blizzard ? sandstorm(w) : f ? f.k === 'sand' : w.map === 'desert') ? 'Sandstorm' : 'Blizzard'; if (w.blizzard) text = name + ', clears' + when; else if (f && f.n === 1 && !(w.twist && w.twist.off)) text = name + when;
+  const f = w.front, name = (w.blizzard ? sandstorm(w) : f ? f.k === 'sand' : w.map === 'desert') ? 'Sandstorm' : 'Blizzard'; if (w.full && w.boil === 1 && !w.blizzard && !(w.twist && w.twist.off)) { text = 'Volcano erupts' + when; bad = true; } else if (w.blizzard) text = name + ', clears' + when; else if (f && f.n === 1 && !(w.twist && w.twist.off)) text = name + when;
   else if (w.map === 'frost' || w.map === 'desert') { if (w.calm === 1) text = name + when; else return []; }
   else if (w.map === 'trench') { if (w.calm === 1) text = 'Bombers' + when; else return []; }
   else if (w.twist) { if (w.twist.off) text = 'Twister returns' + when; else if (w.calm === 1) text = 'Twister dies down' + when; else return []; }

@@ -1,12 +1,12 @@
 // Draws the island, the sea, the cannons and the explosions, and shows the list of events the host sends (see sim.js).
 import * as T from './lib/three.js?h=865732442';
-import { Shots } from './shots.js?v=2701020241';
-import { Built, mast as rig } from './built.js?v=2701020241';
-import { laid } from './isle.js?v=2701020241';
-import { War } from './war.js?v=2701020241';
-import { Lava } from './lava.js?v=2701020241';
-import { N, SIZE, CELL, HALF, color, sides, BED, seat, points, muzzle, lowest, rng, INSTANT, weapon, kill, KILL_S, QUICK, REAL_TWISTER, sandstorm } from './sim.js?v=2701020241';
-import { play as sound } from './sound.js?v=2701020241';
+import { Shots } from './shots.js?v=2701020310';
+import { Built, mast as rig } from './built.js?v=2701020310';
+import { laid } from './isle.js?v=2701020310';
+import { War } from './war.js?v=2701020310';
+import { Lava } from './lava.js?v=2701020310';
+import { N, SIZE, CELL, HALF, color, sides, BED, seat, points, muzzle, lowest, rng, INSTANT, weapon, kill, KILL_S, QUICK, REAL_TWISTER, sandstorm } from './sim.js?v=2701020310';
+import { play as sound } from './sound.js?v=2701020310';
 
 // The three kinds of weather: the sky from top to horizon, the three layers of a cloud, the haze, the light, and the sea (shallow, deep).
 const LOOKS = {
@@ -424,7 +424,7 @@ export class View {
   #way(c) { const d = points(this.w, c, c.yaw, 0), l = Math.hypot(d.x, d.z) || 1; return [d.x / l, d.z / l]; }
   /** One step of the Terrain Laser: everything in it happens at once, and the camera stays with the cannon. */
   burn(o, told) { const seen = this.seen; this.run = { ...o, t: 0, at: 0, told, quick: true, kill: null }; this.cutting = true; try { for (const e of o.ev) this.#event(e); } finally { this.cutting = false; this.run = null; this.seen = seen; } const now = performance.now(); if (this.owed && now - this.rested > 1000) this.rest(); else if (this.chips && now - (this.chipped || 0) > 450) this.#chip(); }
-  show(shot, told, quick) { for (const c of this.cannons.values()) if (c.goal) { c.x = c.goal.x; c.z = c.goal.z; c.goal = null; } this.run = { ...shot, t: 0, at: 0, told, quick, kill: quick ? null : kill(shot) }; this.balls = []; if (!quick) { this.mode = 'shot'; this.focus = null; } else if (shot.by) this.focus = shot.by; this.track = null; const from = this.cannons.get(shot.by); if (from) this.way = this.#way(from); this.watch = INSTANT.has(weapon(shot.w).kind) && shot.w !== 'push' ? shot.by : null; this.wide_ = shot.env === 'tide' ? { x: 0, z: 0, r: 66, y: 34, at: 0 } : shot.env === 'twister' ? { x: this.w.twist.x, z: this.w.twist.z, r: 88, y: 30, at: 22 } : shot.env === 'raid' ? { ...over(shot), r: 100, y: 64, at: 6 } : null; if (shot.env === 'frost' || shot.env === 'desert') this.seen = V(this.look.x, this.look.y, this.look.z); }      // with nothing flying, the camera stays with the cannon
+  show(shot, told, quick) { for (const c of this.cannons.values()) if (c.goal) { c.x = c.goal.x; c.z = c.goal.z; c.goal = null; } this.run = { ...shot, t: 0, at: 0, told, quick, kill: quick ? null : kill(shot) }; this.balls = []; if (!quick) { this.mode = 'shot'; this.focus = null; } else if (shot.by) this.focus = shot.by; this.track = null; const from = this.cannons.get(shot.by); if (from) this.way = this.#way(from); this.watch = INSTANT.has(weapon(shot.w).kind) && shot.w !== 'push' ? shot.by : null; this.wide_ = shot.env === 'tide' ? { x: 0, z: 0, r: 66, y: 34, at: 0 } : shot.env === 'twister' ? { x: this.w.twist.x, z: this.w.twist.z, r: 88, y: 30, at: 22 } : shot.env === 'erupt' ? { x: this.w.lava.x, z: this.w.lava.z, r: 82, y: 44, at: 9 } : shot.env === 'raid' ? { ...over(shot), r: 100, y: 64, at: 6 } : null; if (shot.env === 'frost' || shot.env === 'desert') this.seen = V(this.look.x, this.look.y, this.look.z); }      // with nothing flying, the camera stays with the cannon
   #event(e) {
     const w = this.w, p = e.p && w.players.find(p => p.id === e.p), c = e.p && this.cannons.get(e.p); if (this.shots.event(e, p, c)) { this.run.told(e, p); return; }
     if (e.k === 'ball') { const raid = this.run.env === 'raid', b = this.shots.ball(e, raid ? 'bomb' : this.run.w, this.count = (this.count || 0) + 1); if (raid) { b.m.scale.setScalar(1.5); sound.fall(); } this.stage.add(b.m); this.balls.push({ ...b, e, from: this.run.t, puff: 0 }); }
@@ -442,7 +442,7 @@ export class View {
     else if (e.k === 'edit' && e.e.k === 'gust') {      // trees fly to where they stand now
       const was = w.palms.map(p => p.up && [p.x, w.at(p.x, p.z), p.z]); w.edit(e.e); w.palms.forEach((p, i) => { delete p.to; if (e.e.in) { if (was[i] && !p.up) { p.fly = was[i]; p.to = [e.e.x, e.e.y + 5, e.e.z]; p.late = Math.hypot(was[i][0] - e.e.x, was[i][2] - e.e.z) / 32; } } else if (was[i] && (p.x !== was[i][0] || p.z !== was[i][2])) { p.fly = was[i]; p.late = Math.hypot(was[i][0] - e.e.x, was[i][2] - e.e.z) / 70; } }); this.flying = 0; this.mapOld = true; if (this.war && e.e.in) this.war.blast(e.e.x, e.e.y, e.e.z, e.e.r); else if (this.war) for (const d of [12, 26, 40]) this.war.blast(e.e.x + e.e.dx * d, w.at(e.e.x + e.e.dx * d, e.e.z + e.e.dz * d), e.e.z + e.e.dz * d, d * 0.5); }
     else if (e.k === 'edit') { if (e.e.k === 'rod') { w.edit(e.e); this.shots.rods(); return; } const old = (e.e.k === 'column' || e.e.k === 'wall' || e.e.k === 'cone') && w.h.slice(), was = old && w.players.map(p => w.at(p.x, p.z, p.y)); if (e.e.k === 'tide') { w.edit(e.e); for (const q of w.players) { q.y += e.e.d; const a = this.cannons.get(q.id); a.y += e.e.d; } this.ground(); this.swell = -e.e.d; this.stage.position.y = this.swell; this.run.told(e, p); return; }
-      const dry = e.e.k === 'hole' && w.at(e.e.x, e.e.z) > 0; w.edit(e.e); if (e.e.k === 'pour') this.molten.end(); if (this.war) this.war.dug(e.e); if (e.e.k === 'clear') { this.run.told(e, p); return; } const wide = w.fell.length ? { ...e.e, r: Math.max(e.e.r, ...w.fell.map(f => Math.hypot(f.x - e.e.x, f.z - e.e.z) + 1)) } : e.e; const cut = w.fell.filter(f => f.way > 0.3), now = cut.map(f => w.h[f.k]); cut.forEach(f => { w.h[f.k] = f.from; }); const laser = this.cutting; this.cutting = laser || !!e.e.s; this.ground(wide); this.cutting = laser; if (!laser && e.e.s && this.owed && performance.now() - this.rested > 1000) this.rest(); cut.forEach((f, i) => { w.h[f.k] = now[i]; }); if (cut.length) this.#topple(cut, wide); else if (w.fell.length > 2) this.#crash(w.fell);
+      const dry = e.e.k === 'hole' && w.at(e.e.x, e.e.z) > 0; if (e.e.k === 'pour' && this.molten.land(e.e)) { this.run.told(e, p); return; } this.molten.end(); w.edit(e.e); if (this.war) this.war.dug(e.e); if (e.e.k === 'clear') { this.run.told(e, p); return; } const wide = w.fell.length ? { ...e.e, r: Math.max(e.e.r, ...w.fell.map(f => Math.hypot(f.x - e.e.x, f.z - e.e.z) + 1)) } : e.e; const cut = w.fell.filter(f => f.way > 0.3), now = cut.map(f => w.h[f.k]); cut.forEach(f => { w.h[f.k] = f.from; }); const laser = this.cutting; this.cutting = laser || !!e.e.s; this.ground(wide); this.cutting = laser; if (!laser && e.e.s && this.owed && performance.now() - this.rested > 1000) this.rest(); cut.forEach((f, i) => { w.h[f.k] = now[i]; }); if (cut.length) this.#topple(cut, wide); else if (w.fell.length > 2) this.#crash(w.fell);
       if (dry && w.at(e.e.x, e.e.z) < 0) { this.ripple(e.e.x, e.e.z); for (let i = 0; i < 16; i++) { const a = i * 0.39, r = e.e.r * 0.8; this.bit(e.e.x + Math.sin(a) * r, 0.2, e.e.z + Math.cos(a) * r, { c: i % 2 ? '#eafcff' : '#8fdcf0', a: 0.5, b: 1.1, life: 0.9, g: 9, vx: -Math.sin(a) * 4, vy: 3 + Math.random() * 2, vz: -Math.cos(a) * 4 }); } }      // the sea rushes in
       if (old) { sound.rumble(); this.rise = { f: 0, at: e.e, spots: [], gain: w.players.map((p, i) => w.at(p.x, p.z, p.y) - was[i]) }; for (let k = 0; k < old.length; k++) if (old[k] !== w.h[k]) this.rise.spots.push([k, old[k]]); this.#grow(0); } }
     else if (e.k === 'tide') { sound.rumble(); sound.splash(); }
@@ -451,6 +451,7 @@ export class View {
     else if (e.k === 'keg') { w.kegs[e.i].up = 0; this.setKegs(); }
     else if (e.k === 'fling') { sound.whirl(); for (let i = 0; i < 12; i++) this.bit(e.x, e.y, e.z, { c: '#f1f6fa', a: 0.6, b: 2.4, life: 0.8, vx: (Math.random() - 0.5) * 12, vy: 3 + Math.random() * 6, vz: (Math.random() - 0.5) * 12 }); }
     else if (e.k === 'flow') this.#pour(e);
+    else if (e.k === 'erupt') { this.molten.erupt(e); this.shake = 1.1; sound.impact(); }
     else if (e.k === 'drop') { p.y = e.y; }
     else if (e.k === 'heal') { sound.gulp(); p.hp = e.hp; this.tag(p); for (let i = 0; i < 16; i++) this.bit(c.x + Math.random() * 3 - 1.5, c.y + 0.5, c.z + Math.random() * 3 - 1.5, { look: 'hard', c: i % 2 ? '#7dff9a' : '#ffe08a', a: 0.28, life: 1.3, vy: 2 + Math.random() * 3 }); }
     else if (e.k === 'shield') { if (e.on) sound.puff(); else { sound.clang(); for (let i = 0; i < 20; i++) this.bit(c.x, c.y + 1, c.z, { look: 'hard', c: i % 2 ? '#8fe0ff' : '#3f9bff', a: 0.3, life: 0.9, g: 9, vx: (Math.random() - 0.5) * 12, vy: Math.random() * 8, vz: (Math.random() - 0.5) * 12 }); } p.shield = e.on; this.tag(p); }
@@ -481,7 +482,7 @@ export class View {
   #pace(raw) {
     const r = this.run, k = r && r.kill; if (r && r.quick) return QUICK; if (!k || k.f >= 1) return 1;
     if (k.f == null) {
-      if (r.t >= k.at || r.t + raw < k.at) return 1; this.#play(Math.max(0, k.at - r.t)); if (this.run !== r) return 1; const c = this.cannons.get(k.p); if (k.x == null) { k.x = c.x; k.y = c.y + 1; k.z = c.z; } const ball = r.ev.filter(e => e.k === 'ball' && e.pts.length > 5).map(e => e.pts.slice(Math.max(0, Math.min(e.pts.length / 3 - 1, Math.round((k.at - e.t) * 30))) * 3).slice(0, 3)).sort((a, b) => Math.hypot(a[0] - k.x, a[2] - k.z) - Math.hypot(b[0] - k.x, b[2] - k.z))[0] || [k.x, k.y, k.z];
+      if (r.t >= k.at || r.t + raw < k.at) return 1; this.#play(Math.max(0, k.at - r.t)); if (this.run !== r) return 1; const c = this.cannons.get(k.p); if (k.x == null) { k.x = c.x; k.y = c.y + 1; k.z = c.z; } const ball = k.lava ? [k.x, k.y, k.z] : r.ev.filter(e => e.k === 'ball' && e.pts.length > 5).map(e => e.pts.slice(Math.max(0, Math.min(e.pts.length / 3 - 1, Math.round((k.at - e.t) * 30))) * 3).slice(0, 3)).sort((a, b) => Math.hypot(a[0] - k.x, a[2] - k.z) - Math.hypot(b[0] - k.x, b[2] - k.z))[0] || [k.x, k.y, k.z];
       k.mid = V((ball[0] + c.x) / 2, Math.max((ball[1] + c.y + 1) / 2, c.y + 0.8), (ball[2] + c.z) / 2); k.wide = Math.max(7.5, Math.hypot(ball[0] - c.x, ball[2] - c.z) * 1.1 + 5); k.f = 0; k.from = Math.atan2(this.eye.x - k.mid.x, this.eye.z - k.mid.z); k.far = Math.hypot(this.eye.x - k.mid.x, this.eye.z - k.mid.z); k.high = this.eye.y; k.look = this.look.clone(); sound.slowmo(KILL_S);
     }
     k.f = Math.min(1, k.f + Math.min(raw, 0.25) / KILL_S); return 0.035;
@@ -512,9 +513,9 @@ export class View {
     this.#alive(dt); this.#camera(Math.min(raw, pace < 1 ? 0.25 : 0.05)); this.#near(); this.water.material.uniforms.time.value = this.time; if (this.code && this.code.visible) { this.code.material.uniforms.time.value = this.time; this.code.position.copy(this.cam.position); } this.water.material.uniforms.eye.value.copy(this.cam.position); this.sky.position.copy(this.cam.position); this.gl.render(this.scene, this.cam);
     if (this.snap && this.time >= this.snap.at) { const { wide, tell } = this.snap, from = this.gl.domElement, c = document.createElement('canvas'); this.snap = null; try { c.width = wide; c.height = Math.round(wide * from.height / from.width); c.getContext('2d').drawImage(from, 0, 0, c.width, c.height); tell(c.toDataURL('image/jpeg', 0.55)); } catch (e) {} }
   }
-  /** The lava runs: watched from where it comes from, to where it goes. */
+  /** The lava runs. The camera stays where it is: no show of it. */
   #pour(e) {
-    this.molten.pour(e); this.seen = V(e.x, e.y, e.z); const l = this.w.lava; if (l) { const x = l.x - e.x, z = l.z - e.z, d = Math.hypot(x, z); if (d > 3) this.way = [x / d, z / d]; } this.shake = Math.max(this.shake, 0.6); sound.rumble(); sound.sizzle();
+    this.molten.pour(e); sound.sizzle();
   }
   /** A tower comes up out of the ground instead of just being there. Only the picture: the rules have it at full height at once. */
   #grow(dt) {
