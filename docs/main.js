@@ -1,16 +1,16 @@
 // The screens, the controls, and what each device does with what the host tells it.
-import { machine, party } from './slots.js?v=2701020127';
-import { cost, DRIVE, DRIVE_FAR, DRIVE_FAST, reach, PUSH, WORLD, resettle, WEAPONS, INSTANT, weapon, MAPS, MEDIUM, LARGE, SKIES, COLORS, color, PUFFY, PUFFY_GOLD, path, newMatch, decoy, unpack, MAX_PITCH, lowest, points, sandstorm } from './sim.js?v=2701020127';
-import { note, pic, vitals, send as sendLog, on as logOn, setOn as setLog, BUILD } from './diag.js?v=2701020127';
-import { keepAwake, awakeState } from './awake.js?v=2701020127';
-import { freshen, newer, fetched, moveTo, settled, carry, carried } from './update.js?v=2701020127';
-import { View } from './view.js?v=2701020127';
-import { Host } from './host.js?v=2701020127';
-import { isPrivate, roomName, opens, HostRoom, joinRoom, takeLink, openRooms, sweepLeft, signIn, signedIn, who, invite, hasKey, canOnline, device, VERSION } from './net.js?v=2701020127';
-import { bells, enlist, people as crewOf, send as sendInvite, allow } from './invite.js?v=2701020127';
-import { skinStart } from './skin.js?v=2701020127';
-import { fill, inApp, ios, needsHome, addHome, keepInvite, keptInvite, tall } from './home.js?v=2701020127';
-import { play as sound, wake, muted, setMuted, music, setMusic, theme, inMatch, tuneState } from './sound.js?v=2701020127';
+import { machine, party } from './slots.js?v=2701020151';
+import { cost, seat, DRIVE_FAST, reach, PUSH, WORLD, resettle, WEAPONS, INSTANT, weapon, MAPS, MEDIUM, LARGE, SKIES, COLORS, color, PUFFY, PUFFY_GOLD, path, newMatch, decoy, unpack, MAX_PITCH, lowest, points, sandstorm } from './sim.js?v=2701020151';
+import { note, pic, vitals, send as sendLog, on as logOn, setOn as setLog, BUILD } from './diag.js?v=2701020151';
+import { keepAwake, awakeState } from './awake.js?v=2701020151';
+import { freshen, newer, fetched, moveTo, settled, carry, carried } from './update.js?v=2701020151';
+import { View } from './view.js?v=2701020151';
+import { Host } from './host.js?v=2701020151';
+import { isPrivate, roomName, opens, HostRoom, joinRoom, takeLink, openRooms, sweepLeft, signIn, signedIn, who, invite, hasKey, canOnline, device, VERSION } from './net.js?v=2701020151';
+import { bells, enlist, people as crewOf, send as sendInvite, allow } from './invite.js?v=2701020151';
+import { skinStart } from './skin.js?v=2701020151';
+import { fill, inApp, ios, needsHome, addHome, keepInvite, keptInvite, tall } from './home.js?v=2701020151';
+import { play as sound, wake, muted, setMuted, music, setMusic, theme, inMatch, tuneState } from './sound.js?v=2701020151';
 
 const $ = id => document.getElementById(id), el = (tag, text, cls) => { const e = document.createElement(tag); if (text != null) e.textContent = text; if (cls) e.className = cls; return e; };
 const SCREENS = ['home', 'menu', 'sign', 'online', 'list', 'lobby', 'hud', 'over', 'ask'], show = id => { for (const s of SCREENS) $(s).hidden = s !== id; $('arms').hidden = $('locked').hidden = $('alms').hidden = $('guests').hidden = $('bell').hidden = true; };
@@ -177,7 +177,7 @@ let freshAt = 0;
 /** The host's device looks for a new version and has everyone fetch it first. */
 async function prepare(build) { if (!build || !await fetched(build)) return; if (fresh !== build) { fresh = build; freshAt = Date.now(); } if (room && room.net) room.net.send({ t: 'soon', build }); }
 setInterval(async () => { if (G && room && room.host && !moving && !document.hidden) prepare(fresh || await newer()); }, 20000);
-const own = () => ({ power: G.power, last: G.last, lastDeg: G.lastDeg, arm: G.arm, flag: view.flagged, cam: [view.eye.toArray(), view.look.toArray()] });
+const own = () => ({ power: G.power, last: G.last, aimed: G.aimed, arm: G.arm, flag: view.flagged, cam: [view.eye.toArray(), view.look.toArray()] });
 /** What is still flying on this screen may land first. */
 const idle = async () => { for (const from = Date.now(); G && (view.run || queue.length) && Date.now() - from < 5000; ) await new Promise(ok => setTimeout(ok, 60)); };
 async function carryOn(build, o, hand) { moving = true; await idle(); carry({ ...o, my: G && own() }); moveTo(build, hand()); }
@@ -219,7 +219,7 @@ async function takeUp(c) {
 let queue = [];
 keepAwake(() => !!room);      // in the lobby, in a match, and while the others play
 /** Things happen on the screen one after the other, so what comes while a shot is still being shown waits for it. */
-function hear(m) { if (m.t !== 'aim' && (m.t !== 'drove' || m.buy || !m.left) && (m.t !== 'beam' || m.off)) note('game', m.t === 'start' ? { t: 'start', seed: m.d.seed, map: m.d.map, sky: m.d.sky, players: m.d.players, edits: (m.d.edits || []).length } : m); if (m.t === 'start') { queue = []; return begin(m); } if (!G) return; if (m.t === 'slot') return luck(m); if (m.t === 'deal') return deals(m); if (m.t === 'gave') return gave(m); queue.push(m); next(); }
+function hear(m) { if (m.t !== 'aim' && (m.t !== 'drove' || m.first || m.broke) && (m.t !== 'beam' || m.off)) note('game', m.t === 'start' ? { t: 'start', seed: m.d.seed, map: m.d.map, sky: m.d.sky, players: m.d.players, edits: (m.d.edits || []).length } : m); if (m.t === 'start') { queue = []; return begin(m); } if (!G) return; if (m.t === 'slot') return luck(m); if (m.t === 'deal') return deals(m); if (m.t === 'gave') return gave(m); queue.push(m); next(); }
 const gild = (p, by) => { p.gold += by; for (const q of [G.shown, ...queue]) { if (!q || !by) continue; if (q.t === 'turn' && q.p === p.id) q.gold += by; if (q.t === 'shot') q.now.players.find(x => x.id === p.id).gold += by; } };
 const myself = () => G && G.w.players.find(p => p.id === room.me), news = (text, kind) => { const d = el('div', text, kind); $('news').append(d); setTimeout(() => d.remove(), 5000); }, coinsOf = n => n + (n === 1 ? ' coin' : ' coins');
 /** Someone who is out spins with the devil. Only their own screen shows the reels; everyone hears of it if it works (risen). */
@@ -252,7 +252,7 @@ function next() {
     const m = queue.shift(), p = m.p && G.w.players.find(p => p.id === m.p);
     if (m.t === 'aim') { if (!(m.p === room.me && G.turn === room.me)) { view.aim(m.p, m.yaw, m.pitch); G.theirs = { q: m.q, w: m.w, s: m.s === true }; G.near = m.z || 1; view.above = G.high = !!m.v; /* the island from above and the zoom too */ } }
     else if (m.t === 'turn') {
-      G.paused = false; G.call = 0; G.high = false; G.near = 1; G.turn = m.p; G.fare = { n: 0, left: 0 }; park(); G.ends = m.free ? Infinity : Date.now() + m.left; G.w.wind = m.wind; G.env = m.env; if (m.calm != null) G.w.calm = m.calm; G.w.blizzard = m.blizzard || false; if (m.front) G.w.front = m.front; if (G.w.props) { G.w.roll(1); G.w.drive(m.tanks); } if (G.w.twist) G.w.twist.off = !!m.still;      /* what the host says counts, so no screen keeps either a turn too long */ p.gold = m.gold; if (m.spawn) { Object.assign(p, { hp: 100 }); delete p.down; const e = m.spawn.e; if (e && !G.w.edits.some(q => q.k === 'level' && q.x === e.x && q.z === e.z && q.d === e.d)) { G.w.edit(e); view.ground(e); } view.arrive(p, m.spawn); } G.state = m.p === room.me ? 'aim' : 'wait'; view.mode = 'aim'; view.focus = m.p; view.above = false; view.seen = null; G.theirs = null; sentAs = '';
+      G.paused = false; G.call = 0; G.high = false; G.near = 1; G.turn = m.p; G.fare = { n: 0, paid: 0 }; park(); G.ends = m.free ? Infinity : Date.now() + m.left; G.w.wind = m.wind; G.env = m.env; if (m.calm != null) G.w.calm = m.calm; G.w.blizzard = m.blizzard || false; if (m.front) G.w.front = m.front; if (G.w.props) { G.w.roll(1); G.w.drive(m.tanks); } if (G.w.twist) G.w.twist.off = !!m.still;      /* what the host says counts, so no screen keeps either a turn too long */ p.gold = m.gold; if (m.spawn) { Object.assign(p, { hp: 100 }); delete p.down; const e = m.spawn.e; if (e && !G.w.edits.some(q => q.k === 'level' && q.x === e.x && q.z === e.z && q.d === e.d)) { G.w.edit(e); view.ground(e); } view.arrive(p, m.spawn); } G.state = m.p === room.me ? 'aim' : 'wait'; view.mode = 'aim'; view.focus = m.p; view.above = false; view.seen = null; G.theirs = null; sentAs = '';
       if (G.state === 'aim') { const c = view.cannons.get(room.me); G.yaw = c.yaw; G.pitch = c.pitch; turnBy(0, 0); if (cost(G.w, weapon(G.arm)) > p.gold) G.arm = 'ball'; sound.turn(); if (navigator.vibrate) try { navigator.vibrate(60); } catch (e) {} if (!slots.open) banner('Your turn'); } else banner(p.name + '\'s turn'); people(); controls();
     } else if (m.t === 'shot') {
       park(); G.state = 'show'; G.by = m.o.by; G.shown = m; G.turn = null;
@@ -262,10 +262,10 @@ function next() {
         view.show(m.o, told, m.quick); view.run.done = () => { if (!G) return; G.shown = null; settle(m.now); note('sum', sum()); next(); }; continue;
       }
       const by = G.w.players.find(p => p.id === m.o.by), c = view.cannons.get(by.id); view.aim(by.id, m.yaw, m.pitch); c.yaw = m.yaw; c.pitch = m.pitch; by.gold -= cost(G.w, weapon(m.o.w)); people(); controls(); if (m.o.w !== 'ball') feed(by.name + (by.name === 'You' ? ' use ' : ' uses ') + weapon(m.o.w).name);
-      view.above = false; if (by.id === room.me) { const b = m.o.ev.find(e => e.k === 'ball'); if (b) { const q = b.pts, n = q.length; view.flag({ x: q[n - 3], y: q[n - 2], z: q[n - 1] }); G.lastDeg = degOf(m.yaw, m.pitch); } } view.show(m.o, told, m.quick); view.photo(180, d => pic('shot ' + m.o.w, d), 1); view.run.done = () => { if (!G) return; G.shown = null; settle(m.now); note('sum', sum()); next(); };
+      view.above = false; if (by.id === room.me) { const b = m.o.ev.find(e => e.k === 'ball'); if (b) { const q = b.pts, n = q.length; view.flag({ x: q[n - 3], y: q[n - 2], z: q[n - 1] }); } } view.show(m.o, told, m.quick); view.photo(180, d => pic('shot ' + m.o.w, d), 1); view.run.done = () => { if (!G) return; G.shown = null; settle(m.now); note('sum', sum()); next(); };
     } else if (m.t === 'drove') {
-      if (m.tanks && G.w.props) { G.w.ways.clear(); for (const [i, x, z, a] of m.tanks) Object.assign(G.w.props[i], { x, z, a }); } const went = p.x !== m.x || p.z !== m.z; Object.assign(p, { x: m.x, y: m.y, z: m.z }); if (went) { view.drove(p); sound.roll(); } if (p.gold !== m.gold) { p.gold = m.gold; people(); } if (m.buy) feed(p.name + (p.name === 'You' ? ' drive' : ' drives')); if (m.lit) told({ k: 'lit' }, (p.fire = m.lit, p));
-      if (p.id === room.me && G.fare) { G.fare = { n: m.n, left: m.left }; if (m.stop) wheels.stuck = performance.now(); if (G.state === 'aim') turnBy(0, 0); if (went && !m.left) { park(); controls(); } }
+      if (m.tanks && G.w.props) { G.w.ways.clear(); for (const [i, x, z, a] of m.tanks) Object.assign(G.w.props[i], { x, z, a }); } const went = p.x !== m.x || p.z !== m.z; Object.assign(p, { x: m.x, y: m.y, z: m.z }); if (went) { view.drove(p); sound.roll(); } { const paid = p.gold - m.gold; if (paid) { p.gold = m.gold; people(); } if (p.id === room.me && G.fare && paid > 0) G.fare.paid += paid; } if (m.first) feed(p.name + (p.name === 'You' ? ' drive' : ' drives')); if (m.lit) told({ k: 'lit' }, (p.fire = m.lit, p));
+      if (p.id === room.me && G.fare) { G.fare.n = m.n; if (m.stop) wheels.stuck = performance.now(); if (went) { G.last = G.aimed = null; view.flag(null); } if (G.state === 'aim') { turnBy(0, 0); if (m.broke && wheels.on) { halt(); banner('Out of gold'); } else $('again').disabled = !still(); } }
     } else if (m.t === 'burn') { G.turn = null; if (G.state === 'aim') G.state = 'wait'; view.burn(m.o, told); settle(m.now); controls();
     } else if (m.t === 'beam') {      // the Terrain Laser: a step of it, or its end
       if (m.off) { G.lit = 0; view.burn(m.o, told); settle(m.now); view.shots.dark(); G.turn = null; if (G.state === 'aim') G.state = 'wait'; note('sum', sum()); controls(); people(); continue; }
@@ -283,10 +283,10 @@ function next() {
 /** The state of this screen in a few numbers. After the same shot they must be the same on every device. */
 function sum() { let t = 0; for (const y of G.w.h) t += y; return { ground: Math.round(t), edits: (G.w.edits || []).length, players: G.w.players.map(p => [p.id, Math.round(p.x * 10) / 10, Math.round(p.z * 10) / 10, p.hp, p.lives]) }; }
 function settle(now) { if (!G) return; now.players.forEach((q, i) => Object.assign(G.w.players[i], q)); G.w.chests = now.chests; if (now.fires) G.w.fires = now.fires; if (now.kegs) { G.w.kegs = now.kegs; view.setKegs(); } view.setChests(); for (const p of G.w.players) { const c = view.cannons.get(p.id); c.x = p.x; c.z = p.z; c.goal = null; view.tag(p); } people(); }
-function begin(m) { slots.reset(); G = { w: unpack(m.d), state: 'wait', arm: 'ball', turn: null, power: 0.6, last: null }; view.open(G.w); shownMap = ''; view.mode = 'aim'; view.focus = room.me; view.above = false; show('hud'); $('feed').replaceChildren(); banner(MAPS.find(x => x[0] === G.w.map)[1]); if (mine && mine.seed && mine.seed !== G.w.seed) mine = null; const was = mine; if (mine) { G.power = mine.power ?? 0.6; G.last = mine.last; G.lastDeg = mine.lastDeg; G.arm = mine.arm || 'ball'; view.flag(mine.flag); mine = null; } people(); controls(); theme(G.w.map); inMatch(true); if (was && was.cam) { view.eye.fromArray(was.cam[0]); view.look.fromArray(was.cam[1]); } view.frame(0.001); settled(); }
+function begin(m) { slots.reset(); G = { w: unpack(m.d), state: 'wait', arm: 'ball', turn: null, power: 0.6, last: null }; view.open(G.w); shownMap = ''; view.mode = 'aim'; view.focus = room.me; view.above = false; show('hud'); $('feed').replaceChildren(); banner(MAPS.find(x => x[0] === G.w.map)[1]); if (mine && mine.seed && mine.seed !== G.w.seed) mine = null; const was = mine; if (mine) { G.power = mine.power ?? 0.6; G.last = mine.last; G.aimed = mine.aimed; G.arm = mine.arm || 'ball'; view.flag(mine.flag); mine = null; } people(); controls(); theme(G.w.map); inMatch(true); if (was && was.cam) { view.eye.fromArray(was.cam[0]); view.look.fromArray(was.cam[1]); } view.frame(0.001); settled(); }
 function told(e, p) {
   if (!G || !room) return;      // the person left while the shot was still being shown
-  if (p && p.id === room.me && (e.k === 'move' || e.k === 'lost')) { view.flag(null); G.last = G.lastDeg = null; }      // from a new place the last shot says nothing
+  if (p && p.id === room.me && (e.k === 'move' || e.k === 'lost')) { view.flag(null); G.last = G.aimed = null; }      // from a new place the last shot says nothing
   if (e.k === 'gold') { if (p.id === room.me) feed('+' + e.gold + ' gold' + (e.why === 'treasure' ? ', treasure!' : '')); people(); } else if (e.k === 'hurt') { if (e.why === 'fire') feed(p.name + (p.name === 'You' ? ' burn' : ' burns') + ' -' + e.n); else if (e.n > 4 || G.w.blizzard) feed(p.name + ' -' + e.n); people(); }
   else if (e.k === 'lit') { feed(p.name + (p.name === 'You' ? ' are' : ' is') + ' on fire!'); people(); }
   else if (e.k === 'heal') { feed(p.name + (p.name === 'You' ? ' drink up' : ' drinks up')); people(); } else if (e.k === 'shield') { feed(e.on ? p.name + (p.name === 'You' ? ' put up a Plasma Shield' : ' puts up a Plasma Shield') : (p.name === 'You' ? 'Your' : p.name + '\'s') + ' Plasma Shield took the hit'); people(); }
@@ -315,14 +315,19 @@ function people() {
 /** The host's switch in Creative Mode: whether the camera goes with every attack, on all screens. Without it they are over sooner (QUICK). */
 function chaser() { const b = $('chase'), on = !room.quick; b.hidden = !(room.host && G && G.w.free); b.setAttribute('aria-pressed', on); b.lastChild.textContent = on ? 'On' : 'Off'; }
 $('chase').onclick = () => { if (!room || !room.engine) return; room.quick = !room.quick; room.engine.quick = room.quick; chaser(); };
-function controls() { chaser();  const a = weapon(G.arm), mine = G.state === 'aim'; $('ctl').style.visibility = mine ? '' : 'hidden'; $('deg').hidden = $('sights').hidden = $('drive').hidden = !mine; if (!mine) park(); $('drive').lastChild.textContent = G.fare && G.fare.left ? feet(G.fare.left) : cost(G.w, DRIVE) ? DRIVE.cost + ' gold' : 'Free'; $('arm').children[0].textContent = a.name; $('arm').children[1].textContent = cost(G.w, a) ? a.rate ? a.rate + ' a second' : cost(G.w, a) + ' gold' : 'Free'; $('pow').style.visibility = INSTANT.has(a.kind) ? 'hidden' : ''; $('fire').textContent = a.rate ? lit() ? 'Stop' : 'Fire' : INSTANT.has(a.kind) ? 'Use' : 'Fire'; $('mark').hidden = G.last == null; $('mark').style.left = (G.last ?? 0) * 100 + '%'; showPower(); if (!mine) $('arms').hidden = true; }
+function controls() { chaser();  const a = weapon(G.arm), mine = G.state === 'aim'; $('ctl').style.visibility = mine ? '' : 'hidden'; $('sights').hidden = $('again').hidden = !mine; if (!mine) park(); $('again').disabled = !still(); $('arm').children[0].textContent = a.name; $('arm').children[1].textContent = cost(G.w, a) ? a.rate ? a.rate + ' a second' : a.kind === 'drive' ? cost(G.w, a) * 10 + ' per 10 ft' : cost(G.w, a) + ' gold' : 'Free'; $('pow').style.visibility = INSTANT.has(a.kind) ? 'hidden' : ''; $('fire').textContent = a.rate ? lit() ? 'Stop' : 'Fire' : a.kind === 'drive' ? 'Drive' : INSTANT.has(a.kind) ? 'Use' : 'Fire'; $('mark').hidden = G.last == null; $('mark').style.left = (G.last ?? 0) * 100 + '%'; showPower(); if (!mine) $('arms').hidden = true; }
 /** The Terrain Laser burns (the last step of it was just now). */
 const lit = () => !!G && !!G.lit && Date.now() - G.lit < 1200;
-function trigger() { if (wheels.on) return;
+function trigger() { if (wheels.on) return halt();
   if (!G || slots.open || !$('arms').hidden || !$('ask').hidden) return; const a = weapon(G.arm);
   if (G.state === 'aim' && (a.rate || lit())) { view.above = false; return tell({ t: 'beam', on: !lit(), yaw: G.yaw, pitch: G.pitch, q: G.power, w: G.arm, z: Math.round(pinched * 100) / 100, s: view.sights }); }
-  if (G.state === 'aim') { view.above = false; if (INSTANT.has(a.kind)) return send(0); G.last = G.power; send(G.power); }
+  if (G.state === 'aim' && a.kind === 'drive') return roll();
+  if (G.state === 'aim') { view.above = false; if (INSTANT.has(a.kind)) return send(0); const me = myself(); G.last = G.power; G.aimed = { yaw: G.yaw, pitch: G.pitch, power: G.power, on: spotOf(me) }; send(G.power); }
 }
+/** Where a cannon stands and how it leans. Last Aim is only there while that is as it was when the shot was fired: whatever moves the cannon, or the ground under it, ends it. */
+const spotOf = p => { const u = seat(G.w, p.x, p.z, p.y); return [p.x, p.y, p.z, u.x * 20, u.z * 20]; };
+function still() { const me = G.aimed && myself(); if (me && me.lives > 0 && !me.down && spotOf(me).every((v, i) => Math.abs(v - G.aimed.on[i]) < 0.05)) return true; if (G.state === 'aim') G.aimed = null; return false; }
+$('again').onclick = () => { if (!G || G.state !== 'aim' || lit() || wheels.on || !still()) return controls(); const a = G.aimed; G.yaw = a.yaw; G.pitch = a.pitch; turnBy(0, 0); setPower(a.power); };
 function send(power) { G.state = 'sent'; controls(); tell({ t: 'fire', yaw: G.yaw, pitch: G.pitch, power, w: G.arm }); }
 /** The power is set by sliding on the bar, in steps of 1%, and stays where it was left. The dots follow it. */
 function setPower(p) { if (!G || G.state !== 'aim') return; G.power = Math.round(Math.max(0, Math.min(1, p)) * 100) / 100; showPower(); }
@@ -334,7 +339,7 @@ for (const [id, d] of [['less', -0.01], ['more', 0.01]]) { let t = 0; const stop
 $('sea').addEventListener('wheel', ev => { if (ev.ctrlKey) return ev.preventDefault(), zoomBy(Math.exp(-ev.deltaY * 0.01)); if (G && G.state === 'aim') setPower(G.power - Math.sign(ev.deltaY) * 0.01); }, { passive: false });      // (with Ctrl: also what a pinch on a touchpad sends)
 $('fire').onclick = trigger;
 let lab = false;      // the page of experimental attacks
-function armory() { if (!G || G.state !== 'aim') return; const me = G.w.players.find(p => p.id === room.me); $('armLab').textContent = lab ? 'Back to the classics' : 'Experimental attacks'; $('armLab').setAttribute('aria-pressed', lab); $('armList').replaceChildren(...WEAPONS.filter(a => !!a.x === lab).map(a => { const b = el('button'), i = el('img'); i.src = view.shots.icon(a.id); i.alt = ''; b.append(i, el('span', a.name), el('em', cost(G.w, a) ? a.rate ? a.rate + '/s' : cost(G.w, a) : 'Free'), el('small', a.tip)); b.setAttribute('aria-pressed', a.id === G.arm); b.disabled = cost(G.w, a) > me.gold; b.onclick = () => { G.arm = a.id; $('arms').hidden = true; controls(); }; return b; })); $('armList').scrollTop = 0; $('arms').hidden = false; }
+function armory() { if (!G || G.state !== 'aim') return; const me = G.w.players.find(p => p.id === room.me); $('armLab').textContent = lab ? 'Back to the classics' : 'Experimental attacks'; $('armLab').setAttribute('aria-pressed', lab); $('armList').replaceChildren(...WEAPONS.filter(a => !!a.x === lab).map(a => { const b = el('button'), i = el('img'); i.src = view.shots.icon(a.id); i.alt = ''; b.append(i, el('span', a.name), el('em', cost(G.w, a) ? a.rate ? a.rate + '/s' : a.kind === 'drive' ? cost(G.w, a) * 10 + '/10 ft' : cost(G.w, a) : 'Free'), el('small', a.tip)); b.setAttribute('aria-pressed', a.id === G.arm); b.disabled = cost(G.w, a) > me.gold; b.onclick = () => { if (G.arm !== 'drive') G.before = G.arm; G.arm = a.id; $('arms').hidden = true; controls(); }; return b; })); $('armList').scrollTop = 0; $('arms').hidden = false; }
 $('arm').onclick = () => { if (G.state !== 'aim' || lit()) return; lab = !!weapon(G.arm).x; armory(); }; $('armLab').onclick = () => { lab = !lab; armory(); };
 $('arms').onclick = ev => { if (ev.target === $('arms')) $('arms').hidden = true; };
 $('map').onclick = () => { if (G && G.state === 'aim') view.above = !view.above; };      // whoever watches sees what the player sees
@@ -343,10 +348,12 @@ const muteText = () => { $('mute').textContent = muted ? 'Sound off' : 'Sound on
 $('quit').onclick = () => { $('askNote').textContent = room.solo ? 'This match will be over.' : room.host ? 'You are the host, so it ends for everyone.' : 'You can join again with the same code while it is going.'; $('ask').hidden = false; };
 $('askNo').onclick = () => { $('ask').hidden = true; }; $('askYes').onclick = () => { leave(); menu(); };
 
-// Driving: two sticks as on a controller, in place of power and Fire. Left: forward and back. Right: the same as dragging on the picture. W and S drive too.
-const wheels = { on: false, go: 0, x: 0, y: 0, owed: 0, sent: 0, stuck: 0, was: '' }, feet = m => Math.max(1, Math.round(m / DRIVE_FAR * 10)) + ' ft';
-function park() { wheels.on = false; wheels.go = wheels.x = wheels.y = wheels.owed = 0; $('hud').classList.remove('driving'); $('sticks').hidden = true; $('drive').setAttribute('aria-pressed', false); for (const s of ['stickL', 'stickR']) $(s).firstElementChild.style.transform = ''; }
-$('drive').onclick = () => { if (wheels.on) return park(); if (!G || G.state !== 'aim' || lit()) return; const me = myself(); if (!G.fare.left && cost(G.w, DRIVE) > me.gold) return banner('Not enough gold'); wheels.on = true; view.above = false; $('arms').hidden = true; $('hud').classList.add('driving'); $('sticks').hidden = false; $('drive').setAttribute('aria-pressed', true); }; $('driven').onclick = () => { park(); if (G) controls(); };
+// Driving, before the shot: two sticks as on a controller. Left: forward and back. Right: the same as dragging on the picture. W and S drive too. It goes on until Stop, or until the gold or the time is gone; the turn is not over with it.
+const wheels = { on: false, go: 0, x: 0, y: 0, owed: 0, sent: 0, stuck: 0, was: '' };
+function park() { wheels.on = false; wheels.go = wheels.x = wheels.y = wheels.owed = 0; $('hud').classList.remove('driving'); $('sticks').hidden = true; for (const s of ['stickL', 'stickR']) $(s).firstElementChild.style.transform = ''; }
+function roll() { if (!G || G.state !== 'aim' || lit()) return; const me = myself(); if (cost(G.w, weapon('drive')) > me.gold) return banner('Not enough gold'); wheels.on = true; view.above = false; $('arms').hidden = true; $('hud').classList.add('driving'); $('sticks').hidden = false; }
+/** Done driving: back to the attack from before, for the shot. */
+function halt() { park(); if (!G) return; const was = G.before || 'ball'; G.arm = was === 'drive' || cost(G.w, weapon(was)) > myself().gold ? 'ball' : was; controls(); } $('driven').onclick = halt;
 for (const [id, set] of [['stickL', (x, y) => { wheels.go = -y; }], ['stickR', (x, y) => { wheels.x = x; wheels.y = y; }]]) {
   const s = $(id), knob = s.firstElementChild, left = id === 'stickL'; let held = null; const at = ev => { const b = s.getBoundingClientRect(), R = b.width * 0.36; let x = left ? 0 : (ev.clientX - b.left - b.width / 2) / R, y = (ev.clientY - b.top - b.height / 2) / R; const f = Math.hypot(x, y); if (f > 1) { x /= f; y /= f; } knob.style.transform = `translate(${x * R}px,${y * R}px)`; const soft = v => { const a = Math.hypot(x, y); return a < 0.12 ? 0 : v; }; set(soft(x), soft(y)); };
   s.addEventListener('pointerdown', ev => { if (held != null) return; ev.preventDefault(); held = ev.pointerId; try { s.setPointerCapture(held); } catch (e) {} at(ev); }); s.addEventListener('pointermove', ev => { if (ev.pointerId === held) at(ev); }); for (const t of ['pointerup', 'pointercancel', 'lostpointercapture']) s.addEventListener(t, ev => { if (ev.pointerId !== held) return; held = null; knob.style.transform = ''; set(0, 0); });
@@ -354,14 +361,12 @@ for (const [id, set] of [['stickL', (x, y) => { wheels.go = -y; }], ['stickR', (
 /** Each picture while the sticks are there. */
 function steer(dt, now) {
   const k = Math.min(dt, 0.05), c = v => v * Math.abs(v); if (wheels.x || wheels.y) turnBy(c(wheels.x) * 1.6 * k, -c(wheels.y) * 1.1 * k); const go = Math.max(-1, Math.min(1, wheels.go + keys.has('KeyW') - keys.has('KeyS'))); wheels.owed = go ? wheels.owed + go * DRIVE_FAST * k : 0;
-  if (now - wheels.sent > 80 && Math.abs(wheels.owed) > 0.004) { tell({ t: 'drive', n: G.fare.left ? G.fare.n : G.fare.n + 1, d: wheels.owed, yaw: G.yaw }); wheels.owed = 0; wheels.sent = now; }
-  const t = now - wheels.stuck < 500 ? 'Blocked' : feet(G.fare.left || DRIVE_FAR) + (G.fare.left ? ' left' : cost(G.w, DRIVE) ? '\n' + DRIVE.cost + ' gold' : ''); if (t !== wheels.was) $('fuel').textContent = wheels.was = t;
+  if (now - wheels.sent > 80 && Math.abs(wheels.owed) > 0.004) { tell({ t: 'drive', d: wheels.owed, yaw: G.yaw }); wheels.owed = 0; wheels.sent = now; }
+  const t = now - wheels.stuck < 500 ? 'Blocked' : G.fare.n + ' ft' + (cost(G.w, weapon('drive')) ? '\n' + G.fare.paid + ' gold' : ''); if (t !== wheels.was) $('fuel').textContent = wheels.was = t;
 }
 
 // Aiming: a finger or the mouse anywhere on the picture, or the arrow keys.
 let drag = null; const sea = $('sea'), keys = new Set(); let sentAim = 0, sentAs = '';
-/** How steeply a shot leaves, seen from the horizon, whatever the ground the cannon stands on. */
-const degOf = (yaw, pitch) => Math.round(Math.asin(Math.max(-1, Math.min(1, points(G.w, G.w.players.find(p => p.id === room.me), yaw, pitch).y))) * 57.3);
 function turnBy(dx, dy) { if (!G || G.state !== 'aim') return; G.yaw -= dx; G.pitch = Math.max(lowest(G.w, G.w.players.find(p => p.id === room.me), G.yaw), Math.min(MAX_PITCH, G.pitch + dy)); view.aim(room.me, G.yaw, G.pitch); }
 // One finger aims. Two fingers pinch: nearer and further, on the own turn; it stays as it was left for the next one.
 const fingers = new Map(); let pinched = 1, apart = 0; const gap = () => { const [a, b] = fingers.values(); return Math.hypot(a.x - b.x, a.y - b.y); };
@@ -376,7 +381,7 @@ sea.addEventListener('pointermove', ev => {
   if (!drag || ev.pointerId !== drag.id) return; const dx = ev.clientX - drag.x, dy = ev.clientY - drag.y; drag.x = ev.clientX; drag.y = ev.clientY; const fine = (view.sights ? 0.6 : 1) / Math.max(1, view.magnify); turnBy(dx * 0.0042 * fine, -dy * 0.0036 * fine);
 });
 for (const t of ['pointerup', 'pointercancel', 'lostpointercapture']) sea.addEventListener(t, ev => { fingers.delete(ev.pointerId); if (fingers.size) { const [[id, f]] = fingers; drag = { id, ...f, at: 0 }; } else drag = null; });
-addEventListener('keydown', ev => { if (/^(INPUT|TEXTAREA)$/.test(ev.target.tagName) || !G || $('hud').hidden) return; if (/^Arrow/.test(ev.key)) { keys.add(ev.key); ev.preventDefault(); } if (/^Key[QE]$/.test(ev.code) || (wheels.on && /^Key[WS]$/.test(ev.code))) keys.add(ev.code); keys[ev.shiftKey ? 'add' : 'delete']('Shift'); if (ev.code === 'Space' && !ev.repeat) { ev.preventDefault(); trigger(); } if (ev.key === 'Escape') $('arms').hidden = $('ask').hidden = true; if (ev.key === 'm') $('map').click(); if (ev.key === 'v' && G.state === 'aim') $('sights').click(); if (ev.key === 'w' && !wheels.on) $('arm').click(); if (ev.key === 'd') $('drive').click(); });
+addEventListener('keydown', ev => { if (/^(INPUT|TEXTAREA)$/.test(ev.target.tagName) || !G || $('hud').hidden) return; if (/^Arrow/.test(ev.key)) { keys.add(ev.key); ev.preventDefault(); } if (/^Key[QE]$/.test(ev.code) || (wheels.on && /^Key[WS]$/.test(ev.code))) keys.add(ev.code); keys[ev.shiftKey ? 'add' : 'delete']('Shift'); if (ev.code === 'Space' && !ev.repeat) { ev.preventDefault(); trigger(); } if (ev.key === 'Escape') $('arms').hidden = $('ask').hidden = true; if (ev.key === 'm') $('map').click(); if (ev.key === 'v' && G.state === 'aim') $('sights').click(); if (ev.key === 'w' && !wheels.on) $('arm').click(); if (ev.key === 'r') $('again').click(); });
 addEventListener('keyup', ev => { keys.delete(ev.key); keys.delete(ev.code); }); addEventListener('blur', () => keys.clear());
 for (const t of ['gesturestart', 'contextmenu', 'dblclick']) document.addEventListener(t, ev => ev.preventDefault());
 
@@ -390,7 +395,6 @@ $('oAgain').onclick = () => { G = null; queue = []; if (!room.host) return lobby
 $('oOut').onclick = () => { leave(); menu(); };
 
 let cine = false, clockWas = -1, stepped = 0;
-let degWas = '';
 /** The dots in front of your own cannon. They follow the aim and the power, and leave out the wind: that part is yours to judge. */
 const line = (p, yaw, pitch) => { const q = reach(G.w, p, yaw, pitch), f = q.from, n = Math.max(2, Math.min(200, Math.hypot(q.x - f.x, q.y - f.y, q.z - f.z) | 0)); return Array.from({ length: n }, (_, i) => [f.x + (q.x - f.x) * (i + 1) / n, f.y + (q.y - f.y) * (i + 1) / n, f.z + (q.z - f.z) * (i + 1) / n]); };
 /** How far an Almighty Push reaches: along its end over the ground, and back along its sides. */
@@ -412,7 +416,6 @@ function frame(now) {
     if (G.state === 'aim' && keys.size) { const s = (keys.has('Shift') ? 0.12 : 0.75) * Math.min(dt, 0.05); turnBy((keys.has('ArrowRight') - keys.has('ArrowLeft')) * s, (keys.has('ArrowUp') - keys.has('ArrowDown')) * s); } const more = keys.has('KeyE') - keys.has('KeyQ'); if (G.state === 'aim' && more && now - stepped > (keys.has('Shift') ? 160 : 40)) { stepped = now; setPower(G.power + more * 0.01); }
     if (wheels.on && G.state === 'aim') steer(dt, now);
     if (G.state === 'aim' && now - sentAim > 130) { const as = G.yaw.toFixed(3) + G.pitch.toFixed(3) + (view.sights ? 's' : '') + G.power + G.arm + (view.above ? 'v' : '') + 'z' + pinched.toFixed(2); if (as !== sentAs || now - sentAim > 2500 /* for whoever has just come back */) { sentAs = as; sentAim = now; tell({ t: 'aim', yaw: G.yaw, pitch: G.pitch, s: view.sights, q: G.power, w: G.arm, v: view.above, z: Math.round(pinched * 100) / 100 }); } }
-    if (G.state === 'aim') { const t = (d => Math.abs(d) + (d < 0 ? '° down' : '° up'))(degOf(G.yaw, G.pitch)) + (INSTANT.has(weapon(G.arm).kind) ? '' : ', ' + Math.round(G.power * 100) + '% power') + (G.lastDeg != null ? '\nlast shot ' + G.lastDeg + '°, ' + Math.round(G.last * 100) + '%' : ''); if (t !== degWas) $('deg').textContent = degWas = t; }
     guide();
     const left = G.paused ? Infinity : G.turn ? Math.max(0, Math.ceil((G.ends - Date.now()) / 1000)) : G.call ? Math.max(0, Math.ceil((G.call - Date.now()) / 1000)) : -1; if (left !== clockWas) { clockWas = left; $('clock').textContent = G.paused ? 'Paused' : left + ' s'; $('clock').style.visibility = left < 0 || (left === Infinity && !G.paused) ? 'hidden' : ''; $('clock').style.color = left < 11 ? '#ff9a8a' : ''; if (G.state === 'aim' && left < 6 && left > 0) sound.tick(); if (left === 0 && G.state === 'aim') { G.state = 'wait'; controls(); banner('Too slow!'); } }
     const { x, z } = view.windHere(); $('wind').querySelector('span').textContent = Math.round(Math.hypot(x, z) * 10); view.drawMap($('map').firstChild, G.turn);

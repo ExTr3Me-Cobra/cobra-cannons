@@ -1,8 +1,8 @@
 // What flies: a model for every kind of ammunition, its little picture for the list, and the big effects of the experimental ones.
 // A model looks along +z. how: 'tumble' (over and over), 'fly' (nose first), 'roll' (over the ground) or 'swim' (upright, looks where it goes). spin: turns about its own nose.
 import * as T from './lib/three.js?h=865732442';
-import { play as sound } from './sound.js?v=2701020127';
-import { WEAPONS, reach, ROD } from './sim.js?v=2701020127';
+import { play as sound } from './sound.js?v=2701020151';
+import { WEAPONS, reach, ROD } from './sim.js?v=2701020151';
 const V = (x, y, z) => new T.Vector3(x, y, z), mats = new Map(), TAU = 6.28319;
 const mat = (c, kind = 'dull') => { const id = c + kind; if (!mats.has(id)) mats.set(id, kind === 'glow' ? new T.MeshBasicMaterial({ color: c }) : kind === 'shine' ? new T.MeshPhongMaterial({ color: c, shininess: 90, specular: 0x8890a0 }) : new T.MeshLambertMaterial({ color: c, side: kind === 'thin' ? T.DoubleSide : 0 })); return mats.get(id); };
 const put = (g, geo, m, x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0, s = null) => { const o = new T.Mesh(geo, m); o.position.set(x, y, z); o.rotation.set(rx, ry, rz); if (s) o.scale.set(...s); o.castShadow = true; g.add(o); return o; };
@@ -39,6 +39,7 @@ const MAKE = {
   seek(g) { put(g, rod(0.2, 0.2, 1.2), mat(0xe9edf2, 'shine'), 0, 0, 0, H); put(g, ball(0.2, 14), mat(0x20242c, 'shine'), 0, 0, 0.62, 0, 0, 0, [1, 1, 1.5]); put(g, ball(0.09, 8), mat(0xff3030, 'glow'), 0, 0, 0.9); put(g, rod(0.21, 0.21, 0.1), mat(0xff8a1f), 0, 0, 0.3, H); fins(g, 4, 0x3c4452, -0.5, 0.3, 0.32); fins(g, 4, 0x3c4452, 0.12, 0.26, 0.2); flame(g, -0.85, 0.17, 0x6ad8ff); return 'fly'; },
   carve(g) { put(g, rod(0.2, 0.28, 1.3), mat(0x3c4452, 'shine'), 0, 0, 0, H); for (const z of [0, 0.25, 0.5]) put(g, hoop(0.27, 0.05, 18), mat(0x5dff6a, 'glow'), 0, 0, z); put(g, ball(0.2, 12), mat(0xc8ffcf, 'glow'), 0, 0, 0.75); put(g, box(0.16, 0.5, 0.24), mat(IRON), 0, -0.4, -0.35, 0.3); return 'fly'; },
   push(g) { put(g, ball(0.28, 14), mat(0xffffff, 'glow')); for (const [r, z] of [[0.45, 0.2], [0.7, 0.45], [0.95, 0.7]]) put(g, hoop(r, 0.06, 26), mat(0x58b8ff, 'glow'), 0, 0, z); return 'fly'; },
+  drive(g) { put(g, hoop(0.62, 0.1, 24), mat(WOOD)); put(g, hoop(0.72, 0.045, 24), mat(IRON, 'shine')); for (let i = 0; i < 4; i++) put(g, box(0.09, 1.2, 0.09), mat(0x7a4a22), 0, 0, 0, 0, 0, i * Math.PI / 4); put(g, rod(0.19, 0.19, 0.26, 14), mat(GOLD, 'shine'), 0, 0, 0, H); },
   quake(g) { for (const e of [-1, 1]) { put(g, box(0.5, 0.5, 0.9), mat(0x6d4722), e * 0.36, -0.1, 0, 0, 0, -e * 0.2); put(g, box(0.52, 0.14, 0.92), mat(0x4aa324), e * 0.4, 0.2, 0, 0, 0, -e * 0.2); } for (const [x, y, a] of [[0, 0.1, 0.5], [0.03, -0.18, -0.5]]) put(g, box(0.09, 0.4, 0.8), mat(0xff8a1f, 'glow'), x, y, 0, 0, 0, a); },
   wall(g) { for (let j = 0; j < 4; j++) for (let i = 0; i < 3; i++) put(g, box(0.42, 0.24, 0.4), mat((i + j) % 2 ? 0x9a938a : 0xb6afa4), (i - 1) * 0.45 + (j % 2 ? 0.1 : -0.1), j * 0.27 - 0.5); for (const i of [-1, 1]) put(g, box(0.3, 0.24, 0.4), mat(0xb6afa4), i * 0.42, 0.58); return 'tumble'; },
   thor(g) { put(g, rod(0.085, 0.085, 1.9, 14), mat(0x59606b, 'shine'), 0, 0, -0.2, H); put(g, cone(0.085, 0.4, 14), mat(0xffb24a, 'glow'), 0, 0, 0.95, H); fins(g, 4, 0x3a4049, -1.02, 0.13, 0.17); plasma(g, 1.25, 0.1); return 'fly'; },

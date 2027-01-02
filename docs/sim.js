@@ -1,6 +1,6 @@
 // The rules of the game, with no graphics and no network in them, so they can be tested on their own.
 // The host's device works out every shot here and sends everyone the list of what happened; the others only show it.
-import { isle, laid, HOUSES, PIER, TOWER, TREES, LEVEL } from './isle.js?v=2701020127';
+import { isle, laid, HOUSES, PIER, TOWER, TREES, LEVEL } from './isle.js?v=2701020151';
 /** A small map. Each World has its own N, SIZE and HALF (the squares of the ground stay as big): use those, these are only for a small one. */
 export const N = 161, SIZE = 128, CELL = SIZE / (N - 1), HALF = SIZE / 2;
 /** The wind on The Maelstrom. true: like a real twister, strongest near it, with a pull toward it and arrows on the little map. false: as it was first, the same everywhere. */
@@ -42,10 +42,10 @@ export const CAVE = 0.1;
 export const REACH = 108;
 export const SKIES = [['day', 'Sunny'], ['dusk', 'Sunset'], ['storm', 'Storm']];
 export const TURN_MS = 45000;
-/** Driving on the own turn: what it costs, how far that goes (ten feet), and how fast with the stick all the way up. */
-/** One foot: ten of them are what a cannon drives for its gold. Whatever is said in feet in this game is measured with it. */
+/** One foot. Whatever is said in feet in this game is measured with it. */
 export const FOOT = 1.525;
-export const DRIVE = { id: 'drive', cost: 250 }, DRIVE_FAR = 10 * FOOT, DRIVE_FAST = 6;
+/** How fast a cannon drives with the stick all the way up. */
+export const DRIVE_FAST = 6;
 
 // blast: how wide, hurt: damage at the centre, dig: how deep the hole is. kind says how it behaves (see fly below).
 export const WEAPONS = [
@@ -64,6 +64,7 @@ export const WEAPONS = [
   { id: 'rum', name: 'Barrel of Rum', cost: 250, kind: 'rum', tip: 'Heals you by 50' },
   { id: 'shield', name: 'Plasma Shield', cost: 350, kind: 'shield', tip: 'Stops the next hit you take' },
   { id: 'hop', name: 'Lucky Hop', cost: 500, kind: 'hop', tip: 'Moves you somewhere random' },
+  { id: 'drive', name: 'Drive', cost: 25 /* for each foot */, kind: 'drive', tip: 'Roll as far as your gold and time go. Doesn\'t use your turn' },
   { id: 'warp', name: 'Warp Shot', cost: 800, kind: 'warp', tip: 'Moves you to where it lands, even into the sea' },
   // Experimental (x): on a page of their own, and nothing to do with pirates
   { id: 'void', x: 1, name: 'Black Hole', cost: 2500, kind: 'void', blast: 15, hurt: 140, dig: 4, tip: 'Swallows the land and everyone near, then collapses' },
@@ -89,10 +90,9 @@ const tenth = v => Math.round(v * 10) / 10;      // sparks are many: less to sen
 const STILL = new Set(['shell', 'rock', 'bomb', 'rod']);
 /** Scattershot: twenty feet before someone, or before what it is about to hit, it splits. */
 const SPLIT = 20 * FOOT, STEER = 0.4 /* how much of a miss the slivers make up for */, SPREAD = [0.8, 2.2] /* how far from the middle they come down: three, and five around them */;
-/** Used on the spot, with nothing to aim. */
-/** An Earthquake that comes down this near to an enemy goes right through them: a circle of ten feet around each. */
+/** How far from its landing an Earthquake leans towards the nearest enemy: right through them, if they are in that circle of ten feet. */
 export const QUAKE_LOCK = 5 * FOOT;
-export const INSTANT = new Set(['tower', 'hop', 'rum', 'shield', 'carve', 'push']);
+export const INSTANT = new Set(['tower', 'hop', 'rum', 'shield', 'carve', 'push', 'drive']);
 export const weapon = id => WEAPONS.find(w => w.id === id) || WEAPONS[0];
 
 export function rng(seed) { let a = seed >>> 0; return () => { a = (a + 0x6D2B79F5) >>> 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
@@ -740,7 +740,7 @@ export function fire(w, id, yaw, pitch, power, weaponId, r = Math.random, dry = 
         for (const p of w.up()) if ((p === me || p.team !== me.team) && !p.lost && !burnt.has(p) && !w.inside(p.x, p.z, p.y) && Math.hypot(p.x - X, p.z - Z) < 3) { burnt.add(p); harm(p, arm.hurt); } if (i % 2 && Y > -4.5) { let y = Y; if (w.built(X, Z)) for (let q = 0; q < 8; q++) y = Math.min(y, w.at(X + Math.sin(q * 0.785) * 6, Z + Math.cos(q * 0.785) * 6, 99) + 1); change({ k: 'hole', x: X, y: round(Math.max(y, 0)), z: Z, r: 5, d: arm.dig, s: 1, v: 1 }); } } });      // (a wall, a tower or a ship: all of it, down to the ground beside it)
       later.push({ at: t + 2.6, run() { change({ k: 'hole', x, y: -99, z, r: 0.01, d: 0 }); } }); return true; }
     if (b.kind === 'quake') {      // a crack from in front of the cannon to where the shot came down, right through that spot, and on past it, with side cracks, piece by piece
-      end(); say('puff', { x, y, z }); const foe = prey(x, z, QUAKE_LOCK) /* close enough to someone: right under them */, tx = foe ? foe.x : x, tz = foe ? foe.z : z, D = Math.hypot(tx - me.x, tz - me.z), dx = D > 1 ? (tx - me.x) / D : ux, dz = D > 1 ? (tz - me.z) / D : uz, E = w.HALF - 4, way = [], felt = new Set(), from = D < 12 ? D : 9 + (D - 9) % 3.4; let off = 0, lean = 0;
+      end(); say('puff', { x, y, z }); const foe = prey(x, z), gap = foe ? Math.hypot(foe.x - x, foe.z - z) : 0, near = gap ? Math.min(1, QUAKE_LOCK / gap) : 0 /* through whoever is nearest if that is within five feet, else through the spot five feet from the landing that is nearest to them */, tx = foe ? x + (foe.x - x) * near : x, tz = foe ? z + (foe.z - z) * near : z, D = Math.hypot(tx - me.x, tz - me.z), dx = D > 1 ? (tx - me.x) / D : ux, dz = D > 1 ? (tz - me.z) / D : uz, E = w.HALF - 4, way = [], felt = new Set(), from = D < 12 ? D : 9 + (D - 9) % 3.4; let off = 0, lean = 0;
       for (let s = from; s < Math.max(125, D + 40); s += 3.4) { lean = Math.max(-1, Math.min(1, lean + (r() - 0.5) * 1.5)); off = Math.max(-9, Math.min(9, off + lean * 2.4)); const o = off * Math.min(1, Math.abs(s - D) / 14) /* it bends, but not away from there */, X = me.x + dx * s - dz * o, Z = me.z + dz * s + dx * o; if (Math.abs(X) > E || Math.abs(Z) > E) break; way.push([X, Z]); }
       const t0 = t + 0.7, n = Math.ceil(way.length / 4); later.push({ at: t + 0.25, run() { say('quake', { p: id, x: round(me.x), y: round(me.y), z: round(me.z) }); } });
       for (let i = 0; i < n; i++) later.push({ at: t0 + 0.4 + i * 0.16, run() {
@@ -764,6 +764,7 @@ export function fire(w, id, yaw, pitch, power, weaponId, r = Math.random, dry = 
   else if (arm.kind === 'hop' && !dry) { t = 0.3; say('puff', { x: me.x, y: me.y, z: me.z }); t = 0.9; const to = (w.den && r() < CAVE && w.lair(r, 14)) || w.hidden(r, me), e = w.bed(to, true); if (e) change(e); move(me, to); }
   else if (arm.rate && power === 2) { if (!dry) change({ k: 'hole', x: me.x, y: -99, z: me.z, r: 0.01, d: 0 }); }      // it is over: takes nothing, but whatever floats now comes down
   else if (arm.kind === 'carve') { const q = reach(w, me, yaw, pitch); if (!dry) { say('beam', { p: id, x: round(q.x), y: round(q.y), z: round(q.z), hit: q.hit }); if (q.hit && (q.y > BED_LEFT + 0.1 || w.at(q.x, q.z, q.y) > BED_LEFT + 0.1)) change({ k: 'hole', x: q.x, y: q.y, z: q.z, r: 5, d: 5.5, f: BED_LEFT, ...(power ? {} : { s: 1 }) }); } }      // one step of it; the bottom layer stays, so nobody drowns
+  else if (arm.kind === 'drive') ;      // (no shot, and no end of the turn: the host moves the cannon, see drive in host.js)
   else if (arm.kind === 'push') {      // over the ground, the way the cannon looks. How high the barrel points does not matter
     const d = points(w, me, yaw, 0), l = Math.hypot(d.x, d.z) || 1, g = { k: 'gust', x: me.x, y: me.y, z: me.z, r: PUSH, dx: round(d.x / l), dz: round(d.z / l) }; if (!dry) { t = 0.35; say('gust', { p: id, x: round(me.x), y: round(me.y), z: round(me.z), dx: g.dx, dz: g.dz, r: PUSH }); change(g);
       for (const c of w.kegs) { const f = c.up && gusted(g, c.x, c.z); if (!f) continue; const n = Math.hypot(c.x - me.x, c.z - me.z), go = 12 + 32 * f; c.x = round(c.x + (c.x - me.x) / n * go); c.z = round(c.z + (c.z - me.z) / n * go); if (Math.abs(c.x) > w.HALF - 2 || Math.abs(c.z) > w.HALF - 2 || w.at(c.x, c.z) < 0.3) c.up = 0; }

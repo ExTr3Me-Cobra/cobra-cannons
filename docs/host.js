@@ -1,6 +1,6 @@
 // Runs a match: whose turn it is, what a shot does, who has won. It runs on one device, the host's (also when playing alone against
 // the computer), and tells every device, its own included, through [tell].
-import { nature, blaze, cost, kill, KILL_S, QUICK, TANK_S, DRIVE, DRIVE_FAR, newMatch, unpack, pack, standing, fire, think, weapon, SKIES, TURN_MS, MAX_PITCH, MIN_PITCH, lowest, wager, prize, deal } from './sim.js?v=2701020127';
+import { nature, blaze, cost, kill, KILL_S, QUICK, TANK_S, FOOT, newMatch, unpack, pack, standing, fire, think, weapon, SKIES, TURN_MS, MAX_PITCH, MIN_PITCH, lowest, wager, prize, deal } from './sim.js?v=2701020151';
 const num = (v, a, b) => typeof v === 'number' && Number.isFinite(v) ? Math.max(a, Math.min(b, v)) : null;
 /** How long a match waits for someone who went to another app on their own turn. */
 export const PAUSE = 120000;
@@ -16,9 +16,9 @@ export class Host {
   /** Goes on as soon as everyone is back, and after [ms] without those who are not. */
   resume(ms = 30000) { const until = Date.now() + ms, look = () => { if (!this.away.size || Date.now() > until) this.after(600, () => this.next()); else this.after(150, look); }; look(); }
   /** For a device that comes in while the match is going. */
-  again() { return [{ t: 'start', d: pack(this.w) }, ...(this.turn ? [{ ...this.said, gold: this.w.players.find(p => p.id === this.turn).gold, left: Math.max(0, this.ends - Date.now()) }] : []), ...(this.turn && this.fares ? [this.#drove(this.w.players.find(p => p.id === this.turn))] : []), ...(this.turn && this.paused ? [{ t: 'pause', p: this.turn, on: true }] : []), ...(this.call ? [{ ...this.call, left: Math.max(0, this.until - Date.now()) }] : [])]; }
+  again() { return [{ t: 'start', d: pack(this.w) }, ...(this.turn ? [{ ...this.said, gold: this.w.players.find(p => p.id === this.turn).gold, left: Math.max(0, this.ends - Date.now()) }] : []), ...(this.turn && this.odo ? [this.#drove(this.w.players.find(p => p.id === this.turn))] : []), ...(this.turn && this.paused ? [{ t: 'pause', p: this.turn, on: true }] : []), ...(this.call ? [{ ...this.call, left: Math.max(0, this.until - Date.now()) }] : [])]; }
   next() {
-    this.calm(); this.paused = false; this.fares = this.fuel = 0; this.parked = false; if (this.hold && this.hold()) return;
+    this.calm(); this.paused = false; this.feet = this.odo = 0; this.parked = false; if (this.hold && this.hold()) return;
     if (!this.cooled) { this.cooled = true; const o = blaze(this.w); if (o) { this.turn = null; this.tell({ t: 'burn', o, now: standing(this.w) }); if (o.ev.some(e => e.k === 'lost')) return this.after(1500, () => this.next()); } }      // fire, once after every turn
     const all = this.w.players, up = this.w.alive();
     const sides = this.w.sides(), out = all.filter(p => p.lives <= 0), someone = all.some(p => !p.bot && !this.away.has(p.id));
@@ -49,17 +49,18 @@ export class Host {
   }
   #dark() { const p = this.turn; this.calm(); this.turn = null; const q = this.w.players.find(q => q.id === p), o = fire(this.w, p, q.yaw, q.pitch, 2, 'carve'); this.tell({ t: 'beam', p, off: true, o, now: standing(this.w) }); this.after(900, () => this.next()); }
   aim(id, m) { if (id !== this.turn) return; const yaw = num(m.yaw, -1e4, 1e4); let pitch = num(m.pitch, MIN_PITCH, MAX_PITCH); if (yaw != null && pitch != null) { const p = this.w.players.find(p => p.id === id); p.yaw = yaw; p.pitch = pitch = Math.max(pitch, lowest(this.w, p, yaw)); /* the barrel can be hit where it points now */ this.tell({ t: 'aim', p: id, yaw, pitch, s: m.s === true, q: num(m.q, 0, 1), w: weapon(m.w).id, v: m.v === true, z: num(m.z, 0.4, 4) || 1 }); } }
-  #drove(p, more) { return { t: 'drove', p: p.id, x: p.x, y: p.y, z: p.z, n: this.fares, left: Math.round(this.fuel * 100) / 100, gold: p.gold, ...more }; }
-  /** A bit of driving, d metres. Each ten feet are paid for once, when the wheels first turn; n counts them, so nothing that is still on its way can buy more. */
+  #drove(p, more) { return { t: 'drove', p: p.id, x: p.x, y: p.y, z: p.z, n: this.feet, gold: p.gold, ...more }; }
+  /** A bit of driving, d steps, on the own turn and as often as the player likes, as long as there is gold and time. Every foot is paid for as it begins. The shot is still to come after it. */
   drive(id, m) {
-    const n = num(m.n, 1, 99), d = num(m.d, -1, 1), yaw = num(m.yaw, -1e4, 1e4); if (id !== this.turn || this.over || this.paused || this.burning || !n || !d || yaw == null) return; const p = this.w.players.find(p => p.id === id), buy = n === this.fares + 1 && !this.fuel; if (!buy && (n !== this.fares || !this.fuel)) return; if (buy && cost(this.w, DRIVE) > p.gold) return;
+    if (id !== this.turn || this.over || this.paused || this.burning) return; const p = this.w.players.find(p => p.id === id);
+    const d = num(m.d, -1, 1), yaw = num(m.yaw, -1e4, 1e4), each = cost(this.w, weapon('drive')); if (!d || yaw == null) return; const far = each ? (this.feet + Math.floor(p.gold / each)) * FOOT - this.odo : Infinity; if (far < 0.01) return;
     let tanks; if (this.w.props && !this.parked) { this.parked = true; this.w.roll(Math.min(1, (Date.now() - this.rolled) / TANK_S / 1000)); this.w.ways.clear(); tanks = this.w.tanks(); }      // the tanks let them pass
-    const far = buy ? DRIVE_FAR : this.fuel, got = this.w.creep(p, yaw, Math.max(-far, Math.min(far, d))); if (buy && got) { this.fares = n; p.gold -= cost(this.w, DRIVE); } if (got) { this.fuel = far - got < 0.02 ? 0 : far - got; p.yaw = yaw; p.pitch = Math.max(p.pitch, lowest(this.w, p, yaw)); }
+    const first = !this.odo, got = this.w.creep(p, yaw, Math.max(-far, Math.min(far, d))); if (got) { this.odo += got; const n = Math.ceil(this.odo / FOOT - 0.005); p.gold -= (n - this.feet) * each; this.feet = n; p.yaw = yaw; p.pitch = Math.max(p.pitch, lowest(this.w, p, yaw)); }
     const hot = got && !p.fire && this.w.amid(p), lit = hot && this.w.light(p, hot.by) ? p.fire : undefined;      // through a fire
-    this.tell(this.#drove(p, { ...(lit ? { lit } : {}), ...(buy && got ? { buy: 1 } : {}), ...(got < Math.min(far, Math.abs(d)) - 0.01 ? { stop: 1 } : {}), ...(tanks ? { tanks } : {}) }));
+    this.tell(this.#drove(p, { ...(lit ? { lit } : {}), ...(first && got ? { first: 1 } : {}), ...(got < Math.min(far, Math.abs(d)) - 0.01 ? { stop: 1 } : {}), ...(far - got < 0.01 ? { broke: 1 } : {}), ...(tanks ? { tanks } : {}) }));
   }
   shoot(id, m) {
-    if (id !== this.turn || this.over || this.burning || weapon(m.w).rate) return; const yaw = num(m.yaw, -1e4, 1e4), low = num(m.pitch, MIN_PITCH, MAX_PITCH), power = num(m.power, 0, 1), arm = weapon(m.w), p = this.w.players.find(p => p.id === id);
+    if (id !== this.turn || this.over || this.burning || weapon(m.w).rate || weapon(m.w).kind === 'drive') return; const yaw = num(m.yaw, -1e4, 1e4), low = num(m.pitch, MIN_PITCH, MAX_PITCH), power = num(m.power, 0, 1), arm = weapon(m.w), p = this.w.players.find(p => p.id === id);
     if (yaw == null || low == null || power == null || cost(this.w, arm) > p.gold) return; const pitch = Math.max(low, lowest(this.w, p, yaw));
     if (this.w.props) this.w.roll(Math.min(1, (Date.now() - this.rolled) / TANK_S / 1000)); this.w.ways.clear(); 
     const tanks = this.w.tanks(); this.turn = null; this.calm(); const o = fire(this.w, id, yaw, pitch, power, arm.id); if (tanks) o.tanks = tanks; this.#show(o, yaw, pitch);
