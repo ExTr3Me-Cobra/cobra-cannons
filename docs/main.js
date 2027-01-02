@@ -1,16 +1,16 @@
 // The screens, the controls, and what each device does with what the host tells it.
-import { machine, party } from './slots.js?v=2701020151';
-import { cost, seat, DRIVE_FAST, reach, PUSH, WORLD, resettle, WEAPONS, INSTANT, weapon, MAPS, MEDIUM, LARGE, SKIES, COLORS, color, PUFFY, PUFFY_GOLD, path, newMatch, decoy, unpack, MAX_PITCH, lowest, points, sandstorm } from './sim.js?v=2701020151';
-import { note, pic, vitals, send as sendLog, on as logOn, setOn as setLog, BUILD } from './diag.js?v=2701020151';
-import { keepAwake, awakeState } from './awake.js?v=2701020151';
-import { freshen, newer, fetched, moveTo, settled, carry, carried } from './update.js?v=2701020151';
-import { View } from './view.js?v=2701020151';
-import { Host } from './host.js?v=2701020151';
-import { isPrivate, roomName, opens, HostRoom, joinRoom, takeLink, openRooms, sweepLeft, signIn, signedIn, who, invite, hasKey, canOnline, device, VERSION } from './net.js?v=2701020151';
-import { bells, enlist, people as crewOf, send as sendInvite, allow } from './invite.js?v=2701020151';
-import { skinStart } from './skin.js?v=2701020151';
-import { fill, inApp, ios, needsHome, addHome, keepInvite, keptInvite, tall } from './home.js?v=2701020151';
-import { play as sound, wake, muted, setMuted, music, setMusic, theme, inMatch, tuneState } from './sound.js?v=2701020151';
+import { machine, party } from './slots.js?v=2701020233';
+import { cost, GROUPS, group, seat, DRIVE_FAST, reach, PUSH, WORLD, resettle, WEAPONS, INSTANT, weapon, MAPS, MEDIUM, LARGE, SKIES, COLORS, color, PUFFY, PUFFY_GOLD, path, newMatch, decoy, unpack, MAX_PITCH, lowest, points, sandstorm } from './sim.js?v=2701020233';
+import { note, pic, vitals, send as sendLog, on as logOn, setOn as setLog, BUILD } from './diag.js?v=2701020233';
+import { keepAwake, awakeState } from './awake.js?v=2701020233';
+import { freshen, newer, fetched, moveTo, settled, carry, carried } from './update.js?v=2701020233';
+import { View } from './view.js?v=2701020233';
+import { Host } from './host.js?v=2701020233';
+import { isPrivate, roomName, opens, HostRoom, joinRoom, takeLink, openRooms, sweepLeft, signIn, signedIn, who, invite, hasKey, canOnline, device, VERSION } from './net.js?v=2701020233';
+import { bells, enlist, people as crewOf, send as sendInvite, allow } from './invite.js?v=2701020233';
+import { skinStart } from './skin.js?v=2701020233';
+import { fill, inApp, ios, needsHome, addHome, keepInvite, keptInvite, tall } from './home.js?v=2701020233';
+import { play as sound, wake, muted, setMuted, music, setMusic, theme, inMatch, tuneState } from './sound.js?v=2701020233';
 
 const $ = id => document.getElementById(id), el = (tag, text, cls) => { const e = document.createElement(tag); if (text != null) e.textContent = text; if (cls) e.className = cls; return e; };
 const SCREENS = ['home', 'menu', 'sign', 'online', 'list', 'lobby', 'hud', 'over', 'ask'], show = id => { for (const s of SCREENS) $(s).hidden = s !== id; $('arms').hidden = $('locked').hidden = $('alms').hidden = $('guests').hidden = $('bell').hidden = true; };
@@ -36,7 +36,9 @@ $('rSend').onclick = async () => { const t = $('rText').value.trim(); if (!t) { 
 for (const t of ['touchend', 'pointerup', 'click', 'keydown']) document.addEventListener(t, wake, true);      // an iPhone allows sound when the finger lifts, not when it lands
 for (const b of document.querySelectorAll('[data-back]')) b.onclick = () => { if (!$('sign').hidden) keepInvite(null); menu(); };
 /** A match without a room, a key or the internet. Only the tests start it: for the players a room with a computer player does the same. */
-const solo = () => { leave(); room = { host: true, solo: true, map: had('cannonMap') || 'cove', lives: 2, skill: 1, sky: 'any', seats: [{ id: 'p0', name: who() }, newBot([])], me: 'p0' }; lobby(); };
+/** This map, or the first one if it is gone. */
+const known = map => MAPS.some(m => m[0] === map) ? map : 'cove';
+const solo = () => { leave(); room = { host: true, solo: true, map: known(had('cannonMap')), lives: 2, skill: 1, sky: 'any', seats: [{ id: 'p0', name: who() }, newBot([])], me: 'p0' }; lobby(); };
 $('mPlay').onclick = () => { if (!canOnline) return menu('The game works on its own site, not in this preview.'); if (signedIn()) online(); else signUp(); };
 /** Comes up by itself when it is needed: the first time, and when the key does not work any more (badKey). */
 function signUp(name, key = '') { roomLook++; $('nameIn').value = name || (who() === 'You' ? '' : who()); $('keyIn').value = key; $('signNote').textContent = ''; show('sign'); }
@@ -93,7 +95,7 @@ const MOST = 4, NAMES = 'Barnacle Cutlass Squid Kraken Saltbeard Bilge Scurvy Gr
 const LEVELS = [[0, 'Easy'], [1, 'Medium'], [2, 'Hard']], newBot = seats => { const free = NAMES.filter(n => !seats.some(s => s.name === n)), last = seats.filter(s => s.bot).at(-1); return { id: ['p1', 'p2', 'p3'].find(id => !seats.some(s => s.id === id)), name: free[Math.random() * free.length | 0], bot: true, skill: last ? last.skill ?? 1 : 1 }; };
 $('oHost').onclick = async () => {
   leave(); busy(true); tellAll('Opening a room');
-  const r = { host: true, map: had('cannonMap') || 'cove', lives: 2, skill: 1, sky: 'any', blind: true, free: false, seats: [{ id: 'p0', name: who(), dev: device() }], me: 'p0' };
+  const r = { host: true, map: known(had('cannonMap')), lives: 2, skill: 1, sky: 'any', blind: true, free: false, seats: [{ id: 'p0', name: who(), dev: device() }], me: 'p0' };
   r.net = hostNet(r);
   try { r.code = await r.net.open($('oLock').checked); room = r; lobby(); } catch (e) { note('noroom', e); if (!badKey(e)) tellAll('Could not open a room: ' + e.message + '.'); } busy(false);
 };
@@ -205,7 +207,7 @@ function hold() {
 async function takeUp(c) {
   const hand = (window.LIVE && LIVE.hand) || {}; note('update', 'taking the match up again'); mine = c.my;
   if (c.engine) {
-    const r = room = { ...c.room, host: true, me: 'p0' }; for (const s of r.seats) if (!s.bot && s.id !== 'p0') s.away = true; if (c.net) { r.net = hostNet(r); r.net.reopen(c.net); }
+    const r = room = { ...c.room, map: known(c.room.map), host: true, me: 'p0' }; for (const s of r.seats) if (!s.bot && s.id !== 'p0') s.away = true; if (c.net) { r.net = hostNet(r); r.net.reopen(c.net); }
     const other = c.world != null && c.world !== WORLD; if (other) c.engine.d = resettle(c.engine.d);      // the new version builds this map in another way
     r.engine = new Host(r.seats.map(({ id, name, bot, skill, team }) => ({ id, name, bot: !!bot, skill, team })), r, m => { if (r.net) r.net.send(m); hear(m); }, c.engine); r.engine.hold = hold; for (const s of r.seats) if (s.away) r.engine.away.add(s.id);
     hear({ t: 'start', d: r.engine.save().d }); feed(other ? 'The update changed this map. Everyone has a safe spot' : 'New version, the match goes on'); if (r.net) r.net.adopt(hand.links || []); r.engine.resume();
@@ -339,8 +341,11 @@ for (const [id, d] of [['less', -0.01], ['more', 0.01]]) { let t = 0; const stop
 $('sea').addEventListener('wheel', ev => { if (ev.ctrlKey) return ev.preventDefault(), zoomBy(Math.exp(-ev.deltaY * 0.01)); if (G && G.state === 'aim') setPower(G.power - Math.sign(ev.deltaY) * 0.01); }, { passive: false });      // (with Ctrl: also what a pinch on a touchpad sends)
 $('fire').onclick = trigger;
 let lab = false;      // the page of experimental attacks
-function armory() { if (!G || G.state !== 'aim') return; const me = G.w.players.find(p => p.id === room.me); $('armLab').textContent = lab ? 'Back to the classics' : 'Experimental attacks'; $('armLab').setAttribute('aria-pressed', lab); $('armList').replaceChildren(...WEAPONS.filter(a => !!a.x === lab).map(a => { const b = el('button'), i = el('img'); i.src = view.shots.icon(a.id); i.alt = ''; b.append(i, el('span', a.name), el('em', cost(G.w, a) ? a.rate ? a.rate + '/s' : a.kind === 'drive' ? cost(G.w, a) * 10 + '/10 ft' : cost(G.w, a) : 'Free'), el('small', a.tip)); b.setAttribute('aria-pressed', a.id === G.arm); b.disabled = cost(G.w, a) > me.gold; b.onclick = () => { if (G.arm !== 'drive') G.before = G.arm; G.arm = a.id; $('arms').hidden = true; controls(); }; return b; })); $('armList').scrollTop = 0; $('arms').hidden = false; }
-$('arm').onclick = () => { if (G.state !== 'aim' || lit()) return; lab = !!weapon(G.arm).x; armory(); }; $('armLab').onclick = () => { lab = !lab; armory(); };
+const unfolded = new Set();      // the parts of the list that are open. All of them are closed each time the list opens: the user wants it so
+function armory() { if (!G || G.state !== 'aim') return; const me = G.w.players.find(p => p.id === room.me); $('armLab').textContent = lab ? 'Back to the classics' : 'Experimental attacks'; $('armLab').setAttribute('aria-pressed', lab); const all = WEAPONS.filter(a => !!a.x === lab).sort((a, b) => cost(G.w, a) * (a.kind === 'drive' ? 10 : 1) - cost(G.w, b) * (b.kind === 'drive' ? 10 : 1));
+  $('armList').replaceChildren(...GROUPS.flatMap(([id, name]) => { const list = all.filter(a => group(a) === id); if (!list.length) return []; const open = unfolded.has(id), h = el('button', null, 'fold'); h.append(el('span', name), el('em', list.length + (open ? ' ▴' : ' ▾'))); h.dataset.fold = id; h.setAttribute('aria-expanded', open); h.onclick = () => { unfolded[open ? 'delete' : 'add'](id); const y = $('armList').scrollTop; armory(); $('armList').scrollTop = y; };
+    return [h, ...(open ? list : []).map(a => { const b = el('button'), i = el('img'); i.src = view.shots.icon(a.id); i.alt = ''; b.append(i, el('span', a.name), el('em', cost(G.w, a) ? a.rate ? a.rate + '/s' : a.kind === 'drive' ? cost(G.w, a) * 10 + '/10 ft' : cost(G.w, a) : 'Free'), el('small', a.tip)); b.dataset.arm = a.id; b.setAttribute('aria-pressed', a.id === G.arm); b.disabled = cost(G.w, a) > me.gold; b.onclick = () => { if (G.arm !== 'drive') G.before = G.arm; G.arm = a.id; $('arms').hidden = true; controls(); }; return b; })]; })); $('armList').scrollTop = 0; $('arms').hidden = false; }
+$('arm').onclick = () => { if (G.state !== 'aim' || lit()) return; lab = !!weapon(G.arm).x; unfolded.clear(); armory(); }; $('armLab').onclick = () => { lab = !lab; unfolded.clear(); armory(); };
 $('arms').onclick = ev => { if (ev.target === $('arms')) $('arms').hidden = true; };
 $('map').onclick = () => { if (G && G.state === 'aim') view.above = !view.above; };      // whoever watches sees what the player sees
 let sights = false; $('sights').onclick = () => { sights = !sights; view.above = false; $('sights').setAttribute('aria-pressed', sights); };      // looking along the barrel, on your own turn

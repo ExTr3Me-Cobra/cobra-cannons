@@ -1,8 +1,8 @@
 // Every sound but the song is made here, so there are no other sound files. Nothing plays before the first tap: browsers do not allow it.
-import { note } from './diag.js?v=2701020151';
+import { note } from './diag.js?v=2701020233';
 // Songs (tools/song.js): one for the menu and one for each map, loaded when needed. Each file holds half a second of itself before and after one
 // full round, so the jump back is never heard. Here: the seconds of one round.
-export const ROUNDS = { menu: 69.888, cove: 47.52, twins: 51.2, ring: 53.76, isles: 55.2, ridge: 51.2, volcano: 52.8, desert: 1200 / 13, frost: 57.6, tide: 48, wreck: 57.6, fort: 57.6, twister: 66.304, trench: 104.34782608695653, isle: 66.048, glitch: 576 / 7 }; const LEAD = 0.5;
+export const ROUNDS = { menu: 69.888, cove: 47.52, twins: 51.2, isles: 55.2, ridge: 51.2, volcano: 52.8, desert: 1200 / 13, frost: 57.6, tide: 48, wreck: 57.6, fort: 57.6, twister: 66.304, trench: 104.34782608695653, isle: 66.048, glitch: 576 / 7 }; const LEAD = 0.5;
 let startAt = 0, startName = '', began = 0, want = 'menu', playing = '', heard = -1, heardAt = 0, song = null, songName = '', ctx = null, tune = null, tuneOut = null, calm = false, making = false, out = null, hiss = null;
 export let muted = false; try { muted = localStorage.cannonMute === '1'; } catch (e) {}
 export function setMuted(on) { muted = on; try { localStorage.cannonMute = on ? '1' : ''; } catch (e) {} if (out) out.gain.value = on ? 0 : 0.7; }
@@ -25,7 +25,7 @@ export let music = true; try { music = localStorage.cannonMusic !== '0'; } catch
 let hush = 0;
 const level = () => music ? performance.now() < hush ? 0.05 : calm ? 0.2 : 0.4 : 0;
 // A number for each song's file, written by tools/stamp.sh: a new song gets a new address, or a phone would go on with the old one it has kept.
-const FILES = { menu: 2920977764, cove: 3475798637, desert: 1840761770, fort: 313994271, frost: 1055443412, glitch: 563211316, isle: 2920293928, isles: 3695285530, ridge: 3400654939, ring: 2112161380, tide: 2324043088, trench: 4291492170, twins: 3100074221, twister: 2476914048, volcano: 3950352560, wreck: 3277059544 };
+const FILES = { menu: 2920977764, cove: 3475798637, desert: 1840761770, fort: 313994271, frost: 1055443412, glitch: 563211316, isle: 2920293928, isles: 3695285530, ridge: 3400654939, tide: 2324043088, trench: 4291492170, twins: 3100074221, twister: 2476914048, volcano: 3950352560, wreck: 3277059544 };
 const address = name => (name === 'menu' ? 'music.mp3' : 'music/' + name + '.mp3') + '?v=' + FILES[name];
 /** The song for a map, or 'menu'. The one before goes on until the new one is loaded, and then fades out under it. */
 export function theme(name) { const to = ROUNDS[name] ? name : 'menu'; if (to === want) return; want = to; startTune(); }

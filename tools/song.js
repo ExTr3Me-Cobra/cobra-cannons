@@ -20,10 +20,6 @@ export const SONGS = {
     A: ['E5:3 D5:1 B4:2 G4:2', 'E4:2 G4:2 B4:3 r:1', 'G5:3 F#5:1 D5:2 B4:2', 'D4:2 F#4:2 A4:3 r:1', 'C5:3 D5:1 E5:2 G5:2', 'F#5:2 E5:2 D5:3 r:1', 'F#5:2 D#5:1 E5:1 F#5:2 B4:2', 'E5:6 r:2'],
     B: ['B5:2 A5:1 G5:1 E5:2 G5:2', 'A5:2 G5:1 F#5:1 D5:4', 'G5:2 F#5:1 E5:1 C5:2 E5:2', 'F#5:4 D#5:3 r:1', 'E5:1 F#5:1 G5:2 B5:2 G5:2', 'A5:2 F#5:2 D5:2 F#5:2', 'G5:1 F#5:1 E5:2 F#5:1 E5:1 D#5:2', 'E5:6 r:2'] },
     chords: { A: 'Em Em G D C D B Em', B: 'Em D C B Em D C/B Em' }, form: [['A', 'duel'], ['B', 'duel'], ['A', 'box whistle'], ['B', 'box whistle']] },
-  ring: { title: 'The Coil Tightens', beat: 8, e: 0.21, style: 'hand', parts: {
-    A: ['D5:2 D#5:1 D5:1 C5:1 D5:1 A4:2', 'A4:1 A#4:1 G4:1 A4:1 F#4:3 r:1', 'G4:2 A4:1 A#4:1 D5:1 C5:1 A#4:1 G4:1', 'A4:6 r:2', 'D5:2 D#5:1 F#5:1 A5:1 G5:1 F#5:1 D#5:1', 'D#5:2 D5:1 D#5:1 C5:1 D5:1 D#5:1 C5:1', 'A#4:1 C5:1 D5:1 A#4:1 A4:1 G4:1 F#4:1 A4:1', 'D5:6 r:2'],
-    B: ['A5:3 A#5:1 A5:2 F#5:2', 'G5:1 A5:1 G5:1 F#5:1 D#5:4', 'F#5:2 G5:1 A5:1 F#5:1 D#5:1 C5:1 D#5:1', 'D5:6 r:2', 'A#5:2 A5:1 G5:1 D5:1 G5:1 F#5:1 G5:1', 'G5:2 F#5:1 D#5:1 C5:2 D#5:2', 'D5:1 D#5:1 F#5:1 D#5:1 D5:1 C5:1 A4:2', 'D5:6 r:2'] },
-    chords: { A: 'D D Gm D D Cm Gm/D D', B: 'D Cm D D Gm Cm D D' }, form: [['A', 'reed'], ['A', 'reed bell'], ['B', 'reed'], ['B', 'reed box']] },
   isles: { title: 'Adrift', beat: 6, e: 0.23, style: 'waltz', parts: {
     A: ['A4:2 C5:2 E5:2', 'D5:4 B4:2', 'C5:2 E5:2 G5:2', 'F5:4 C5:2', 'D5:2 F5:2 A5:2', 'G5:2 E5:2 C5:2', 'B4:2 G#4:2 E5:2', 'A4:5 r:1'],
     B: ['E5:4 A5:2', 'G5:2 E5:2 C5:2', 'F5:4 A5:2', 'E5:5 r:1', 'F5:2 E5:1 D5:1 F5:2', 'E5:2 C5:2 A4:2', 'B4:2 D5:2 G#4:2', 'A4:5 r:1'] },

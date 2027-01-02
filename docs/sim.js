@@ -1,6 +1,6 @@
 // The rules of the game, with no graphics and no network in them, so they can be tested on their own.
 // The host's device works out every shot here and sends everyone the list of what happened; the others only show it.
-import { isle, laid, HOUSES, PIER, TOWER, TREES, LEVEL } from './isle.js?v=2701020151';
+import { isle, laid, HOUSES, PIER, TOWER, TREES, LEVEL } from './isle.js?v=2701020233';
 /** A small map. Each World has its own N, SIZE and HALF (the squares of the ground stay as big): use those, these are only for a small one. */
 export const N = 161, SIZE = 128, CELL = SIZE / (N - 1), HALF = SIZE / 2;
 /** The wind on The Maelstrom. true: like a real twister, strongest near it, with a pull toward it and arrows on the little map. false: as it was first, the same everywhere. */
@@ -13,7 +13,7 @@ export const BED = -2.3;
 export const COLORS = ['#ff4d4d', '#2ea8ff', '#ffc52e', '#4fd662'];
 /** Whether a match is played in teams, and the color of a player: in teams that of the side, red or blue. */
 export const sides = all => new Set(all.map(p => p.team)).size < all.length, color = (p, all) => COLORS[sides(all) ? p.team : p.color];
-export const MAPS = [['cove', 'Cobra Cove'], ['twins', 'Twin Fangs'], ['ring', 'The Coil'], ['isles', 'Broken Scales'], ['ridge', 'Serpent Spine'], ['volcano', 'Mount Venom'], ['desert', 'Sidewinder Dunes'], ['frost', 'Frostfang Peak'], ['tide', 'High Tide'], ['wreck', 'Shipwreck Graveyard'], ['fort', 'Blackpowder Fort'], ['twister', 'The Maelstrom'], ['trench', 'No Man\'s Land'], ['isle', 'Epstein\'s Island'], ['glitch', 'The Glitch']];
+export const MAPS = [['cove', 'Cobra Cove'], ['twins', 'Twin Fangs'], ['isles', 'Broken Scales'], ['ridge', 'Serpent Spine'], ['volcano', 'Mount Venom'], ['desert', 'Sidewinder Dunes'], ['frost', 'Frostfang Peak'], ['tide', 'High Tide'], ['wreck', 'Shipwreck Graveyard'], ['fort', 'Blackpowder Fort'], ['twister', 'The Maelstrom'], ['trench', 'No Man\'s Land'], ['isle', 'Epstein\'s Island'], ['glitch', 'The Glitch']];
 /** The maps that are bigger than small: how many squares to a side. medium: 264 across instead of 128. */
 export const MEDIUM = { desert: 331, wreck: 331, fort: 331 };
 /** And the biggest: 336 across. */
@@ -28,6 +28,8 @@ const PIECES = { volcano: { at: [[0, 0]], r: 76, often: 1 /* whole, or there is 
 export const SAND = 5;
 export const TIDES = [0, 1.6, 2.6, 3.4, 4.2, 5, 5.8];      // High Tide: how high the sea stands after each step. It only ever rises, and after the last of these by MORE a round, for as long as the match goes on
 export const MORE = 0.8;
+/** High Tide: how far a pillar for someone who comes back stands out of the water after the next rise, and how near to someone else the land may be before they get one. */
+export const PILLAR = 2.4, APART = 36;
 /** Blackpowder Fort: what a barrel does when it goes up. */
 const KEG = { blast: 5.5, hurt: 65, dig: 2 };
 /** What the bombers on No Man's Land drop, how many of them come, and how many bombs each has. */
@@ -48,24 +50,25 @@ export const FOOT = 1.525;
 export const DRIVE_FAST = 6;
 
 // blast: how wide, hurt: damage at the centre, dig: how deep the hole is. kind says how it behaves (see fly below).
+// g: where it is in the list, an attack if it does not say.
 export const WEAPONS = [
   { id: 'ball', name: 'Cannonball', cost: 0, blast: 3.6, hurt: 60, dig: 1.6, tip: 'Free, and never runs out' },
-  { id: 'mound', name: 'Dirt Mound', cost: 20, kind: 'mound', tip: 'Raises a hill where it lands' },
-  { id: 'digger', name: 'Digger', cost: 20, blast: 4.5, hurt: 15, dig: 4, tip: 'A deep hole, little damage' },
-  { id: 'tower', name: 'Tower', cost: 200, kind: 'tower', tip: 'Lifts your own cannon up high' },
-  { id: 'bigdig', name: 'Mega Digger', cost: 200, blast: 8, hurt: 25, dig: 7, tip: 'Digs down to the sea' },
+  { id: 'mound', g: 'use', name: 'Dirt Mound', cost: 20, kind: 'mound', tip: 'Raises a hill where it lands' },
+  { id: 'digger', g: 'use', name: 'Digger', cost: 20, blast: 4.5, hurt: 15, dig: 4, tip: 'A deep hole, little damage' },
+  { id: 'tower', g: 'use', name: 'Tower', cost: 200, kind: 'tower', tip: 'Lifts your own cannon up high' },
+  { id: 'bigdig', g: 'use', name: 'Mega Digger', cost: 200, blast: 8, hurt: 25, dig: 7, tip: 'Digs down to the sea' },
   { id: 'cross', name: 'Scattershot', cost: 300, kind: 'cross', blast: 2.2, hurt: 12, dig: 0.8, tip: 'Splits into eight slivers 20 feet from the target' },
   { id: 'bounce', name: 'Bouncer', cost: 300, kind: 'bounce', blast: 3.4, hurt: 45, dig: 1, tip: 'Explodes on every bounce' },
   { id: 'rocket', name: 'Rocket', cost: 400, kind: 'rocket', blast: 5, hurt: 80, dig: 2, tip: 'Flies flat and ignores wind' },
   { id: 'roller', name: 'Roller', cost: 400, kind: 'roller', blast: 5.5, hurt: 90, dig: 2, tip: 'Rolls downhill, then explodes' },
   { id: 'keg', name: 'Powder Keg', cost: 500, blast: 8.5, hurt: 110, dig: 3.5, tip: 'A very big explosion' },
   { id: 'drill', name: 'Drill Bomb', cost: 300, kind: 'drill', blast: 5, hurt: 75, dig: 6, tip: 'Burrows in, then blows a pit' },
-  { id: 'broad', name: 'Broadside', cost: 700, kind: 'broad', blast: 3.2, hurt: 40, dig: 1.2, tip: 'Marks a spot for the ship to shell' },
-  { id: 'rum', name: 'Barrel of Rum', cost: 250, kind: 'rum', tip: 'Heals you by 50' },
-  { id: 'shield', name: 'Plasma Shield', cost: 350, kind: 'shield', tip: 'Stops the next hit you take' },
-  { id: 'hop', name: 'Lucky Hop', cost: 500, kind: 'hop', tip: 'Moves you somewhere random' },
-  { id: 'drive', name: 'Drive', cost: 25 /* for each foot */, kind: 'drive', tip: 'Roll as far as your gold and time go. Doesn\'t use your turn' },
-  { id: 'warp', name: 'Warp Shot', cost: 800, kind: 'warp', tip: 'Moves you to where it lands, even into the sea' },
+  { id: 'broad', name: 'Broadside', cost: 700, kind: 'broad', blast: 3.2, hurt: 40, dig: 1.2, tip: 'The ship sends seven more missiles after yours' },
+  { id: 'rum', g: 'use', name: 'Barrel of Rum', cost: 250, kind: 'rum', tip: 'Heals you by 50' },
+  { id: 'shield', g: 'use', name: 'Plasma Shield', cost: 350, kind: 'shield', tip: 'Stops the next hit you take' },
+  { id: 'hop', g: 'move', name: 'Lucky Hop', cost: 500, kind: 'hop', tip: 'Moves you somewhere random' },
+  { id: 'drive', g: 'move', name: 'Drive', cost: 25 /* for each foot */, kind: 'drive', tip: 'Roll as far as your gold and time go. Doesn\'t use your turn' },
+  { id: 'warp', g: 'move', name: 'Warp Shot', cost: 800, kind: 'warp', tip: 'Moves you to where it lands, even into the sea' },
   // Experimental (x): on a page of their own, and nothing to do with pirates
   { id: 'void', x: 1, name: 'Black Hole', cost: 2500, kind: 'void', blast: 15, hurt: 140, dig: 4, tip: 'Swallows the land and everyone near, then collapses' },
   { id: 'laser', x: 1, name: 'Space Laser', cost: 900, kind: 'laser', blast: 3.2, hurt: 75, dig: 5.5, tip: 'Burns a trench from orbit, the way you shot' },
@@ -73,16 +76,17 @@ export const WEAPONS = [
   { id: 'firework', x: 1, name: 'Firework', cost: 600, kind: 'firework', blast: 3.5, hurt: 30, dig: 1, tip: 'A direct hit kills. Its sparks set you on fire' },
   { id: 'meteor', x: 1, name: 'Meteor', cost: 700, kind: 'meteor', blast: 13, hurt: 95, dig: 6, tip: 'A burning rock from space that scatters fire' },
   { id: 'push', x: 1, name: 'Almighty Push', cost: 800, kind: 'push', hurt: 20, tip: 'Blows players and trees away in front of you' },
-  { id: 'carve', x: 1, name: 'Terrain Laser', cost: 250 /* for each step, four in a second */, rate: 1000, kind: 'carve', tip: 'Cuts ground from your barrel. Aim while it burns' },
+  { id: 'carve', g: 'use', x: 1, name: 'Terrain Laser', cost: 250 /* for each step, four in a second */, rate: 1000, kind: 'carve', tip: 'Cuts ground from your barrel. Aim while it burns' },
   { id: 'quake', x: 1, name: 'Earthquake', cost: 1500, kind: 'quake', hurt: 18, tip: 'Rips the land open from you to where it lands, and on' },
-  { id: 'wall', x: 1, name: 'Great Wall', cost: 500, kind: 'wall', tip: 'A long stone wall where it lands' },
+  { id: 'wall', g: 'use', x: 1, name: 'Great Wall', cost: 500, kind: 'wall', tip: 'A long stone wall where it lands' },
   { id: 'thor', x: 1, name: 'Rod from God', cost: 2200, kind: 'thor', blast: 12, hurt: 130, dig: 8, tip: 'A tungsten rod from orbit. It stays there' },
   { id: 'nuke', x: 1, name: 'The Big One', cost: 2500, kind: 'nuke', blast: 15, hurt: 140, dig: 9, tip: 'Stand very, very far away' },
 ];
 /** Goes up by one when the same seed and the same changes give other ground than before: then a match that is going on gets the new ground, whole again, and everyone a safe spot on it: resettle (a test in tests/sim.test.mjs notices the change). */
-export const WORLD = 2;
+export const WORLD = 3;
 /** A packed match for a version that builds its map in another way: see WORLD. */
 export function resettle(d) {
+  if (!MAPS.some(m => m[0] === d.map)) d = { ...d, map: 'cove', edits: [] };      // a map that is gone
   const w = unpack({ ...d, kegs: undefined, props: undefined, edits: (d.edits || []).filter(e => e.k === 'tide') }); for (const p of w.players) { const q = w.at(p.x, p.z) > 1 && w.liquid(p.x, p.z) == null && !w.slab(p.x, p.z) && w.normal(p.x, p.z).y > 0.97 ? p : w.spot(Math.random, 18); p.x = q.x; p.z = q.z; const e = q !== p && w.low(w.at(p.x, p.z)) && w.bed(q, true); if (e) w.edit(e); p.y = w.at(p.x, p.z); } w.chests = w.chests.map(() => w.chest(Math.random)); return pack(w);
 }
 /** What falls from above, and no wind moves. */
@@ -93,6 +97,8 @@ const SPLIT = 20 * FOOT, STEER = 0.4 /* how much of a miss the slivers make up f
 /** How far from its landing an Earthquake leans towards the nearest enemy: right through them, if they are in that circle of ten feet. */
 export const QUAKE_LOCK = 5 * FOOT;
 export const INSTANT = new Set(['tower', 'hop', 'rum', 'shield', 'carve', 'push', 'drive']);
+/** The parts of the list of attacks, in this order. */
+export const GROUPS = [['move', 'Movement'], ['hit', 'Attack'], ['use', 'Utility']], group = a => a.g || 'hit';
 export const weapon = id => WEAPONS.find(w => w.id === id) || WEAPONS[0];
 
 export function rng(seed) { let a = seed >>> 0; return () => { a = (a + 0x6D2B79F5) >>> 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
@@ -201,8 +207,7 @@ export class World {
       const wob = (noise(x * 0.05 + 9, z * 0.05 + 9) - 0.5) * 0.3, rough = noise(x * 0.06, z * 0.06) * 0.65 + noise(x * 0.14 + 40, z * 0.14) * 0.35;
       if (this.map === 'isle') { this.h[j * N + i] = isle(x, z); continue; }      // a real island: see isle.js
       let land, hill;
-      if (this.map === 'ring') { land = smooth(0.94, 0.78, far + wob) * smooth(0.2, 0.36, far + wob * 0.6); hill = rough * 9; }
-      else if (this.map === 'twins') { land = Math.max(hump(x, z * 0.8, -26, 0, 34), hump(x, z * 0.8, 26, 0, 34), 0.75 * hump(x, z, 0, 0, 22)); land = smooth(0.12, 0.5, land + wob * 0.6); hill = rough * 5 + 13 * Math.max(hump(x, z, -27, 4, 20), hump(x, z, 27, -4, 20)); }
+      if (this.map === 'twins') { land = Math.max(hump(x, z * 0.8, -26, 0, 34), hump(x, z * 0.8, 26, 0, 34), 0.75 * hump(x, z, 0, 0, 22)); land = smooth(0.12, 0.5, land + wob * 0.6); hill = rough * 5 + 13 * Math.max(hump(x, z, -27, 4, 20), hump(x, z, 27, -4, 20)); }
       else if (this.map === 'isles') { land = 0; for (const [cx, cz, r] of [[0, 0, 19], [38, 4, 20], [20, 36, 18], [-19, 35, 20], [-39, 0, 18], [-20, -36, 20], [21, -35, 18]]) land = Math.max(land, hump(x, z, cx, cz, r)); land = smooth(0.08, 0.45, land + wob * 0.5); hill = rough * 8; }
       else if (this.map === 'ridge') { const q = x / 54, s = Math.abs(z - 44 * q * (1 - q * q)) + wob * 14; land = smooth(25, 13, s) * smooth(60, 48, Math.abs(x)); hill = rough * 5 + 11 * smooth(11, 0, s); }
       else if (this.map === 'volcano') { const d = Math.sqrt(x * x + z * z); land = smooth(0.95, 0.72, far + wob); hill = rough * 4 * smooth(6, 20, d) + 17 * smooth(32, 10, d) - 23 * smooth(8.5, 5, d); }      // the middle is a shaft full of lava, down to below the sea
@@ -219,7 +224,10 @@ export class World {
         let up = 0; for (const [cx, cz, r, t] of [[-34, -24, 19, 9], [30, -32, 18, 8], [36, 22, 19, 10], [-20, 34, 20, 8], [3, 0, 15, 7]]) up = Math.max(up, t * hump(x, z, cx, cz, r)); land = smooth(0.98, 0.72, far + wob * 0.8); hill = rough * 3.4 + up;
       }
       else if (this.map === 'wreck') { land = smooth(0.97, 0.82, far + wob * 0.5) * (0.64 + 0.36 * smooth(0.56, 0.74, noise(x * 0.034 + 12, z * 0.034 + 31) * 0.8 + noise(x * 0.1, z * 0.1 + 7) * 0.2)); hill = rough * 4.5; }      // shallow water and sandbanks
-      else if (this.map === 'fort') { land = smooth(0.95, 0.8, far + wob * 0.6); hill = 1.6 + rough * 5 + 7 * Math.max(hump(x, z, 4, -82, 34), hump(x, z, -8, 84, 32), hump(x, z, 100, 40, 24), hump(x, z, -100, -36, 26)); }
+      else if (this.map === 'fort') {      // a wall of rocky mountains on either side of the two forts, from one end to the other, each in a bow around them: peaks and saddles, and sharp ribs down their sides
+        const d = far * HALF, side = Math.abs(z) / (d || 1), rib = Math.abs(noise(x * 0.085 + 20, z * 0.085 + 3) * 2 - 1), crag = Math.abs(noise(x * 0.19 + 7, z * 0.19 + 50) * 2 - 1), off = Math.abs(d - 85 - (noise(x * 0.04 + 70, z * 0.04) - 0.5) * 14), up = Math.max(0, 1 - off / (31 + (rough - 0.5) * 12)) * smooth(0.5, 0.78, side);
+        const peak = 0.62 + 0.75 * smooth(0.25, 0.75, noise(x * 0.045 + 30, z * 0.02 + 60)); land = smooth(0.96, 0.84, far + wob * 0.5); hill = 1.6 + rough * 5 + 6 * Math.max(hump(x, z, 102, 22, 22), hump(x, z, -102, -20, 22)) + up ** 1.15 * (20 * peak + 10 * (1 - rib) * smooth(0, 0.4, up) + 4 * (1 - crag));
+      }
       else if (this.map === 'twister') {      // two rings of islands around the middle, where nothing stands
         land = 0; for (let n = 0; n < 15; n++) { const inner = n < 6, a = (inner ? n / 6 : (n - 6) / 9 + 0.05) * 6.28318, d = inner ? 55 : 112; land = Math.max(land, hump(x, z, Math.sin(a) * d, Math.cos(a) * d, (inner ? 28 : 41) + Math.sin(n * 2.4) * 3)); } land = smooth(0.08, 0.45, land + wob * 0.5) * smooth(20, 34, far * HALF); hill = rough * 12;
       }
@@ -445,7 +453,7 @@ export class World {
       if (e.k === 'mound') this.h[k] += e.d * smooth(1, 0, f);
       else if (e.k === 'column') this.h[k] += e.d * smooth(1, 0.7, f); else this.h[k] += (e.d - this.h[k]) * smooth(1, 0.6, f);
       if ((e.k === 'mound' || e.k === 'column') && f < 0.75) { this.ash[k] = 0; if (this.molten[k]) { this.molten[k] = 0; this.burning--; } }      // earth on top puts it out
-      if (e.k !== 'level') this.dirt[k] = Math.max(this.dirt[k], smooth(1, 0.6, f));
+      if (e.k !== 'level' || e.m /* a pillar */) this.dirt[k] = Math.max(this.dirt[k], smooth(1, 0.6, f));
     }
     for (const p of hurt) p.up = false;
   }
@@ -515,7 +523,7 @@ export class World {
   /** Puts someone who lost a life back on the map, at the start of their own turn. */
   spawn(p, r = Math.random) { const s = (this.den && r() < CAVE && this.lair(r, 14)) || this.hidden(r, p), e = this.bed(s, true); if (e) this.edit(e); delete p.down; Object.assign(p, s, { hp: 100, y: this.at(s.x, s.z) }); return { x: p.x, y: round(p.y), z: p.z, ...(e ? { e } : {}) }; }
   /** Where a cannon would lean more than 10 degrees: a flat platform in the ground, just big enough for it and its barrel. Otherwise null. */
-  bed(s, back) { const y = this.at(s.x, s.z, s.y), d = round(y); if (back && this.low(y)) { const t = round(1.3 + this.swell()); return { k: 'level', x: s.x, z: s.z, r: 4, d: t, y: t }; }      /* High Tide has taken all the land: a sandbank comes up for whoever comes back */ return seat(this, s.x, s.z, y).y > 0.9848 ? null : { k: 'level', x: s.x, z: s.z, r: 4, d, y: d, ...(this.inside(s.x, s.z, y) ? { u: 1 } : {}) }; }
+  bed(s, back) { const y = this.at(s.x, s.z, s.y), d = round(y); if (back && this.low(y)) { const t = round(PILLAR + this.swell()); return { k: 'level', x: s.x, z: s.z, r: 5, d: t, y: t, m: 1 }; }      /* High Tide: a pillar of earth comes up for whoever comes back */ return seat(this, s.x, s.z, y).y > 0.9848 ? null : { k: 'level', x: s.x, z: s.z, r: 4, d, y: d, ...(this.inside(s.x, s.z, y) ? { u: 1 } : {}) }; }
   /** Whether a cannon here and one there would see each other, over the ground as it is now. */
   sees(a, b) { const y1 = this.at(a.x, a.z, a.y) + 1.8, y2 = this.at(b.x, b.z, b.y) + 1.8, d = Math.hypot(b.x - a.x, b.z - a.z), n = Math.ceil(d); for (let i = 1; i < n; i++) { const t = i / n; if (this.solid(a.x + (b.x - a.x) * t, y1 + (y2 - y1) * t, a.z + (b.z - a.z) * t)) return false; } return true; }
   /** Whether a cannon can come down here. */
@@ -534,7 +542,7 @@ export class World {
     for (const { s, n } of all) { if (n >= least) break; let bad = n, seen = 0; for (const p of others) if (this.sees(p, s)) seen++; if (seen) bad += 1.5 + seen; if (bad < least) { least = bad; best = s; } } return best && { x: best.x, z: best.z };
   }
   /** Where someone comes back, or a Random Teleport goes. */
-  hidden(r = Math.random, me = null) { let q = this.haven(this.havens(r), this.up().filter(p => p !== me && p.x != null), r, me && me.x != null ? me : null), crowd = q && this.tide && this.up().some(p => p !== me && p.x != null && Math.hypot(p.x - q.x, p.z - q.z) < 18); if (!q || crowd) q = this.adrift(r, 42) || this.spot(r, 42); return { x: q.x, z: q.z }; }
+  hidden(r = Math.random, me = null) { let q = this.haven(this.havens(r), this.up().filter(p => p !== me && p.x != null), r, me && me.x != null ? me : null), near = s => Math.min(...this.up().filter(p => p !== me && p.x != null).map(p => Math.hypot(p.x - s.x, p.z - s.z))); if (this.tide && (!q || near(q) < APART)) { const s = this.adrift(r, me); if (s && (!q || near(s) > near(q) + 5)) q = s; } q ||= this.spot(r, 42); return { x: q.x, z: q.z }; }
   /** Puts everyone on the map for the start of a match: one after the other, several times over, and the best of these is kept. */
   place(r) {
     const all = this.players, forts = all.length < 3 && this.posts, lists = forts ? this.posts.map(p => this.havens(r, p)) : [this.havens(r)]; let best = null, least = Infinity;
@@ -563,11 +571,13 @@ export class World {
     const { SIZE } = this, most = SIZE > 130 ? REACH * REACH : 1e9; apart *= Math.min(1.5, SIZE / 128); const dry = 1.2 + (this.tide ? Math.max(0, this.swell()) : 0);      // everyone has to fit within reach of each other
     if (!this.tide || this.h.some(y => y > dry)) for (let n = 0; n < 4000; n++) { const near = post && n < 2000, x = near ? post.x + (r() - 0.5) * 2 * post.r : (r() - 0.5) * SIZE * 0.95, z = near ? post.z + (r() - 0.5) * 2 * post.r : (r() - 0.5) * SIZE * 0.95, gap = apart * (1 - n / 4000);
       if (this.fits(x, z, dry) && this.up().every(p => { if (p.x == null) return true; const d = (p.x - x) ** 2 + (p.z - z) ** 2; return d > gap * gap && d < most; })) return { x: round(x), z: round(z) }; }
-    return this.adrift(r, apart) || { x: 0, z: 0 };
+    return this.adrift(r) || { x: 0, z: 0 };
   }
-  /** High Tide, with no land left: out in the sea, see bed. */
-  adrift(r, apart) {
-    const { SIZE } = this; if (this.tide) for (let n = 0; n < 400; n++) { const x = (r() - 0.5) * SIZE * 0.7, z = (r() - 0.5) * SIZE * 0.7, gap = apart * (1 - n / 400); if (this.up().every(p => p.x == null || (p.x - x) ** 2 + (p.z - z) ** 2 > gap * gap)) return { x: round(x), z: round(z) }; } return null;
+  /** High Tide, with no land left, or only some right beside somebody: a place the sea has or is about to get, as good as any other way off from everyone. A pillar of earth comes up there, see bed. */
+  adrift(r, me = null) {
+    if (!this.tide) return null; const { SIZE } = this, list = [], others = this.up().filter(p => p !== me && p.x != null);
+    for (let n = 0; n < 1500 && list.length < 160; n++) { const x = (r() - 0.5) * SIZE * 0.8, z = (r() - 0.5) * SIZE * 0.8; if ([[0, 0], [4, 0], [-4, 0], [0, 4], [0, -4]].every(([a, b]) => this.low(this.at(x + a, z + b)))) list.push({ x: round(x), z: round(z) }); }
+    let best = null, least = Infinity; for (const s of list) { const n = this.cramped(s, others, me && me.x != null ? me : null); if (n < least) { least = n; best = s; } } return best;      // (a pillar in the sea is in sight of everyone anyway, so only the distance counts)
   }
   /** How much the sea rises on its next turn (below 0: falls). */
   swell() { const s = this.tide.step; return s + 1 < TIDES.length ? round(TIDES[s + 1] - TIDES[s]) : MORE; }
