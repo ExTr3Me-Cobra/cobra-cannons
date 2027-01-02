@@ -1,6 +1,6 @@
 // The rules of the game, with no graphics and no network in them, so they can be tested on their own.
 // The host's device works out every shot here and sends everyone the list of what happened; the others only show it.
-import { isle, laid, HOUSES, PIER, TOWER, TREES, LEVEL } from './isle.js?v=2701020107';
+import { isle, laid, HOUSES, PIER, TOWER, TREES, LEVEL } from './isle.js?v=2701020120';
 /** A small map. Each World has its own N, SIZE and HALF (the squares of the ground stay as big): use those, these are only for a small one. */
 export const N = 161, SIZE = 128, CELL = SIZE / (N - 1), HALF = SIZE / 2;
 /** The wind on The Maelstrom. true: like a real twister, strongest near it, with a pull toward it and arrows on the little map. false: as it was first, the same everywhere. */
@@ -42,8 +42,10 @@ export const CAVE = 0.1;
 export const REACH = 108;
 export const SKIES = [['day', 'Sunny'], ['dusk', 'Sunset'], ['storm', 'Storm']];
 export const TURN_MS = 45000;
-/** Driving on the own turn: what it costs, how far that goes (the screen calls it ten feet: the user wants it so, though it is ten times that), and how fast with the stick all the way up. */
-export const DRIVE = { id: 'drive', cost: 250 }, DRIVE_FAR = 15.25, DRIVE_FAST = 6;
+/** Driving on the own turn: what it costs, how far that goes (ten feet), and how fast with the stick all the way up. */
+/** One foot: ten of them are what a cannon drives for its gold. Whatever is said in feet in this game is measured with it. */
+export const FOOT = 1.525;
+export const DRIVE = { id: 'drive', cost: 250 }, DRIVE_FAR = 10 * FOOT, DRIVE_FAST = 6;
 
 // blast: how wide, hurt: damage at the centre, dig: how deep the hole is. kind says how it behaves (see fly below).
 export const WEAPONS = [
@@ -88,6 +90,8 @@ const STILL = new Set(['shell', 'rock', 'bomb', 'rod']);
 /** Scattershot: twenty feet before someone, or before what it is about to hit, it splits. */
 const SPLIT = 6.1;
 /** Used on the spot, with nothing to aim. */
+/** An Earthquake that comes down this near to an enemy goes right through them: a circle of ten feet around each. */
+export const QUAKE_LOCK = 5 * FOOT;
 export const INSTANT = new Set(['tower', 'hop', 'rum', 'shield', 'carve', 'push']);
 export const weapon = id => WEAPONS.find(w => w.id === id) || WEAPONS[0];
 
@@ -736,7 +740,7 @@ export function fire(w, id, yaw, pitch, power, weaponId, r = Math.random, dry = 
         for (const p of w.up()) if ((p === me || p.team !== me.team) && !p.lost && !burnt.has(p) && !w.inside(p.x, p.z, p.y) && Math.hypot(p.x - X, p.z - Z) < 3) { burnt.add(p); harm(p, arm.hurt); } if (i % 2 && Y > -4.5) { let y = Y; if (w.built(X, Z)) for (let q = 0; q < 8; q++) y = Math.min(y, w.at(X + Math.sin(q * 0.785) * 6, Z + Math.cos(q * 0.785) * 6, 99) + 1); change({ k: 'hole', x: X, y: round(Math.max(y, 0)), z: Z, r: 5, d: arm.dig, s: 1, v: 1 }); } } });      // (a wall, a tower or a ship: all of it, down to the ground beside it)
       later.push({ at: t + 2.6, run() { change({ k: 'hole', x, y: -99, z, r: 0.01, d: 0 }); } }); return true; }
     if (b.kind === 'quake') {      // a crack from in front of the cannon to where the shot came down, right through that spot, and on past it, with side cracks, piece by piece
-      end(); say('puff', { x, y, z }); const D = Math.hypot(x - me.x, z - me.z), dx = D > 1 ? (x - me.x) / D : ux, dz = D > 1 ? (z - me.z) / D : uz, E = w.HALF - 4, way = [], felt = new Set(), from = D < 12 ? D : 9 + (D - 9) % 3.4; let off = 0, lean = 0;
+      end(); say('puff', { x, y, z }); const foe = prey(x, z, QUAKE_LOCK) /* close enough to someone: right under them */, tx = foe ? foe.x : x, tz = foe ? foe.z : z, D = Math.hypot(tx - me.x, tz - me.z), dx = D > 1 ? (tx - me.x) / D : ux, dz = D > 1 ? (tz - me.z) / D : uz, E = w.HALF - 4, way = [], felt = new Set(), from = D < 12 ? D : 9 + (D - 9) % 3.4; let off = 0, lean = 0;
       for (let s = from; s < Math.max(125, D + 40); s += 3.4) { lean = Math.max(-1, Math.min(1, lean + (r() - 0.5) * 1.5)); off = Math.max(-9, Math.min(9, off + lean * 2.4)); const o = off * Math.min(1, Math.abs(s - D) / 14) /* it bends, but not away from there */, X = me.x + dx * s - dz * o, Z = me.z + dz * s + dx * o; if (Math.abs(X) > E || Math.abs(Z) > E) break; way.push([X, Z]); }
       const t0 = t + 0.7, n = Math.ceil(way.length / 4); later.push({ at: t + 0.25, run() { say('quake', { p: id, x: round(me.x), y: round(me.y), z: round(me.z) }); } });
       for (let i = 0; i < n; i++) later.push({ at: t0 + 0.4 + i * 0.16, run() {
