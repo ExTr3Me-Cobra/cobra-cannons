@@ -1,9 +1,9 @@
 // The rules of the game, with no graphics and no network in them, so they can be tested on their own.
 // The host's device works out every shot here and sends everyone the list of what happened; the others only show it.
-import { isle, laid, HOUSES, PIER, TOWER, TREES, LEVEL } from './isle.js?v=2701020521';
-import { KINDS, vessel, holed, stove, bare, strand } from './adrift.js?v=2701020521';
-import { Flow, momentOf, unpack as lay } from './liquid.js?v=2701020521';
-import { ARC, LAKE, TOP, FOOT as TOE, wall, rocks, land as vale, settle as level, fill } from './dam.js?v=2701020521';
+import { isle, laid, HOUSES, PIER, TOWER, TREES, LEVEL } from './isle.js?v=2701020528';
+import { KINDS, vessel, holed, stove, bare, strand } from './adrift.js?v=2701020528';
+import { Flow, momentOf, unpack as lay } from './liquid.js?v=2701020528';
+import { ARC, LAKE, TOP, FOOT as TOE, wall, rocks, land as vale, settle as level, fill } from './dam.js?v=2701020528';
 /** A small map. Each World has its own N, SIZE and HALF (the squares of the ground stay as big): use those, these are only for a small one. */
 export const N = 161, SIZE = 128, CELL = SIZE / (N - 1), HALF = SIZE / 2;
 /** The wind on The Maelstrom. true: like a real twister, strongest near it, with a pull toward it and arrows on the little map. false: as it was first, the same everywhere. */
@@ -65,7 +65,6 @@ export const WEAPONS = [
   { id: 'cross', name: 'Scattershot', cost: 300, kind: 'cross', blast: 2.2, hurt: 12, dig: 0.8, tip: 'Splits into eight slivers halfway to where it lands' },
   { id: 'bounce', name: 'Bouncer', cost: 300, kind: 'bounce', blast: 3.4, hurt: 45, dig: 1, tip: 'Explodes on every bounce' },
   { id: 'rocket', name: 'Rocket', cost: 400, kind: 'rocket', blast: 5, hurt: 80, dig: 2, tip: 'Flies dead straight, whatever the wind' },
-  { id: 'roller', name: 'Roller', cost: 400, kind: 'roller', blast: 5.5, hurt: 90, dig: 2, tip: 'Rolls downhill, then explodes' },
   { id: 'keg', name: 'Powder Keg', cost: 500, blast: 8.5, hurt: 110, dig: 3.5, tip: 'A very big explosion' },
   { id: 'drill', name: 'Drill Bomb', cost: 300, kind: 'drill', blast: 5, hurt: 75, dig: 6, tip: 'Burrows in, then blows a pit' },
   { id: 'broad', name: 'Broadside', cost: 700, kind: 'broad', blast: 3.2, hurt: 40, dig: 1.2, tip: 'A flare shows the ship where to fire its seven guns' },
@@ -861,14 +860,7 @@ export function fire(w, id, yaw, pitch, power, weaponId, r = Math.random, dry = 
     for (const b of balls.slice()) {
       if (n % 2 === 0 && !dry) { if (b.spark) b.pts.push(tenth(b.x), tenth(b.y), tenth(b.z)); else b.pts.push(round(b.x), round(b.y), round(b.z)); }
       const end = () => { b.pts.push(round(b.x), round(b.y), round(b.z)); b.over = true; balls.splice(balls.indexOf(b), 1); };
-      if (!b.held && !(b.free > n) && !b.whirl && !b.dug && w.held(b.x, b.z)) { b.held = true; b.rolling = 0; if (!dry && !b.one /* eight slivers, one howl */) say('held', { x: round(b.x), y: round(b.y), z: round(b.z) }); }
-      if (b.rolling) {
-        const g = w.normal(b.x, b.z, b.y); b.vx += g.x * GRAVITY * STEP; b.vz += g.z * GRAVITY * STEP; const drag = w.slick(b.x, b.z) ? 0.9985 : 0.993; b.vx *= drag; b.vz *= drag;
-        b.x += b.vx * STEP; b.z += b.vz * STEP; b.y = w.at(b.x, b.z, b.y) + 0.5; b.rolling += STEP; b.slow = Math.sqrt(b.vx * b.vx + b.vz * b.vz) < 1.2 ? (b.slow || 0) + STEP : 0;
-        const touch = w.up().some(p => (p !== me || b.rolling > 0.6) && (p.x - b.x) ** 2 + (p.z - b.z) ** 2 < 4 && Math.abs(p.y - b.y) < 4);
-        dip(b); if (touch || b.slow > 0.4 || b.rolling > 7) { end(); blast(b.x, b.y, b.z, arm); }
-        continue;
-      }
+      if (!b.held && !(b.free > n) && !b.whirl && !b.dug && w.held(b.x, b.z)) { b.held = true; if (!dry && !b.one /* eight slivers, one howl */) say('held', { x: round(b.x), y: round(b.y), z: round(b.z) }); }
       if (b.dug) { if ((b.dug += STEP) > 0.8) { end(); blast(b.x, w.at(b.x, b.z, b.through ? undefined : b.y + 1) + (b.through ? 0.5 : -0.3), b.z, arm); } continue; }
       if (b.whirl) {      // the twister has it: round and up, and out again wherever that ends
         const q = b.whirl; q.a += 8 * STEP; b.y += 11 * STEP; const R = w.twist.r + b.y * 0.16; b.x = w.twist.x + Math.cos(q.a) * R; b.z = w.twist.z + Math.sin(q.a) * R; if ((q.t -= STEP) > 0) continue;
@@ -899,7 +891,7 @@ export function fire(w, id, yaw, pitch, power, weaponId, r = Math.random, dry = 
       dip(b);
       if (!hit && !ceiling && b.y > ground + 0.2) { if (b.y < -20 || (light && w.beyond(b.x, b.y, b.z))) end(); continue; }
       if (dry) { down = { x: b.x, y: b.y, z: b.z, t }; end(); continue; }
-      if (ceiling && !hit && b.y < spot.c + 1.3 /* not into the side of it */ && (b.kind === 'roller' || b.kind === 'mound' || b.kind === 'warp')) { b.y = spot.c - 0.3; b.vy = Math.min(0, -b.vy * 0.3); b.vx *= 0.7; b.vz *= 0.7; continue; }      // these come down again and work on the floor
+      if (ceiling && !hit && b.y < spot.c + 1.3 /* not into the side of it */ && (b.kind === 'mound' || b.kind === 'warp')) { b.y = spot.c - 0.3; b.vy = Math.min(0, -b.vy * 0.3); b.vx *= 0.7; b.vz *= 0.7; continue; }      // these come down again and work on the floor
       if (odd(b, end, hit, ground, pool)) continue;
       if (b.kind === 'broad') {      // the ship's seven guns, one after the other, along the way the marker flew
         end(); const l = Math.hypot(b.vx, b.vz) || 1, ux = b.vx / l, uz = b.vz / l; say('broad', { x: round(b.x), y: round(Math.max(ground, 0)), z: round(b.z) });
@@ -907,7 +899,6 @@ export function fire(w, id, yaw, pitch, power, weaponId, r = Math.random, dry = 
       if (b.kind === 'mound') { end(); change({ k: 'mound', x: b.x, y: ground + 0.1, z: b.z, r: 6.5, d: 4.5 }); say('puff', { x: round(b.x), y: round(b.y), z: round(b.z) }); }
       else if (b.kind === 'warp') { end(); say('puff', { x: me.x, y: me.y, z: me.z }); if (lava != null) drown(b, lava); else if (ground < 0.1) drown(b, 0); else if (spot.s || (w.den && ground > b.y + 1.5)) { const to = w.room(b.x, b.z, b.y); if (w.liquid(to.x, to.z, to.y) != null || w.at(to.x, to.z, to.y) < 0.1) drown(to, Math.max(0, w.liquid(to.x, to.z, to.y) || 0)); else arrive({ x: round(to.x), y: to.y, z: round(to.z) }); } else arrive({ x: round(b.x), y: (spot.low ? w.at(b.x, b.z) : ground) + 0.1, z: round(b.z) }); }
       else if (b.kind === 'drill' && !hit && !ceiling && !spot.low) { b.dug = STEP; b.through = !!spot.s && spot.y === spot.s.o;      /* through the roof, into the cave */ b.y = ground - 1; say('puff', { x: round(b.x), y: round(ground), z: round(b.z) }); }
-      else if (b.kind === 'roller' && !hit && !ceiling && !spot.low) { b.rolling = STEP; b.vx *= 0.6; b.vz *= 0.6; b.y = ground + 0.5; }
       else if (b.kind === 'bounce' && !hit && b.left-- > 0) {
         const g = ceiling ? { x: 0, y: -1, z: 0 } : w.normal(b.x, b.z, b.y), s = b.vx * g.x + b.vy * g.y + b.vz * g.z; blast(b.x, b.y, b.z, arm);
         b.vx = (b.vx - 1.7 * s * g.x) * 0.75; b.vy = ceiling ? -Math.abs(b.vy) * 0.6 : Math.max(6, (b.vy - 1.7 * s * g.y) * 0.85); b.vz = (b.vz - 1.7 * s * g.z) * 0.75; b.y = ceiling ? spot.c - 0.6 : Math.max(b.y, (spot.low ? ground : w.at(b.x, b.z, b.y)) + 0.6);
