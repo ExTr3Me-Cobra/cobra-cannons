@@ -1,15 +1,15 @@
 // Draws the island, the sea, the cannons and the explosions, and shows the list of events the host sends (see sim.js).
-import { Stones } from './stones.js?v=2701020514';
-import { Herd, fuse, free } from './herd.js?v=2701020514';
+import { Stones } from './stones.js?v=2701020521';
+import { Herd, fuse, free } from './herd.js?v=2701020521';
 import * as T from './lib/three.js?h=865732442';
-import { Shots } from './shots.js?v=2701020514';
-import { Built, mast as rig } from './built.js?v=2701020514';
-import { gear } from './adrift.js?v=2701020514';
-import { laid } from './isle.js?v=2701020514';
-import { War } from './war.js?v=2701020514';
-import { Lava } from './lava.js?v=2701020514';
-import { N, SIZE, CELL, HALF, color, sides, BED, seat, points, muzzle, lowest, rng, INSTANT, weapon, kill, KILL_S, QUICK, REAL_TWISTER, sandstorm } from './sim.js?v=2701020514';
-import { play as sound } from './sound.js?v=2701020514';
+import { Shots } from './shots.js?v=2701020521';
+import { Built, mast as rig } from './built.js?v=2701020521';
+import { gear } from './adrift.js?v=2701020521';
+import { laid } from './isle.js?v=2701020521';
+import { War } from './war.js?v=2701020521';
+import { Lava } from './lava.js?v=2701020521';
+import { N, SIZE, CELL, HALF, color, sides, BED, seat, points, muzzle, lowest, rng, INSTANT, weapon, kill, KILL_S, QUICK, REAL_TWISTER, sandstorm } from './sim.js?v=2701020521';
+import { play as sound } from './sound.js?v=2701020521';
 
 // The three kinds of weather: the sky from top to horizon, the three layers of a cloud, the haze, the light, and the sea (shallow, deep).
 const LOOKS = {
@@ -68,6 +68,8 @@ function strange(w, map, k, x, z, y, up, v, d) {
 }
 /** What comes down from above: the camera does not go with it. */
 const FALLS = new Set(['shell', 'ember']);
+/** What is left of a shot that came apart: Scattershot's slivers, the ship's seven, the sparks of a Firework, what a Meteor throws. */
+const piece = b => b.e.kind === 'sliver' || b.e.kind === 'shell' || b.e.kind === 'ember' || b.e.kind.startsWith('star');
 export class View {
   constructor(canvas) {
     this.canvas = canvas; this.gl = new T.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
@@ -471,7 +473,7 @@ export class View {
   #way(c) { const d = points(this.w, c, c.yaw, 0), l = Math.hypot(d.x, d.z) || 1; return [d.x / l, d.z / l]; }
   /** One step of the Terrain Laser: everything in it happens at once, and the camera stays with the cannon. */
   burn(o, told) { const seen = this.seen; this.run = { ...o, t: 0, at: 0, told, quick: true, kill: null }; this.cutting = true; const all = this.batch = {}; try { for (const e of o.ev) this.#event(e); } finally { this.batch = null; if (all.roof) this.#roof(all.roof); if (all.shelf) this.#shelf(); /* (once, after all the bites) */ this.cutting = false; this.run = null; this.seen = seen; } const now = performance.now(); if (this.owed && now - this.rested > 1000) this.rest(); else if (this.chips && now - (this.chipped || 0) > 450) this.#chip(); }
-  show(shot, told, quick) { for (const c of this.cannons.values()) if (c.goal) { c.x = c.goal.x; c.z = c.goal.z; c.goal = null; } this.run = { ...shot, t: 0, at: 0, told, quick, kill: quick ? null : kill(shot) }; this.balls = []; if (!quick) { this.mode = 'shot'; this.focus = null; } else if (shot.by) this.focus = shot.by; this.track = null; const from = this.cannons.get(shot.by); if (from) this.way = this.#way(from); this.watch = INSTANT.has(weapon(shot.w).kind) && shot.w !== 'push' ? shot.by : null; this.wide_ = shot.env === 'tide' ? { x: 0, z: 0, r: 66, y: 34, at: 0 } : shot.env === 'twister' ? { x: this.w.twist.x, z: this.w.twist.z, r: 88, y: 30, at: 22 } : shot.env === 'erupt' ? { x: this.w.lava.x, z: this.w.lava.z, r: 82, y: 44, at: 9 } : shot.env === 'raid' ? { ...over(shot), r: 100, y: 64, at: 6 } : null; if (shot.env === 'frost' || shot.env === 'desert') this.seen = V(this.look.x, this.look.y, this.look.z); }      // with nothing flying, the camera stays with the cannon
+  show(shot, told, quick) { for (const c of this.cannons.values()) if (c.goal) { c.x = c.goal.x; c.z = c.goal.z; c.goal = null; } this.run = { ...shot, t: 0, at: 0, told, quick, kill: quick ? null : kill(shot) }; this.balls = []; if (!quick) { this.mode = 'shot'; this.focus = null; } else if (shot.by) this.focus = shot.by; this.track = null; this.pack = null; const from = this.cannons.get(shot.by); if (from) this.way = this.#way(from); this.watch = INSTANT.has(weapon(shot.w).kind) && shot.w !== 'push' ? shot.by : null; this.wide_ = shot.env === 'tide' ? { x: 0, z: 0, r: 66, y: 34, at: 0 } : shot.env === 'twister' ? { x: this.w.twist.x, z: this.w.twist.z, r: 88, y: 30, at: 22 } : shot.env === 'erupt' ? { x: this.w.lava.x, z: this.w.lava.z, r: 82, y: 44, at: 9 } : shot.env === 'raid' ? { ...over(shot), r: 100, y: 64, at: 6 } : null; if (shot.env === 'frost' || shot.env === 'desert') this.seen = V(this.look.x, this.look.y, this.look.z); }      // with nothing flying, the camera stays with the cannon
   #event(e) {
     const w = this.w, p = e.p && w.players.find(p => p.id === e.p), c = e.p && this.cannons.get(e.p); if (this.shots.event(e, p, c)) { this.run.told(e, p); return; }
     if (e.k === 'ball') { const raid = this.run.env === 'raid', b = this.shots.ball(e, raid ? 'bomb' : this.run.w, this.count = (this.count || 0) + 1); if (raid) { b.m.scale.setScalar(1.5); sound.gun('bomb', 0.8); } this.stage.add(b.m); this.balls.push({ ...b, e, from: this.run.t, puff: 0 }); }
@@ -520,7 +522,7 @@ export class View {
     for (const b of this.balls.slice()) {
       const f = (r.t - b.e.t) * 30, i = Math.floor(f), q = b.e.pts, last = q.length / 3 - 1, a = Math.min(i, last) * 3, c = Math.min(i + 1, last) * 3, k = Math.min(1, f - i); b.m.position.set(mix(q[a], q[c], k), mix(q[a + 1], q[c + 1], k), mix(q[a + 2], q[c + 2], k)); if (f > 0) this.shots.turn(b, f, { x: q[c] - q[a], y: q[c + 1] - q[a + 1], z: q[c + 2] - q[a + 2] }, dt);
       if (b.trail && (b.puff -= dt) < 0) { b.puff = this.balls.length > 6 ? 0.09 : 0.035; const s = b.m.position, [c, c2, a, z] = b.trail; this.bit(s.x, s.y, s.z, { c, c2, a, b: z, life: 0.7 }); }
-      if (f >= last) { this.stage.remove(b.m); this.balls.splice(this.balls.indexOf(b), 1); this.seen = b.m.position.clone(); } else if (!lead && !FALLS.has(b.e.kind) && !b.e.kind.startsWith('star')) lead = { rod: b.kind === 'rod' || b.kind === 'rock', p: b.m.position, d: V(q[c] - q[a], q[c + 1] - q[a + 1], q[c + 2] - q[a + 2]) };
+      if (f >= last) { this.stage.remove(b.m); this.balls.splice(this.balls.indexOf(b), 1); this.seen = b.m.position.clone(); if (this.pack && piece(b)) this.pack.down.push({ p: this.seen, left: 1 }); } else if (!lead && !FALLS.has(b.e.kind) && !b.e.kind.startsWith('star')) lead = { rod: b.kind === 'rod' || b.kind === 'rock', p: b.m.position, d: V(q[c] - q[a], q[c + 1] - q[a + 1], q[c + 2] - q[a + 2]) };
     }
     this.lead = lead; if (r.t >= r.end) { for (const b of this.balls) this.stage.remove(b.m); this.balls = []; this.run = null; this.lead = this.seen = null; if (r.done) r.done(); }
   }
@@ -595,6 +597,15 @@ export class View {
     g.t += dt; const u = Math.min(1, g.t / g.long), f = u * u * u * (u * (u * 6 - 15) + 10), to = turn(eye, look), yaw = turnTo(g.from.yaw, to.yaw, f), up = mix(g.from.up, to.up, f); if (u >= 1) this.going = null; if (u >= 1) return f;
     eye.set(mix(g.a.x, eye.x, f), mix(g.a.y, eye.y, f) + g.lift * 4 * f * (1 - f), mix(g.a.z, eye.z, f)); look.set(eye.x + Math.sin(yaw) * Math.cos(up) * 18, eye.y + Math.sin(up) * 18, eye.z + Math.cos(yaw) * Math.cos(up) * 18); return f;
   }
+  /** A shot that has come apart: the camera goes back until all of its pieces are in the picture, those too that came down a moment ago, and goes along with them. When the last one is down it stays where it is. */
+  #pieces(run, dt) {
+    const w = this.w, list = run.env ? [] : this.balls.filter(piece); if (!list.length) return !!this.pack; if (w.roofs && list.some(b => w.inside(b.m.position.x, b.m.position.z, b.m.position.y))) return !!this.pack;      // (in the cave there is no room to go back)
+    const k = this.pack ||= { down: [], e: 0.3 }; k.down = k.down.filter(q => (q.left -= dt) > 0); const go = V(0, 0, 0); for (const b of list) { const p = b.m.position; if (b.was) { go.x += (p.x - b.was.x) / list.length; go.y += (p.y - b.was.y) / list.length; go.z += (p.z - b.was.z) / list.length; } b.was = p.clone(); } for (const v of [this.eye, this.look]) v.add(go);
+    const spots = [...list.map(b => b.m.position), ...k.down.map(q => q.p)], [a, b] = this.way || [0, 1], tall = Math.tan(this.cam.fov * Math.PI / 360) * 0.72, side = tall * this.cam.aspect * 1.1, mid = V(0, 0, 0); for (const q of 'xyz') { let lo = Infinity, hi = -Infinity; for (const p of spots) { lo = Math.min(lo, p[q]); hi = Math.max(hi, p[q]); } mid[q] = (lo + hi) / 2; }
+    const view = e => { const c = Math.cos(e), s = Math.sin(e), f = V(a * c, -s, b * c), up = V(a * s, c, b * s); let far = this.wide_ ? Math.max(13, this.wide_.r * 0.8) : 13; for (const p of spots) { const x = p.x - mid.x, y = p.y - mid.y, z = p.z - mid.z, in_ = x * f.x + y * f.y + z * f.z; far = Math.max(far, Math.abs(x * b - z * a) / side - in_, Math.abs(x * up.x + y * up.y + z * up.z) / tall - in_); } far = Math.min(far, 320); return V(mid.x - f.x * far, mid.y - f.y * far, mid.z - f.z * far); };
+    const open = eye => { for (let n = 1; n < 12; n++) { const t = n / 12; if (w.solid(mix(mid.x, eye.x, t), mix(mid.y, eye.y, t) + 0.5, mix(mid.z, eye.z, t))) return false; } return true; }; let eye = null; for (const e of [0.3, 0.55, 0.85, 1.15]) { eye = view(e); if (open(eye)) break; }      // over a hill that stands in the way
+    k.eye = eye; k.look = mid; return true;
+  }
   #camera(dt) {
     const run = this.run && !this.run.quick ? this.run : null;      // (a quick one is not followed: the camera stays behind the cannon, as while aiming)
     let eye, look, pace = 4, head = null; const c = this.focus && this.cannons.get(this.focus), down = this.sights && c && !run && !this.above && this.mode === 'aim', big = this.magnify, zoom = down ? 0.72 : 1 / Math.max(1, big), away = 1 / Math.min(1, big);
@@ -605,6 +616,7 @@ export class View {
       this.near = Math.min(1, this.near + dt * 2.5); const k = this.near >= 1 ? 1 : 1 - Math.exp(-20 * dt); this.eye.lerp(at, k); this.look.lerp(V(at.x + d.x * 40, at.y + d.y * 40, at.z + d.z * 40), k); this.cam.up.lerp(V(u.x, u.y, u.z), k).normalize(); this.cam.position.copy(this.eye); this.cam.lookAt(this.look); return;
     }
     if (this.above && this.w) { const [a, b] = c ? this.#way(c) : [0, 1], x = c ? c.x * 0.35 : 0, z = c ? c.z * 0.35 : 0, far = (innerWidth < innerHeight ? 95 : 72) * this.big; eye = V(x - a * far * 0.62, far, z - b * far * 0.62); look = V(x, 0, z); }
+    else if (run && this.#pieces(run, dt)) { ({ eye, look } = this.pack); pace = 6; }
     else if (run && this.wide_ && this.w) { const q = this.wide_, a = Math.atan2(this.eye.x - q.x, this.eye.z - q.z) + 0.12; eye = V(q.x + Math.sin(a) * q.r, q.y, q.z + Math.cos(a) * q.r); look = V(q.x, q.at, q.z); pace = 1.6; }      // the sea comes or goes, or the twister: seen from above the shore
     else if (run && this.watch) { const q = this.cannons.get(this.watch), a = q.yaw + 2.3, y = this.w.at(q.x, q.z, q.y), far = this.w.inside(q.x, q.z, q.y) ? 8 : 15; eye = V(q.x + Math.sin(a) * far, y + 5, q.z + Math.cos(a) * far); look = V(q.x, q.y - 0.5, q.z); pace = 5; this.#clearWay(V(q.x, q.y + 1.5, q.z), eye); }
     else if (run && this.lead && this.lead.rod) {      // down with the rod or the meteor: beside it and a little over it, so the land rushes up below
@@ -621,9 +633,12 @@ export class View {
     else if (this.mode === 'shot') { eye = this.eye.clone(); look = this.look.clone(); }      // between two turns: stays where the shot came down
     else { if (!this.hand) this.turned += dt * 0.07; const a = this.turned, q = this.big || 1, up = this.lift, out = 84 * q * Math.max(0.3, Math.sqrt(1.25 - up * up * 0.22)); eye = V(Math.sin(a) * out, 30 * q * up * (this.w && this.w.water ? 1.25 : 1), Math.cos(a) * out); look = V(0, 2, 0); pace = this.hand ? 14 : 2; }
     if (this.w) { const g = this.w.ground(eye.x, eye.z, eye.y); eye.y = Math.max(Math.min(eye.y, (g.c ?? Infinity) - 0.7), g.y + 1.8, 1.6); }
-    const kc = run && run.kill; if (kc && kc.f != null && !(kc.f >= 1 && this.wide_)) { this.#killCamera(kc, dt); eye = this.eye.clone(); look = this.look.clone(); }
+    const kc = run && run.kill; if (kc && kc.f != null && !(kc.f >= 1 && this.wide_) && !this.pack /* time stands still, and all the pieces stay in the picture */) { this.#killCamera(kc, dt); eye = this.eye.clone(); look = this.look.clone(); }
     if (this.w && this.w.roofs && (this.w.inside(eye.x, eye.z, eye.y) || this.w.inside(this.eye.x, this.eye.z, this.eye.y)) && !this.#open(this.eye, eye)) { this.eye.copy(eye); this.look.copy(look); }      // into the cave or out of it, not through the rock
     const k = 1 - Math.exp(-pace * dt); this.eye.lerp(eye, k); this.look.lerp(look, k); if (this.w) { const g = this.w.ground(this.eye.x, this.eye.z, this.eye.y); this.eye.y = Math.max(Math.min(this.eye.y, (g.c ?? Infinity) - 0.6), g.y + 1.2); }
+    if (run && this.pack && !this.above && this.balls.length) {      // whatever bolts off: back at once, as far as it takes, or at least very fast
+      const f = this.look.clone().sub(this.eye).normalize(), l = Math.hypot(f.x, f.z) || 1, r = V(-f.z / l, 0, f.x / l), u = V(r.y * f.z - r.z * f.y, r.z * f.x - r.x * f.z, r.x * f.y - r.y * f.x), tall = Math.tan(this.cam.fov * Math.PI / 360) * 0.9, side = tall * this.cam.aspect; let back = 0;
+      for (const b of this.balls) if (piece(b)) { const q = b.m.position.clone().sub(this.eye), d = q.dot(f); back = Math.max(back, Math.abs(q.dot(r)) / side - d, Math.abs(q.dot(u)) / tall - d); } back = Math.min(back, 220 * dt); if (back > 0) { this.eye.x -= f.x * back; this.eye.y -= f.y * back; this.eye.z -= f.z * back; } }
     this.shake = Math.max(0, this.shake - dt * 1.6); const s = this.shake * 0.5; this.cam.up.lerp(head ? V(head.x, head.y, head.z) : V(0, 1, 0), 1 - Math.exp(-9 * dt)).normalize(); this.cam.position.copy(this.eye).add(V((Math.random() - 0.5) * s, (Math.random() - 0.5) * s, (Math.random() - 0.5) * s)); this.cam.lookAt(this.look);
   }
   /** The little map: north is up. [mine]: whose turn it is, shown with the way the barrel points. */

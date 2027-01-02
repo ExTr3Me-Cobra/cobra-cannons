@@ -1,6 +1,6 @@
 // Every sound but the song is made here, so there are no other sound files. Nothing plays before the first tap: browsers do not allow it.
-import { fire, keep } from './guns.js?v=2701020514';
-import { note } from './diag.js?v=2701020514';
+import { fire, keep } from './guns.js?v=2701020521';
+import { note } from './diag.js?v=2701020521';
 // Songs (tools/song.js): one for the menu and one for each map, loaded when needed. Each file holds half a second of itself before and after one
 // full round, so the jump back is never heard. Here: the seconds of one round.
 export const ROUNDS = { menu: 69.888, cove: 47.52, isles: 55.2, ridge: 51.2, volcano: 52.8, desert: 1200 / 13, frost: 69.12, tide: 74.88, wreck: 96, fort: 58.8, twister: 66.304, trench: 104.34782608695653, isle: 75.2, dam: 80, glitch: 9600 / 94 }; const LEAD = 0.5;
@@ -61,6 +61,17 @@ function tone(from, to, long, loud, shape = 'sine', wait = 0) { if (!ctx || mute
 function battle(how, ...rest) { if (!ctx || muted || document.hidden || ctx.state !== 'running') return; const o = rest.at(-1); o.pan = war.to || 0; o.loud = calm ? 1 : 0.2; how(ctx, out, ...rest); }
 /** Where sounds go while the battle makes one: a place to the left or right, quieter than the match itself. */
 let into = null, places = null; function war(v, make) { if (v < 0.04 || !ctx || muted || document.hidden) return; if (!places || places.ctx !== ctx) { places = { ctx, l: [-0.8, -0.4, 0, 0.4, 0.8].map(p => { const g = ctx.createGain(); g.connect(out); if (!ctx.createStereoPanner) return g; const s = ctx.createStereoPanner(); s.pan.value = p; s.connect(g); return { in: s, g }; }) }; } const q = places.l[Math.round(((war.to || 0) + 0.8) / 0.4)] || places.l[2]; (q.g || q).gain.value = calm ? 0.62 : 0.12; into = q.in || q; try { make(); } finally { into = null; } }
+/** Thunder. far 0: right overhead, a tearing crack of many little ones and a blow in the chest; 1: a long way off, only the roll of it. Either way it rolls on in waves that come back from all sides, ever lower. */
+function thunder(far) {
+  if (!ctx || muted || document.hidden) return; const c = ctx, t = c.currentTime + 0.02, near = 1 - far, R = Math.random, long = 4.2 + R() * 2.2, all = c.createGain(); all.gain.value = 0.5 + near * 0.45; all.connect(out);
+  const layer = (kind, from, to, q, side, shape, secs, rate = 1) => { const s = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain(); s.buffer = hiss; s.loop = true; s.playbackRate.value = rate; f.type = kind; f.Q.value = q; f.frequency.setValueAtTime(from, t); f.frequency.exponentialRampToValueAtTime(to, t + secs); g.gain.setValueAtTime(0.0001, t); shape(g.gain); s.connect(f); f.connect(g); if (c.createStereoPanner) { const p = c.createStereoPanner(); p.pan.value = side; g.connect(p); p.connect(all); } else g.connect(all); s.start(t, R()); s.stop(t + secs + 0.1); return s; };
+  if (near > 0.3) {      // the crack: it tears open in a few quick snaps, and then the blow
+    const snaps = [0]; while (snaps.at(-1) < 0.34) snaps.push(snaps.at(-1) + 0.018 + R() * 0.06); layer('highpass', 1500, 500, 0.5, R() * 0.8 - 0.4, g => { for (const a of snaps) { g.setTargetAtTime((0.35 + R() * 0.65) * near, t + a, 0.002); g.setTargetAtTime(0.02, t + a + 0.012, 0.016); } g.setTargetAtTime(0.0001, t + 0.42, 0.06); }, 0.9);
+    layer('lowpass', 5200, 180, 0.6, 0, g => { g.setTargetAtTime(0.95 * near, t + 0.28, 0.006); g.setTargetAtTime(0.0001, t + 0.33, 0.2); }, 1.4); const o = c.createOscillator(), g = c.createGain(); o.frequency.setValueAtTime(92, t + 0.28); o.frequency.exponentialRampToValueAtTime(27, t + 1.3); g.gain.setValueAtTime(0.0001, t + 0.27); g.gain.exponentialRampToValueAtTime(0.85 * near, t + 0.3); g.gain.exponentialRampToValueAtTime(0.0001, t + 1.5); o.connect(g); g.connect(all); o.start(t + 0.27); o.stop(t + 1.55);
+  }
+  const roll = (loud, side, from, rate) => layer('lowpass', from, 55, 0.9, side, g => { let a = near > 0.3 ? 0.3 : 0.02; while (a < long - 0.7) { const fade = (1 - a / long) ** 1.5; g.setTargetAtTime(loud * fade * (0.45 + R() * 0.75), t + a, 0.05 + R() * 0.1); a += 0.16 + R() * 0.42; g.setTargetAtTime(loud * fade * (0.12 + R() * 0.2), t + a, 0.14); a += 0.1 + R() * 0.25; } g.setTargetAtTime(0.0001, t + long - 0.7, 0.2); }, long, rate);
+  roll(0.95, -0.55, 330 + near * 420, 0.55); roll(0.95, 0.55, 260 + near * 380, 0.45); roll(0.9, 0, 130, 0.3).onended = () => all.disconnect();
+}
 /** The Terrain Laser: one sound that winds up, holds for as long as it burns, and winds down. */
 let held = null;
 function humOn(hit) {
@@ -123,7 +134,7 @@ export const play = {
   gulp() { [0, 0.16, 0.32].forEach((w, i) => tone(190 + i * 40, 320 + i * 60, 0.11, 0.35, 'sine', w)); tone(660, 990, 0.3, 0.2, 'triangle', 0.5); },
   clang() { [1210, 1730, 2590].forEach(f => tone(f, f * 0.99, 0.5, 0.16, 'triangle')); noise(0.1, 0.4, 6000, 2000); },
   broadside() { for (let i = 0; i < 7; i++) setTimeout(() => { noise(0.4, 0.35, 900, 80); tone(85, 32, 0.35, 0.35); }, i * 130); },
-  thunder() { setTimeout(() => noise(1.9, 0.5, 420, 40), 500 + Math.random() * 900); },
+  thunder() { const far = Math.random(); setTimeout(() => thunder(far), 120 + far * 1500); },
   /** Time stands still: the music sinks away, a long breath, and a rise into the hit. */
   slowmo(long) { hush = performance.now() + long * 1000; fade(); setTimeout(fade, long * 1000 + 60); noise(0.9, 0.5, 2600, 90); tone(210, 42, 0.9, 0.5); setTimeout(() => noise(0.7, 0.35, 120, 3200), Math.max(0, long - 0.7) * 1000); },
   howl() { noise(2.6, 0.28, 500, 1100, 'bandpass'); tone(310, 250, 2.2, 0.035, 'sine'); tone(210, 330, 2.4, 0.03, 'sine', 0.3); },

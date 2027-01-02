@@ -1,9 +1,9 @@
 // The rules of the game, with no graphics and no network in them, so they can be tested on their own.
 // The host's device works out every shot here and sends everyone the list of what happened; the others only show it.
-import { isle, laid, HOUSES, PIER, TOWER, TREES, LEVEL } from './isle.js?v=2701020514';
-import { KINDS, vessel, holed, stove, bare, strand } from './adrift.js?v=2701020514';
-import { Flow, momentOf, unpack as lay } from './liquid.js?v=2701020514';
-import { ARC, LAKE, TOP, FOOT as TOE, wall, rocks, land as vale, settle as level, fill } from './dam.js?v=2701020514';
+import { isle, laid, HOUSES, PIER, TOWER, TREES, LEVEL } from './isle.js?v=2701020521';
+import { KINDS, vessel, holed, stove, bare, strand } from './adrift.js?v=2701020521';
+import { Flow, momentOf, unpack as lay } from './liquid.js?v=2701020521';
+import { ARC, LAKE, TOP, FOOT as TOE, wall, rocks, land as vale, settle as level, fill } from './dam.js?v=2701020521';
 /** A small map. Each World has its own N, SIZE and HALF (the squares of the ground stay as big): use those, these are only for a small one. */
 export const N = 161, SIZE = 128, CELL = SIZE / (N - 1), HALF = SIZE / 2;
 /** The wind on The Maelstrom. true: like a real twister, strongest near it, with a pull toward it and arrows on the little map. false: as it was first, the same everywhere. */
@@ -872,7 +872,11 @@ export function fire(w, id, yaw, pitch, power, weaponId, r = Math.random, dry = 
       if (b.dug) { if ((b.dug += STEP) > 0.8) { end(); blast(b.x, w.at(b.x, b.z, b.through ? undefined : b.y + 1) + (b.through ? 0.5 : -0.3), b.z, arm); } continue; }
       if (b.whirl) {      // the twister has it: round and up, and out again wherever that ends
         const q = b.whirl; q.a += 8 * STEP; b.y += 11 * STEP; const R = w.twist.r + b.y * 0.16; b.x = w.twist.x + Math.cos(q.a) * R; b.z = w.twist.z + Math.sin(q.a) * R; if ((q.t -= STEP) > 0) continue;
-        const a = q.a + (r() - 0.5) * 2.6, v = 20 + r() * 26, e = -0.1 + r() * 0.9; b.vx = Math.cos(a) * Math.cos(e) * v; b.vz = Math.sin(a) * Math.cos(e) * v; b.vy = Math.sin(e) * v; b.whirl = null; b.held = false; b.free = 1e9 /* out it goes, and not in again */; continue;
+        let a = q.a + (r() - 0.5) * 2.6, v = 20 + r() * 26, e = -0.1 + r() * 0.9;
+        if (b.kind === 'rocket') {      // it never comes down by itself: thrown where there is land in its way, another piece of it every time
+          v = ROCKET; const lands = (a, e) => { for (let d = 2; d < w.SIZE; d += 0.8) { const x = b.x + Math.cos(a) * Math.cos(e) * d, y = b.y + Math.sin(e) * d, z = b.z + Math.sin(a) * Math.cos(e) * d; if (y < 0.3 || Math.abs(x) > w.HALF || Math.abs(z) > w.HALF) return false; if (w.solid(x, y, z)) return true; } return false; };
+          let n = 0; do { a = r() * 6.28318; e = -0.02 - r() * 0.75; } while (!lands(a, e) && ++n < 400); }
+        b.vx = Math.cos(a) * Math.cos(e) * v; b.vz = Math.sin(a) * Math.cos(e) * v; b.vy = Math.sin(e) * v; b.whirl = null; b.held = false; b.free = 1e9 /* out it goes, and not in again */; continue;
       }
       if (!(b.free > n) && w.caught(b.x, b.y, b.z)) { if (dry) { down = { x: b.x, y: b.y, z: b.z, t, caught: true }; end(); continue; } b.whirl = { a: Math.atan2(b.z - w.twist.z, b.x - w.twist.x), t: 0.5 + r() * 0.9 }; say('fling', { x: round(b.x), y: round(b.y), z: round(b.z) }); continue; }
       if (b.held) w.suck(b); else if (b.kind === 'seek' && !dry && t - b.t0 > 0.7) {      // steers, for a while, and has no weight then

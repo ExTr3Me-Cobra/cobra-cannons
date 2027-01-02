@@ -1,8 +1,8 @@
 // What flies: a model for every kind of ammunition, its little picture for the list, and the big effects of the experimental ones.
 // A model looks along +z. how: 'fly' (nose first), 'roll' (over the ground), 'back' (backspin) or 'swim' (upright, looks where it goes). spin: turns about its own nose, as a thrown football does; slow; up, down: the nose is that end of the model.
 import * as T from './lib/three.js?h=865732442';
-import { play as sound } from './sound.js?v=2701020514';
-import { WEAPONS, reach, ROD } from './sim.js?v=2701020514';
+import { play as sound } from './sound.js?v=2701020521';
+import { WEAPONS, reach, ROD } from './sim.js?v=2701020521';
 const V = (x, y, z) => new T.Vector3(x, y, z), mats = new Map(), TAU = 6.28319;
 const mat = (c, kind = 'dull') => { const id = c + kind; if (!mats.has(id)) mats.set(id, kind === 'glow' ? new T.MeshBasicMaterial({ color: c }) : kind === 'shine' ? new T.MeshPhongMaterial({ color: c, shininess: 90, specular: 0x8890a0 }) : new T.MeshLambertMaterial({ color: c, side: kind === 'thin' ? T.DoubleSide : 0 })); return mats.get(id); };
 const put = (g, geo, m, x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0, s = null) => { const o = new T.Mesh(geo, m); o.position.set(x, y, z); o.rotation.set(rx, ry, rz); if (s) o.scale.set(...s); o.castShadow = true; g.add(o); return o; };
@@ -11,6 +11,15 @@ const IRON = 0x2a2e38, STEEL = 0xa9b4c2, WOOD = 0x9a5f2c, GOLD = 0xf2b632, RED =
 /** A fuse with a glowing end. */
 const fuse = (g, x, y, z) => { put(g, rod(0.035, 0.035, 0.3, 6), mat(0xe9dcb8), x, y + 0.12, z, 0.3); put(g, ball(0.09, 8), mat(0xffd84a, 'glow'), x, y + 0.28, z + 0.05); };
 const fins = (g, n, c, z, r, size) => { for (let i = 0; i < n; i++) { const a = i / n * TAU, f = put(g, box(size, 0.05, size * 1.1), mat(c), Math.cos(a) * r, Math.sin(a) * r, z); f.rotation.z = a; } };
+/** The skin of a basketball, made once: pebbled orange leather with its eight panels. Two seams go all the way round and cross in front and behind; to the left and right of that a curved one bends toward them. */
+let hide = null; function leather() {
+  if (hide) return hide; const W = 640, Y = 320, c = document.createElement('canvas'); c.width = W; c.height = Y; const g = c.getContext('2d'), im = g.createImageData(W, Y), d = im.data;
+  for (let j = 0; j < Y; j++) { const b = (j + 0.5) / Y * Math.PI, sb = Math.sin(b), y = Math.cos(b), row = Math.floor(b * 46), many = Math.max(6, Math.round(sb * 92 * Math.PI)), up = (b * 46) % 1 - 0.5; for (let i = 0; i < W; i++) {
+    const a = (i + 0.5) / W * TAU, x = -Math.cos(a) * sb, z = Math.sin(a) * sb, off = Math.acos(Math.min(1, Math.abs(z))), f = Math.atan2(y, x), bend = 0.84 + 0.2 * Math.cos(2 * f), lean = 0.4 * Math.sin(2 * f) / Math.max(0.3, Math.sin(off)), near = Math.min(Math.abs(Math.asin(y)), Math.abs(Math.asin(z)), Math.abs(off - bend) / Math.sqrt(1 + lean * lean));
+    const q = (i / W * many + (row % 2) * 0.5) % 1 - 0.5, bump = Math.max(0, 1 - Math.hypot(q, up) * 2.3), in_ = Math.min(1, Math.max(0, (near - 0.03) / 0.008)), edge = 1 - 0.28 * Math.max(0, 1 - Math.max(0, near - 0.035) / 0.045), l = (0.84 + 0.26 * bump) * edge, n = (j * W + i) * 4;      // groove, the leather that rolls into it, the pebbles
+    d[n] = 26 + (226 * l - 26) * in_; d[n + 1] = 22 + (104 * l - 22) * in_; d[n + 2] = 20 + (34 * l - 20) * in_; d[n + 3] = 255; } }
+  g.putImageData(im, 0, 0); const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; t.anisotropy = 4; return hide = new T.MeshPhongMaterial({ map: t, shininess: 18, specular: 0x3a2a20 });
+}
 const MAKE = {
   ball(g) { put(g, ball(0.45, 22), mat(0x30343d, 'shine')); put(g, hoop(0.449, 0.012, 32), mat(0x1f2229, 'shine'), 0, 0, 0, 0.5, 0.4); },      // cast iron, with the seam of its mould
   mound(g) {      // a sack of earth, tied at the neck
@@ -20,8 +29,7 @@ const MAKE = {
   cross(g) {      // a bullet with eight flat sides, in two metals
     for (let i = 0; i < 8; i++) { const m = mat(i % 2 ? GOLD : STEEL, 'shine'); put(g, new T.CylinderGeometry(0.4, 0.4, 0.95, 1, 1, false, i * TAU / 8, TAU / 8), m, 0, 0, -0.35, H); put(g, new T.CylinderGeometry(0.02, 0.4, 0.75, 1, 1, false, i * TAU / 8, TAU / 8), m, 0, 0, 0.5, H); } put(g, rod(0.4, 0.4, 0.05, 8), mat(IRON, 'shine'), 0, 0, -0.84, H); return 'fly spin'; },
   sliver(g) { put(g, rod(0.03, 0.14, 0.9, 4), mat(GOLD, 'shine'), 0, 0, 0.3, H); put(g, rod(0.14, 0.05, 0.35, 4), mat(STEEL, 'shine'), 0, 0, -0.32, H); return 'fly spin'; },
-  bounce(g) {      // a basketball
-    put(g, ball(0.5, 28), mat(0xd9702a)); const k = mat(0x1d1a19), seam = (r, x, y, z, a, b) => put(g, hoop(r, 0.014, 36), k, x, y, z, a, b); seam(0.497, 0, 0, 0, 0, 0); seam(0.497, 0, 0, 0, H, 0); for (const e of [-1, 1]) for (let i = 0; i < 26; i++) { const t = i / 26 * TAU, v = V(e * (0.62 + 0.24 * Math.cos(2 * t)), Math.sin(t) * 0.8, Math.cos(t) * 0.8).normalize().multiplyScalar(0.497), w = (i + 1) / 26 * TAU, u = V(e * (0.62 + 0.24 * Math.cos(2 * w)), Math.sin(w) * 0.8, Math.cos(w) * 0.8).normalize().multiplyScalar(0.497), m = put(g, rod(0.014, 0.014, v.distanceTo(u) * 1.15, 5), k, (u.x + v.x) / 2, (u.y + v.y) / 2, (u.z + v.z) / 2); m.quaternion.setFromUnitVectors(V(0, 1, 0), u.clone().sub(v).normalize()); } return 'back'; },
+  bounce(g) { put(g, ball(0.5, 32), leather()); return 'back'; },      // a basketball
   rocket(g) { missile(g); return 'fly spin slow'; },
   roller(g) {      // a sea mine: two halves bolted together, with horns
     put(g, ball(0.56, 22), mat(0x3b424a, 'shine')); put(g, hoop(0.56, 0.035, 28), mat(0x23272e, 'shine'), 0, 0, 0, H); for (let i = 0; i < 12; i++) { const a = i / 12 * TAU; put(g, ball(0.035, 6), mat(STEEL, 'shine'), Math.cos(a) * 0.6, 0, Math.sin(a) * 0.6); } for (let i = 0; i < 14; i++) { const y = 1 - 2 * (i + 0.5) / 14, r = Math.sqrt(1 - y * y), a = i * 2.399963, d = V(Math.cos(a) * r, y, Math.sin(a) * r), at = (geo, m, l) => put(g, geo, m, d.x * l, d.y * l, d.z * l).quaternion.setFromUnitVectors(V(0, 1, 0), d); at(rod(0.11, 0.13, 0.08, 10), mat(0x23272e), 0.58); at(rod(0.055, 0.06, 0.2, 8), mat(0x9b4a35), 0.68); at(ball(0.058, 8), mat(0xc0614a), 0.78); } return 'roll'; },
