@@ -1,8 +1,9 @@
 // The two armies of No Man's Land: soldiers, guns, tanks and planes. They fight each other and nobody else. What stands still and the tanks are w.props (sim.js), the same on
 // every screen, and stop balls; the soldiers and planes are only a picture, made by each screen for itself. They find their way over the ground as it is now.
+import { Herd } from './herd.js?v=2701020457';
 import * as T from './lib/three.js?h=865732442';
-import { CELL, PROPS, TANK_S, rng } from './sim.js?v=2701020449';
-import { play as sound } from './sound.js?v=2701020449';
+import { CELL, PROPS, TANK_S, rng } from './sim.js?v=2701020457';
+import { play as sound } from './sound.js?v=2701020457';
 const { constructor: Matrix4 } = new T.Object3D().matrix, { constructor: Quaternion } = new T.Object3D().quaternion, { constructor: Euler } = new T.Object3D().rotation;      // (not among the parts that lib/three.js gives out)
 const W = CELL * 2, MANY = 54, HIP = 0.82, KHAKI = [0.47, 0.4, 0.25], GREY = [0.35, 0.39, 0.38], SKIN = [0.83, 0.62, 0.48], WOOD = [0.38, 0.25, 0.14], STEEL = [0.24, 0.26, 0.28], LEATHER = [0.26, 0.17, 0.1], MUD = [0.36, 0.28, 0.19], CLAY = [0.5, 0.5, 0.47], LINEN = [0.56, 0.53, 0.42];
 const v3 = (x, y, z) => new T.Vector3(x, y, z), clamp = (v, a, b) => Math.max(a, Math.min(b, v)), turnTo = (a, b, f) => a + Math.atan2(Math.sin(b - a), Math.cos(b - a)) * f;
@@ -34,7 +35,7 @@ function wire() {      // three stakes and the coils between them
 }
 export class War {
   constructor(w, view) {
-    this.w = w; this.view = view; this.o = new T.Object3D(); this.time = 0; this.r = rng(w.seed + 5); this.M = Math.floor((w.N - 1) / 2) + 1; this.gone = 0; const skin = this.skin = new T.MeshLambertMaterial({ vertexColors: true }), put = (g, n, shade = true, mat = skin) => { const m = new T.InstancedMesh(g, mat, Math.max(1, n)); m.frustumCulled = false; m.castShadow = shade; m.receiveShadow = shade; view.stage.add(m); return m; };
+    this.w = w; this.view = view; this.o = new T.Object3D(); this.time = 0; this.r = rng(w.seed + 5); this.M = Math.floor((w.N - 1) / 2) + 1; this.gone = 0; const skin = this.skin = new T.MeshLambertMaterial({ vertexColors: true }), put = (g, n, shade = true, mat = skin) => { const m = new T.InstancedMesh(g, mat, Math.max(1, n)); m.frustumCulled = false; m.castShadow = shade; m.receiveShadow = shade; view.stage.add(m); return m; }, lay = (g, spots, shade, mat = skin) => { const m = new Herd(g, mat, spots); m.castShadow = m.receiveShadow = shade; view.stage.add(m.group); return m; };
     // What stands there
     this.up = w.props.map(p => p.up); this.things = {}; w.props.forEach((p, i) => { (this.things[p.k] ||= { list: [] }).list.push(i); }); for (const k in this.things) this.things[k].m = put(THINGS[k](), this.things[k].list.length); this.kick = new Float32Array(w.props.length); this.next = w.props.map(() => 3 + this.r() * 9);
     // Sand bags along the trenches, boards on their floor, a step to shoot from, and barbed wire in front with gaps to go through
@@ -44,7 +45,7 @@ export class War {
       if (l < 5) continue; for (let q = 1; q < l - 0.5; q += d.k === 'front' ? 1.9 : 3.6) { const x = d.x0 + ux * q, z = d.z0 + uz * q; if (!this.#open(x + d.nx * 2, z + d.nz * 2, d)) this.slots.push({ s: d.s, k: d.k, x: x + d.nx * 0.9, z: z + d.nz * 0.9, cx: x, cz: z, a: Math.atan2(d.nx, d.nz), t: Math.atan2(d.nz, -d.nx), by: null }); }
       if (d.k === 'front') for (let q = 0; q < l; q += 3.2) { run += 3.2; if (run % 27 < 9) continue; for (const e of [11.5, 14.5]) { const x = d.x0 + ux * q + d.nx * e + this.r(), z = d.z0 + uz * q + d.nz * e + this.r(); if (w.at(x, z) > 1.5 && !this.#open(x, z, null, 2.5) && !this.wires.some(o => Math.hypot(o[0] - x, o[1] - z) < 2.2) && !w.props.some(p => Math.hypot(p.x - x, p.z - z) < 5)) this.wires.push([x, z, a - Math.PI / 2 + this.r() * 0.4 - 0.2]); } }
     }
-    this.mBags = put(new T.SphereGeometry(0.44, 6, 3).scale(0.62, 0.42, 1), this.bags.length, true, new T.MeshLambertMaterial({ color: 0x9a8f6d })); this.mBoards = put(whole([[box(1.1, 0.06, 0.2), dark(WOOD, 1.2), 0, 0, -0.33], [box(1.1, 0.06, 0.2), dark(WOOD, 1.05), 0, 0, 0], [box(1.1, 0.06, 0.2), dark(WOOD, 1.25), 0, 0, 0.33], [box(0.7, 0.08, 1.1), dark(WOOD, 0.45), 0, -0.05, 0]]), this.boards.length, false); this.mSteps = put(whole([[box(0.75, 0.1, 1.7), dark(WOOD, 1.15), 0, 1.15, 0], [box(0.1, 1.2, 0.1), WOOD, 0.3, 0.55, 0.7], [box(0.1, 1.2, 0.1), WOOD, 0.3, 0.55, -0.7]]), this.slots.length, false); this.mWire = put(wire(), this.wires.length, false);
+    this.mBags = lay(new T.SphereGeometry(0.44, 6, 3).scale(0.62, 0.42, 1), this.bags, true, new T.MeshLambertMaterial({ color: 0x9a8f6d })); this.mBoards = lay(whole([[box(1.1, 0.06, 0.2), dark(WOOD, 1.2), 0, 0, -0.33], [box(1.1, 0.06, 0.2), dark(WOOD, 1.05), 0, 0, 0], [box(1.1, 0.06, 0.2), dark(WOOD, 1.25), 0, 0, 0.33], [box(0.7, 0.08, 1.1), dark(WOOD, 0.45), 0, -0.05, 0]]), this.boards, false); this.mSteps = put(whole([[box(0.75, 0.1, 1.7), dark(WOOD, 1.15), 0, 1.15, 0], [box(0.1, 1.2, 0.1), WOOD, 0.3, 0.55, 0.7], [box(0.1, 1.2, 0.1), WOOD, 0.3, 0.55, -0.7]]), this.slots.length, false); this.mWire = lay(wire(), this.wires, false);
     // The soldiers
     this.men = []; this.bodies = [-1, 1].map(s => put(soldier(s), MANY)); this.legs = [-1, 1].map(s => put(leg(s), MANY * 2, false)); for (const s of [-1, 1]) for (let n = 0; n < MANY; n++) this.men.push({ s, n, x: 0, y: 0, z: 0, a: 0, step: this.r() * 6, mode: 'new', t: 0, fast: 2 + this.r() * 0.9, side: this.r() - 0.5 });
     this.mFlash = put(new T.SphereGeometry(0.2, 4, 2), 40, false, new T.MeshBasicMaterial({ color: 0xffd76a, fog: false })); this.mLine = put(box(0.05, 0.05, 2.6), 60, false, new T.MeshBasicMaterial({ color: 0xffe9a8, transparent: true, opacity: 0.85 })); this.flashes = []; this.lines = []; this.wave = 7 + this.r() * 6; this.turn = this.r() < 0.5 ? -1 : 1;

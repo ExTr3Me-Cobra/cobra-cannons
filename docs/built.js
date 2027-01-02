@@ -2,8 +2,8 @@
 // the ground in sim.js (#ships, #forts, #village), which is what balls hit and cannons stand on. A piece is gone once the ground under it has been shot away.
 import * as T from './lib/three.js?h=865732442';
 const BANDS = [[0.42, 0.25, 0.21], [0.26, 0.33, 0.36], [0.29, 0.34, 0.27], [0.47, 0.41, 0.28], [0.24, 0.23, 0.23]] /* paint the salt has eaten */, GOLD = [0.5, 0.43, 0.28], BLACK = [0.09, 0.08, 0.08], mix = (a, b, f) => a + (b - a) * f;
-import { rib, strake, RIB, THICK } from './adrift.js?v=2701020449';
-import { ground, PAD, COMPASS } from './isle.js?v=2701020449';
+import { rib, strake, RIB, THICK } from './adrift.js?v=2701020457';
+import { ground, PAD, COMPASS } from './isle.js?v=2701020457';
 let skin = null, rock = null, plaster = null;
 /** Planks: seams, butts, grain and nails, pale, so that every board can have its own color. 8 planks high. */
 function planks() {
@@ -154,7 +154,7 @@ function marks() {
 }
 export class Built {
   constructor(w, stage) {
-    skin ||= planks(); rock ||= blocks(); plaster ||= new T.MeshLambertMaterial({ vertexColors: true, side: T.DoubleSide }); this.w = w; const one = (s, b, look) => { const m = new T.Mesh(new T.BufferGeometry(), look); m.castShadow = m.receiveShadow = true; m.frustumCulled = false; stage.add(m); return { s, m, b }; };
+    skin ||= planks(); rock ||= blocks(); plaster ||= new T.MeshLambertMaterial({ vertexColors: true, side: T.DoubleSide }); this.w = w; const one = (s, b, look) => { const m = new T.Mesh(new T.BufferGeometry(), look); m.castShadow = m.receiveShadow = true; stage.add(m); return { s, m, b }; };
     this.all = [...(w.fleet || []).map((s, n) => one(s, boards(s, w, n), skin)), ...(w.towers ? forts(w).flatMap(f => [one(f.s, f.stone, rock), one(f.s, f.wood, skin)]) : []), ...(w.houses ? homes(w).map(g => one(g.s, g.all, plaster)) : [])]; this.marks = w.map === 'isle' ? marks().map(q => this.#draw(q, stage)) : [];
   }
   /** The painted ground, laid over the squares of the land. Where it has been dug up there is none left. */
@@ -180,7 +180,8 @@ export class Built {
     const { N, HALF } = this.w, sand = this.w.sand && this.w.sand[q.b[0].k] === this.w.sand[q.b[0].k], D = 0.6, n = left.length, at = new Map(), ground = this.under(h), todo = [], seen = new Uint8Array(n);
     for (let i = 0; i < n; i++) {
       const o = left[i]; if (!o.in) { o.in = []; const lo = [0, 1, 2].map(a => Math.min(...o.p.map(p => p[a]))), hi = [0, 1, 2].map(a => Math.max(...o.p.map(p => p[a]))), [A, B, E, F] = o.p, had = new Set(), su = Math.max(1, Math.ceil(Math.max(Math.hypot(B[0] - A[0], B[1] - A[1], B[2] - A[2]), Math.hypot(E[0] - F[0], E[1] - F[1], E[2] - F[2])) / 0.35)), sv = Math.max(1, Math.ceil(Math.max(Math.hypot(F[0] - A[0], F[1] - A[1], F[2] - A[2]), Math.hypot(E[0] - B[0], E[1] - B[1], E[2] - B[2])) / 0.35));
-        for (let u = 0; u <= su; u++) for (let v = 0; v <= sv; v++) { const c = [0, 1, 2].map(a => (A[a] * (1 - u / su) + B[a] * u / su) * (1 - v / sv) + (F[a] * (1 - u / su) + E[a] * u / su) * v / sv); for (const e of [-0.2, 0.2]) for (let a = 0; a < 3; a++) { const d = [0, 0, 0]; d[a] = e; had.add(((Math.floor((c[0] + d[0] + 200) / D) * 800 + Math.floor((c[2] + d[2] + 200) / D)) * 200) + Math.floor((c[1] + d[1] + 20) / D)); } }
+        for (let u = 0; u <= su; u++) for (let v = 0; v <= sv; v++) { const a = (1 - u / su) * (1 - v / sv), b = u / su * (1 - v / sv), c = (1 - u / su) * v / sv, d = u / su * v / sv, x = A[0] * a + B[0] * b + F[0] * c + E[0] * d + 200, y = A[1] * a + B[1] * b + F[1] * c + E[1] * d + 20, z = A[2] * a + B[2] * b + F[2] * c + E[2] * d + 200, i = Math.floor(x / D), j = Math.floor(y / D), k = Math.floor(z / D);
+          for (const e of [-0.2, 0.2]) { had.add((Math.floor((x + e) / D) * 800 + k) * 200 + j); had.add((i * 800 + k) * 200 + Math.floor((y + e) / D)); had.add((i * 800 + Math.floor((z + e) / D)) * 200 + j); } }
         o.in = [...had]; o.low = lo[1]; o.mid = Math.round(((lo[2] + hi[2]) / 2 + HALF) / 0.8) * N + Math.round(((lo[0] + hi[0]) / 2 + HALF) / 0.8); }
       for (const c of o.in) { const l = at.get(c); if (l) l.push(i); else at.set(c, [i]); } if (o.low < ground(o.mid) + 0.25 || (!sand && o.low < h[o.k] + 0.6) || (this.w.roof[o.k] && o.y > this.w.under[o.k] - 0.2 && o.y < this.w.over[o.k] + 0.6)) {      /* (a fort is solid: what its stones carry stands) */ seen[i] = 1; todo.push(i); }
     }

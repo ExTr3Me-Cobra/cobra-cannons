@@ -1,13 +1,14 @@
 // Draws the island, the sea, the cannons and the explosions, and shows the list of events the host sends (see sim.js).
+import { Herd, fuse, free } from './herd.js?v=2701020457';
 import * as T from './lib/three.js?h=865732442';
-import { Shots } from './shots.js?v=2701020449';
-import { Built, mast as rig } from './built.js?v=2701020449';
-import { gear } from './adrift.js?v=2701020449';
-import { laid } from './isle.js?v=2701020449';
-import { War } from './war.js?v=2701020449';
-import { Lava } from './lava.js?v=2701020449';
-import { N, SIZE, CELL, HALF, color, sides, BED, seat, points, muzzle, lowest, rng, INSTANT, weapon, kill, KILL_S, QUICK, REAL_TWISTER, sandstorm } from './sim.js?v=2701020449';
-import { play as sound } from './sound.js?v=2701020449';
+import { Shots } from './shots.js?v=2701020457';
+import { Built, mast as rig } from './built.js?v=2701020457';
+import { gear } from './adrift.js?v=2701020457';
+import { laid } from './isle.js?v=2701020457';
+import { War } from './war.js?v=2701020457';
+import { Lava } from './lava.js?v=2701020457';
+import { N, SIZE, CELL, HALF, color, sides, BED, seat, points, muzzle, lowest, rng, INSTANT, weapon, kill, KILL_S, QUICK, REAL_TWISTER, sandstorm } from './sim.js?v=2701020457';
+import { play as sound } from './sound.js?v=2701020457';
 
 // The three kinds of weather: the sky from top to horizon, the three layers of a cloud, the haze, the light, and the sea (shallow, deep).
 const LOOKS = {
@@ -69,7 +70,7 @@ const FALLS = new Set(['shell', 'ember']);
 export class View {
   constructor(canvas) {
     this.canvas = canvas; this.gl = new T.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
-    this.gl.shadowMap.enabled = true; this.gl.shadowMap.type = T.PCFShadowMap; this.sharp = Math.min(devicePixelRatio || 1, 2);
+    this.gl.shadowMap.enabled = true; this.gl.shadowMap.type = T.PCFShadowMap; this.gl.shadowMap.autoUpdate = false; /* see #shade */ this.cast = true; this.shaded = ''; this.age = 0; this.sharp = Math.min(devicePixelRatio || 1, 2);
     this.scene = new T.Scene(); this.scene.fog = new T.Fog(0xbfd8ea, 130, 420); this.cam = new T.PerspectiveCamera(60, 1, 0.3, 900);
     this.time = 0; this.veil = 0; this.shake = 0; this.sights = false; this.zoom = 1; this.near = 0; this.magnify = 1; /* what the player pinched: above 1 nearer, below 1 further */ this.eye = V(0, 40, 80); this.look = V(0, 0, 0); this.mode = 'spin'; /* how far round it is then and how high up, and whether a finger holds it */ this.turned = 0; this.lift = 1; this.hand = false; this.focus = null; this.bits = []; this.cannons = new Map(); this.balls = []; this.slow = 0;
     this.scene.add(this.air = new T.HemisphereLight(0xdcecff, 0x6f7f52, 1.7));
@@ -79,7 +80,7 @@ export class View {
   }
   fit() { const w = innerWidth, h = this.high = this.canvas.clientHeight || innerHeight; this.gl.setPixelRatio(this.sharp); this.gl.setSize(w, h, false); this.cam.aspect = w / h; this.wide = w < h ? 72 : 55; this.cam.fov = this.wide * this.zoom; this.cam.updateProjectionMatrix(); }
   #sky() {
-    this.skies = {}; this.sky = new T.Mesh(new T.SphereGeometry(700, 40, 24), new T.MeshBasicMaterial({ color: 0xffffff, side: T.BackSide, fog: false, depthWrite: false })); this.sky.renderOrder = -2; this.scene.add(this.sky);
+    this.skies = {}; this.sky = new T.Mesh(new T.SphereGeometry(700, 40, 24), new T.MeshBasicMaterial({ color: 0xffffff, side: T.BackSide, fog: false, depthWrite: false })); this.sky.renderOrder = 9; /* last of what is solid: then only what is open to the sky is painted */ this.scene.add(this.sky);
     const far = new T.MeshLambertMaterial({ color: 0x5d8fa8 });
     for (const [a, d, s] of [[0.6, 330, 34], [0.8, 350, 22], [2.7, 340, 30], [4.4, 320, 26], [4.6, 335, 40]]) { const m = new T.Mesh(new T.ConeGeometry(s * 1.7, s, 7, 2), far); m.position.set(Math.sin(a) * d, s * 0.3, Math.cos(a) * d); m.rotation.y = a * 9; (this.far ||= new T.Group()).add(m); } this.scene.add(this.far);
   }
@@ -95,7 +96,7 @@ export class View {
           float ink=texture2D(signs,(vec2(mod(q,8.),floor(q/8.))+vec2(f.x,f.y))/8.).r; return ink*(lit*vec3(.03,.42,.13)+head*lit*vec3(.18,.4,.25)); }
         void main(){ vec3 d=normalize(p); float a=atan(d.x,d.z)/6.28318, e=asin(clamp(d.y,-1.,1.))/1.5708; vec3 c=mix(vec3(.004,.045,.02),vec3(0.,.008,.003),smoothstep(0.,.45,e));
           float fade=smoothstep(.98,.7,e)*smoothstep(-.06,.05,e); c+=rain(vec2(a*250.,e*60.),1.,.32)*fade*.9; c+=rain(vec2(a*150.+.5,e*36.),2.,.2)*fade*.5; gl_FragColor=vec4(c,1.); }` }));
-    m.renderOrder = -2; this.scene.add(m);
+    m.renderOrder = 9; this.scene.add(m);
   }
   #paintSky(look) {
     const r = rng(12), c = paint(2048, 1024, (g, w, h) => {
@@ -214,7 +215,7 @@ export class View {
   // ------------------------------------------------ a match
   /** Shows [w], this device's own copy of the match. */
   open(w) { this.flagged = this.chips = this.flying = null; this.owed = false; this.roofsWas = -1; this.dotted.visible = this.faint.visible = false;
-    if (this.stage) { this.scene.remove(this.stage); this.stage.traverse(m => { if (m.geometry && !m.isSprite) m.geometry.dispose(); }); } this.stage = new T.Group(); this.scene.add(this.stage); this.w = w; this.teams = sides(w.players); this.cannons.clear(); this.balls = []; this.run = null; this.focus = null;
+    if (this.stage) { this.scene.remove(this.stage); free(this.stage, new Set(Object.values(this.looks))); } this.stage = new T.Group(); this.scene.add(this.stage); this.w = w; this.teams = sides(w.players); this.cannons.clear(); this.balls = []; this.run = null; this.focus = null;
     const { N, SIZE } = w, geo = this.geo = new T.BufferGeometry(), at = new Float32Array(N * N * 3), uv = new Float32Array(N * N * 2); for (let j = 0, k = 0; j < N; j++) for (let i = 0; i < N; i++, k++) { at[k * 3] = i * CELL - SIZE / 2; at[k * 3 + 2] = j * CELL - SIZE / 2; uv[k * 2] = i / (N - 1); uv[k * 2 + 1] = 1 - j / (N - 1); }
     for (const [name, a, n] of [['position', at, 3], ['normal', new Float32Array(N * N * 3), 3], ['color', new Float32Array(N * N * 3), 3], ['uv', uv, 2]]) geo.setAttribute(name, new T.BufferAttribute(a, n));
     const grain = new T.CanvasTexture(paint(128, 128, g => { const r = rng(4); g.fillStyle = '#e9e9e9'; g.fillRect(0, 0, 128, 128); for (let i = 0; i < 1500; i++) { const v = 200 + r() * 55 | 0; g.fillStyle = `rgb(${v},${v},${v})`; g.fillRect(r() * 128, r() * 128, 1 + r() * 3, 1 + r() * 5); } })); grain.wrapS = grain.wrapT = T.RepeatWrapping; grain.repeat.set(26 * SIZE / 128, 26 * SIZE / 128); grain.colorSpace = T.SRGBColorSpace;
@@ -222,7 +223,7 @@ export class View {
     const skinOf = new T.MeshLambertMaterial({ vertexColors: true, map: grain }), both = this.both = new T.MeshLambertMaterial({ vertexColors: true, map: grain, side: T.DoubleSide }), PART = 60; this.land = new T.Group(); this.stage.add(this.land);
     for (let z = 0; z < N - 1; z += PART) for (let x = 0; x < N - 1; x += PART) {
       const w1 = Math.min(PART, N - 1 - x), h1 = Math.min(PART, N - 1 - z), list = new Uint32Array(w1 * h1 * 6); let q = 0; for (let j = z; j < z + h1; j++) for (let i = x; i < x + w1; i++) { const a = j * N + i, b = a + N; list[q++] = a; list[q++] = b; list[q++] = a + 1; list[q++] = b; list[q++] = b + 1; list[q++] = a + 1; }
-      const g = new T.BufferGeometry(); for (const name of ['position', 'normal', 'color', 'uv']) g.setAttribute(name, geo.attributes[name]); g.setIndex(new T.BufferAttribute(list, 1)); g.boundingSphere = { center: V((x + w1 / 2) * CELL - SIZE / 2, 18, (z + h1 / 2) * CELL - SIZE / 2), radius: Math.hypot(PART * CELL * 0.71, 55) }; const m = new T.Mesh(g, skinOf); m.receiveShadow = m.castShadow = true; this.land.add(m);
+      const g = new T.BufferGeometry(); for (const name of ['position', 'normal', 'color', 'uv']) g.setAttribute(name, geo.attributes[name]); g.setIndex(new T.BufferAttribute(list, 1)); g.boundingSphere = { center: V((x + w1 / 2) * CELL - SIZE / 2, 18, (z + h1 / 2) * CELL - SIZE / 2), radius: Math.hypot(PART * CELL * 0.71, 55) }; const m = new T.Mesh(g, skinOf); m.receiveShadow = m.castShadow = true; m.part = [x, z, w1, h1]; this.land.add(m);
     }
     for (const p of w.players) this.#clear(p.x, p.z); this.#palms(); this.weather(lookOf(w)); this.#falls(); this.#span(w); this.bottom.color.set(w.map === 'frost' ? 0x8fa3b5 : w.map === 'wreck' ? 0x77746a : 0xedc778); this.lid = null; for (const p of w.players) this.#cannon(p); this.chests = []; this.stage.position.y = 0; this.swell = 0; this.veil = w.blizzard ? 1 : 0; this.#extras(); this.molten.open(w); this.ground(); this.setChests();
   }
@@ -296,9 +297,14 @@ export class View {
       }
       col.array[k * 3] = r * r; col.array[k * 3 + 1] = g * g; col.array[k * 3 + 2] = b * b;
     }
-    const frame = this.gl.info.render.frame; if (!part) this.whole = frame; for (const a of [pos, nor, col]) { if (!part) a.clearUpdateRanges(); else if (this.whole !== frame) a.addUpdateRange(j0 * N * 3, (j1 - j0) * N * 3); a.needsUpdate = true; } if (this.cutting) this.owed = true; else this.rest(); const near = this.cutting && this.#roofed(e);
+    this.#reach(i0, i1, j0, j1); this.cast = true; const frame = this.gl.info.render.frame; if (!part) this.whole = frame; for (const a of [pos, nor, col]) { if (!part) a.clearUpdateRanges(); else if (this.whole !== frame) a.addUpdateRange(j0 * N * 3, (j1 - j0) * N * 3); a.needsUpdate = true; } if (this.cutting) this.owed = true; else this.rest(); const near = this.cutting && this.#roofed(e);
     if (this.built) { if (!this.cutting) this.built.set(e); else { const q = this.chips ||= { x0: 1e9, x1: -1e9, z0: 1e9, z1: -1e9 }; q.x0 = Math.min(q.x0, e.x - e.r); q.x1 = Math.max(q.x1, e.x + e.r); q.z0 = Math.min(q.z0, e.z - e.r); q.z1 = Math.max(q.z1, e.z + e.r); } }
     if (!this.cutting || near & 1) this.#roof(e); if (!this.cutting || near & 2) this.#shelf(); this.roofsWas = w.roofs;
+  }
+  /** How high and how low each square of the land reaches, so that what is out of sight is known for sure and no more than that is drawn. */
+  #reach(i0, i1, j0, j1) {
+    const { N, SIZE, h } = this.w, y = this.geo.attributes.position.array; for (const m of this.land.children) { const [x, z, a, b] = m.part; if (x > i1 || x + a < i0 || z > j1 || z + b < j0) continue; let lo = Infinity, hi = -Infinity; for (let j = z; j <= z + b; j++) for (let i = x, k = j * N + x; i <= x + a; i++, k++) { const p = y[k * 3 + 1], q = h[k]; if (p < lo) lo = p; if (p > hi) hi = p; if (q < lo) lo = q; if (q > hi) hi = q; }
+      const s = m.geometry.boundingSphere; s.center.set((x + a / 2) * CELL - SIZE / 2, (lo + hi) / 2, (z + b / 2) * CELL - SIZE / 2); s.radius = Math.hypot(a * CELL / 2, b * CELL / 2, (hi - lo) / 2) + 0.5; }
   }
   /** While the Terrain Laser burns: whether this cut was at a roof of the cave (1) or an overhang (2), which are made anew as a whole. */
   #roofed(e) { const w = this.w, { N, HALF, roof } = w; if (!roof) return 0; if (w.roofs !== this.roofsWas) return 3; if (!w.roofs) return 0; const R = e.r + 2, lo = v => Math.max(0, Math.floor((v - R + HALF) / CELL)), hi = v => Math.min(N - 1, Math.ceil((v + R + HALF) / CELL)); let is = 0; for (let j = lo(e.z); j <= hi(e.z); j++) for (let i = lo(e.x); i <= hi(e.x); i++) is |= roof[j * N + i]; return is; }
@@ -337,7 +343,7 @@ export class View {
     for (const [a, b, ua, ub, oa, ob] of edge.values()) if (oa - ua > 0.05 || ob - ub > 0.05) { const along = Math.abs(a - b) === 1, s = b > a ? 1 : -1, nx = along ? 0 : s, nz = along ? -s : 0; for (const [n, y] of [[a, oa], [b, ob], [a, ua], [a, ua], [b, ob], [b, ub]]) put(n, y, 1, nx, 0.2, nz); }
     this.ledge = this.#solidOf(P, Q, C, U, this.both); this.stage.add(this.ledge);
   }
-  #solidOf(P, Q, C, U, look) { const g = new T.BufferGeometry(); for (const [name, a, n] of [['position', P, 3], ['normal', Q, 3], ['color', C, 3], ['uv', U, 2]]) g.setAttribute(name, new T.BufferAttribute(new Float32Array(a), n)); const m = new T.Mesh(g, look); m.castShadow = m.receiveShadow = true; m.frustumCulled = false; return m; }
+  #solidOf(P, Q, C, U, look) { const g = new T.BufferGeometry(); for (const [name, a, n] of [['position', P, 3], ['normal', Q, 3], ['color', C, 3], ['uv', U, 2]]) g.setAttribute(name, new T.BufferAttribute(new Float32Array(a), n)); const m = new T.Mesh(g, look); m.castShadow = m.receiveShadow = true; return m; }
   /** What was cut off falls, whole, and is part of the ground where it lands. Until then the ground is drawn as it is below. */
   #topple(fell, wide) {
     const w = this.w, { N, HALF, stuff } = w, set = new Map(fell.map(f => [f.k, f])), P = [], Q = [], C = [], U = [], own = (w.parts || [{ map: w.map, x: 0, z: 0 }]).map(p => ({ ...p, desert: p.map === 'desert', frost: p.map === 'frost', odd: ODD.has(p.map) }));
@@ -360,7 +366,7 @@ export class View {
     for (let i = 0; i < 6; i++) { const at = f => { const y = f * 5, x = f * f * 0.9; return [x, y, 0.26 - f * 0.12]; }, [x0, y0, r0] = at(i / 6), [x1, y1, r1] = at((i + 1) / 6); for (let s = 0; s < 6; s++) { const a = s / 6 * 6.283, b = (s + 1) / 6 * 6.283, q = (x, y, r, a) => [x + Math.cos(a) * r, y, Math.sin(a) * r], c = i % 2 ? [0.42, 0.27, 0.13] : [0.52, 0.35, 0.18]; tri(trunk, q(x0, y0, r0 * 1.15, a), q(x1, y1, r1, a), q(x1, y1, r1, b), c); tri(trunk, q(x0, y0, r0 * 1.15, a), q(x1, y1, r1, b), q(x0, y0, r0 * 1.15, b), c); } }
     for (let n = 0; n < 9; n++) { const a = n / 9 * 6.283 + (n % 2) * 0.2, dx = Math.cos(a), dz = Math.sin(a), at = (f, s) => { const w = Math.sin(Math.min(1, f * 1.15 + 0.12) * 3.05) * 0.42 * s; return [0.9 + dx * f * 2.7 - dz * w, 5 + f * 1.1 - f * f * 2.5 - Math.abs(w) * 0.45, dz * f * 2.7 + dx * w]; };
       for (let i = 0; i < 5; i++) for (const s of [-1, 1]) { const f = i / 5, e = (i + 1) / 5, c = s > 0 ? [0.12, 0.45, 0.1] : [0.2, 0.58, 0.14]; tri(leaf, at(f, 0), at(e, 0), at(e, s), c); tri(leaf, at(f, 0), at(e, s), at(f, s), c); } }
-    const make = (list, side, is) => { const g = new T.BufferGeometry(), p = [], c = []; for (const [a, b, d, tint] of list) { p.push(...a, ...b, ...d); c.push(...tint, ...tint, ...tint); } g.setAttribute('position', new T.BufferAttribute(new Float32Array(p), 3)); g.setAttribute('color', new T.BufferAttribute(new Float32Array(c.map(v => v * v)), 3)); g.computeVertexNormals(); let n = 0; const of = this.w.palms.map(p => is(p) ? n++ : -1), m = new T.InstancedMesh(g, new T.MeshLambertMaterial({ vertexColors: true, side }), Math.max(1, n)); m.visible = n > 0; m.of = of;      /* of: which place a palm has in it, if it is of this kind */ m.castShadow = true; m.frustumCulled = false; this.stage.add(m); return m; };
+    const make = (list, side, is) => { const g = new T.BufferGeometry(), p = [], c = []; for (const [a, b, d, tint] of list) { p.push(...a, ...b, ...d); c.push(...tint, ...tint, ...tint); } g.setAttribute('position', new T.BufferAttribute(new Float32Array(p), 3)); g.setAttribute('color', new T.BufferAttribute(new Float32Array(c.map(v => v * v)), 3)); g.computeVertexNormals(); let n = 0; const of = this.w.palms.map(p => is(p) ? n++ : -1), m = new Herd(g, new T.MeshLambertMaterial({ vertexColors: true, side }), this.w.palms.filter(is).map(p => [p.x, p.z])); m.of = of;      /* of: which place a palm has in it, if it is of this kind */ m.castShadow = true; this.stage.add(m.group); return m; };
     this.trees = [...[trunk, leaf].map(l => make(l, T.DoubleSide, p => !(p.c || p.f || p.m || p.b || p.sh || p.q)))]; this.cacti = []; this.firs = []; this.masts = []; this.stumps = []; this.bushes = [];
     if (this.w.palms.some(p => p.b)) {      // burnt trunks with a few broken branches
       const t = [], limb = (a, b, r0, r1) => { for (let s = 0; s < 5; s++) { const u = s / 5 * 6.283, v = (s + 1) / 5 * 6.283, flat = Math.abs(b[1] - a[1]) < Math.abs(b[0] - a[0]) + Math.abs(b[2] - a[2]), q = (p, u, r) => flat ? [p[0], p[1] + Math.cos(u) * r, p[2] + Math.sin(u) * r] : [p[0] + Math.cos(u) * r, p[1], p[2] + Math.sin(u) * r], c = s % 2 ? [0.2, 0.16, 0.13] : [0.28, 0.22, 0.17]; tri(t, q(a, u, r0), q(b, u, r1), q(b, v, r1), c); tri(t, q(a, u, r0), q(b, v, r1), q(a, v, r0), c); } };
@@ -398,7 +404,7 @@ export class View {
     const shape = [[0, -0.85], [0.2, -0.82], [0.24, -0.74], [0.5, -0.68], [0.6, -0.5], [0.58, 0], [0.46, 1], [0.42, 1.55], [0.55, 1.65], [0.56, 1.9], [0.36, 1.92], [0.3, 1.5]].map(([x, y]) => new T.Vector2(x, y));
     add(arm, new T.LatheGeometry(shape, 22).rotateX(Math.PI / 2), body); add(arm, new T.CylinderGeometry(0.31, 0.31, 0.1, 16).rotateX(Math.PI / 2), black, 0, 0, 1.6);
     for (const [z, r] of [[-0.42, 0.59], [0.15, 0.57], [1.05, 0.46]]) add(arm, new T.TorusGeometry(r, 0.065, 8, 22), gold, 0, 0, z); add(arm, new T.SphereGeometry(0.15, 10, 8), gold, 0, 0, -0.9); const pin = add(arm, new T.CylinderGeometry(0.17, 0.17, 1.7, 10), gold); pin.rotation.z = Math.PI / 2;
-    arm.position.y = 1.3; base.add(arm); g.add(base);
+    arm.position.y = 1.3; fuse(arm); fuse(base); base.add(arm); g.add(base);
     const shell = new T.Mesh(new T.SphereGeometry(2.3, 20, 14), new T.MeshPhongMaterial({ color: 0x3fa4ff, transparent: true, opacity: 0.28, shininess: 120, depthWrite: false })); shell.position.y = 1; shell.visible = !!p.shield; shell.renderOrder = 2; g.add(shell);
     const tag = new T.Sprite(new T.SpriteMaterial({ map: new T.CanvasTexture(paint(256, 80, () => {})), transparent: true, depthTest: false, fog: false, sizeAttenuation: false })); tag.material.map.colorSpace = T.SRGBColorSpace; tag.position.y = 3.6; tag.scale.set(0.2, 0.0625, 1); tag.renderOrder = 5; g.add(tag);
     this.stage.add(g); const c = { g, base, arm, tag, shell, yaw: p.yaw, pitch: p.pitch, x: p.x, y: p.y, z: p.z, kick: 0, gone: p.lives <= 0 }; this.cannons.set(p.id, c); this.tag(p); return c;
@@ -528,8 +534,13 @@ export class View {
     for (const b of this.bits) { b.age += dt; const f = b.age / b.life, s = b.s; if (f >= 1) { s.visible = false; continue; } b.vy -= b.g * dt; if (!b.g) { const k = 1 - 1.8 * dt; b.vx *= k; b.vy *= k; b.vz *= k; } s.position.x += b.vx * dt; s.position.y += b.vy * dt; s.position.z += b.vz * dt; s.scale.setScalar(mix(b.a, b.b, Math.sqrt(f))); s.material.opacity = (b.g ? Math.min(1, 3 - 3 * f) : 1 - f * f) * Math.max(0, Math.min(1, (s.position.distanceTo(this.eye) - s.scale.x * 0.6) / 7));      // thin right at the camera, so smoke never fills the screen
       if (b.c2 !== b.c) s.material.color.set(b.c).lerp((this.tint ||= new T.Color()).set(b.c2), Math.min(1, f * 1.6)); }
     this.bits = this.bits.filter(b => b.s.visible);
-    this.#alive(dt); this.#camera(Math.min(raw, pace < 1 ? 0.25 : 0.05)); this.#near(); this.water.material.uniforms.time.value = this.time; if (this.code && this.code.visible) { this.code.material.uniforms.time.value = this.time; this.code.position.copy(this.cam.position); } this.water.material.uniforms.eye.value.copy(this.cam.position); this.sky.position.copy(this.cam.position); this.gl.render(this.scene, this.cam);
+    this.#alive(dt); this.#camera(Math.min(raw, pace < 1 ? 0.25 : 0.05)); this.#near(); this.water.material.uniforms.time.value = this.time; if (this.code && this.code.visible) { this.code.material.uniforms.time.value = this.time; this.code.position.copy(this.cam.position); } this.water.material.uniforms.eye.value.copy(this.cam.position); this.sky.position.copy(this.cam.position); this.#shade(raw); this.gl.render(this.scene, this.cam);
     if (this.snap && this.time >= this.snap.at) { const { wide, tell } = this.snap, from = this.gl.domElement, c = document.createElement('canvas'); this.snap = null; try { c.width = wide; c.height = Math.round(wide * from.height / from.width); c.getContext('2d').drawImage(from, 0, 0, c.width, c.height); tell(c.toDataURL('image/jpeg', 0.55)); } catch (e) {} }
+  }
+  /** The shadows are as much to draw as the whole picture, and most of the time nothing moves that has one. So they are drawn anew when something does, or the light goes along with the camera, and every quarter of a second anyway. */
+  #shade(raw) {
+    const s = this.sun, t = s.target.position, f = v => Math.round(v * 500); this.age += raw; let now = [t.x, t.z, s.position.x, s.position.y, s.shadow.camera.right, s.castShadow].join(); for (const c of this.cannons.values()) now += '|' + [f(c.x), f(c.y), f(c.z), f(c.yaw), f(c.tilt || 0), f(c.kick), f(c.spin || 0), c.g.visible].join();
+    const busy = this.run || this.cast || this.flying != null || this.rise || this.swell || this.slides && this.slides.length || this.shots.fx.length || this.molten.wave; if (busy || now !== this.shaded || this.age > (this.war ? 0.045 : 0.25)) { this.gl.shadowMap.needsUpdate = true; this.shaded = now; this.cast = false; this.age = 0; }
   }
   /** The lava runs. The camera stays where it is: no show of it. */
   #pour(e) {

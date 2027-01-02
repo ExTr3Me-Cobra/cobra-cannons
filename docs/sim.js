@@ -1,9 +1,9 @@
 // The rules of the game, with no graphics and no network in them, so they can be tested on their own.
 // The host's device works out every shot here and sends everyone the list of what happened; the others only show it.
-import { isle, laid, HOUSES, PIER, TOWER, TREES, LEVEL } from './isle.js?v=2701020449';
-import { KINDS, vessel, holed, stove, bare, strand } from './adrift.js?v=2701020449';
-import { Flow, momentOf, unpack as lay } from './liquid.js?v=2701020449';
-import { ARC, LAKE, TOP, FOOT as TOE, wall, rocks, land as vale, settle as level, fill } from './dam.js?v=2701020449';
+import { isle, laid, HOUSES, PIER, TOWER, TREES, LEVEL } from './isle.js?v=2701020457';
+import { KINDS, vessel, holed, stove, bare, strand } from './adrift.js?v=2701020457';
+import { Flow, momentOf, unpack as lay } from './liquid.js?v=2701020457';
+import { ARC, LAKE, TOP, FOOT as TOE, wall, rocks, land as vale, settle as level, fill } from './dam.js?v=2701020457';
 /** A small map. Each World has its own N, SIZE and HALF (the squares of the ground stay as big): use those, these are only for a small one. */
 export const N = 161, SIZE = 128, CELL = SIZE / (N - 1), HALF = SIZE / 2;
 /** The wind on The Maelstrom. true: like a real twister, strongest near it, with a pull toward it and arrows on the little map. false: as it was first, the same everywhere. */
@@ -217,19 +217,21 @@ export class World {
     const dot = (x, z) => { let n = Math.imul(x, 374761393) + Math.imul(z, 668265263) + Math.imul(salt, 974634777) | 0; n = Math.imul(n ^ (n >>> 13), 1274126177); return ((n ^ (n >>> 16)) >>> 0) / 4294967296; };
     const noise = (x, z) => { let u = x - Math.floor(x), v = z - Math.floor(z); const a = x - u | 0, b = z - v | 0; u = u * u * (3 - 2 * u); v = v * v * (3 - 2 * v); return (dot(a, b) * (1 - u) + dot(a + 1, b) * u) * (1 - v) + (dot(a, b + 1) * (1 - u) + dot(a + 1, b + 1) * u) * v; };
     const high = this.map === 'dam' && rocks(rng(this.seed ^ 4242));
-    const hump = (x, z, cx, cz, r) => 1 - smooth(0, 1, Math.sqrt((x - cx) ** 2 + (z - cz) ** 2) / r);
+    const hump = (x, z, cx, cz, r) => { const a = x - cx, b = z - cz, d = a * a + b * b; if (d >= r * r) return 0; const f = Math.sqrt(d) / r; return 1 - f * f * (3 - 2 * f); };
+    // (lists that are the same for every spot, made once)
+    const ISLES = [[0, 0, 19], [38, 4, 20], [20, 36, 18], [-19, 35, 20], [-39, 0, 18], [-20, -36, 20], [21, -35, 18]], ROCKS = [[-50, -34, 18, 12], [56, 30, 16, 15], [16, -72, 14, 10], [-32, 66, 15, 12], [78, -44, 13, 11], [-88, 22, 14, 13], [34, 88, 11, 9], [-62, -80, 12, 10]], HILLS = [[-34, -24, 19, 9], [30, -32, 18, 8], [36, 22, 19, 10], [-20, 34, 20, 8], [3, 0, 15, 7]], LAKES = [[88, -48, 27], [-86, 60, 30], [6, 108, 20]], RINGS = Array.from({ length: 15 }, (_, n) => { const inner = n < 6, a = (inner ? n / 6 : (n - 6) / 9 + 0.05) * 6.28318, d = inner ? 55 : 112; return [Math.sin(a) * d, Math.cos(a) * d, (inner ? 28 : 41) + Math.sin(n * 2.4) * 3]; }), ridges = this.map === 'trench' ? this.#front().hills : [];
     for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
       const x = i * CELL - HALF, z = j * CELL - HALF, far = Math.sqrt(x * x + z * z) / HALF; if (cut && (x - cut.x) ** 2 + (z - cut.z) ** 2 > cut.r * cut.r) { this.h[j * N + i] = BED; continue; }
       const wob = (noise(x * 0.05 + 9, z * 0.05 + 9) - 0.5) * 0.3, rough = noise(x * 0.06, z * 0.06) * 0.65 + noise(x * 0.14 + 40, z * 0.14) * 0.35;
       if (this.map === 'isle') { this.h[j * N + i] = isle(x, z); continue; }      // a real island: see isle.js
       if (this.map === 'dam') { const shore = smooth(0.985, 0.87, far + wob * 0.25); this.h[j * N + i] = BED + (vale(x, z, far, rough, wob, noise, high) - BED) * shore; continue; }
       let land, hill, teeth = 0;
-      if (this.map === 'isles') { land = 0; for (const [cx, cz, r] of [[0, 0, 19], [38, 4, 20], [20, 36, 18], [-19, 35, 20], [-39, 0, 18], [-20, -36, 20], [21, -35, 18]]) land = Math.max(land, hump(x, z, cx, cz, r)); land = smooth(0.08, 0.45, land + wob * 0.5); hill = rough * 8; }
+      if (this.map === 'isles') { land = 0; for (const [cx, cz, r] of ISLES) land = Math.max(land, hump(x, z, cx, cz, r)); land = smooth(0.08, 0.45, land + wob * 0.5); hill = rough * 8; }
       else if (this.map === 'ridge') { const q = x / 54, s = Math.abs(z - 44 * q * (1 - q * q)) + wob * 14; land = smooth(25, 13, s) * smooth(60, 48, Math.abs(x)); hill = rough * 5 + 11 * smooth(11, 0, s); }
       else if (this.map === 'volcano') { const d = Math.sqrt(x * x + z * z); land = smooth(0.95, 0.72, far + wob); hill = rough * 4 * smooth(6, 20, d) + 17 * smooth(32, 10, d) - 23 * smooth(8.5, 5, d); }      // the middle is a shaft full of lava, down to below the sea
       else if (this.map === 'desert') {      // long dunes with a steep side, flat-topped rocks, and a pool in the middle
-        const d = Math.sqrt(x * x + z * z), u = (x * 0.9 + z * 0.42) / 23 + noise(x * 0.03 + 5, z * 0.03) * 1.7, f = u - Math.floor(u), open = smooth(18, 36, d); let top = 0;
-        for (const [cx, cz, r, up] of [[-50, -34, 18, 12], [56, 30, 16, 15], [16, -72, 14, 10], [-32, 66, 15, 12], [78, -44, 13, 11], [-88, 22, 14, 13], [34, 88, 11, 9], [-62, -80, 12, 10]]) top = Math.max(top, up * smooth(r, r - 5, Math.sqrt((x - cx) ** 2 + (z - cz) ** 2) + (noise(x * 0.16, z * 0.16) - 0.5) * 5));
+        const d = Math.sqrt(x * x + z * z), u = (x * 0.9 + z * 0.42) / 23 + noise(x * 0.03 + 5, z * 0.03) * 1.7, f = u - Math.floor(u), open = smooth(18, 36, d), edge = (noise(x * 0.16, z * 0.16) - 0.5) * 5; let top = 0;
+        for (const [cx, cz, r, up] of ROCKS) top = Math.max(top, up * smooth(r, r - 5, Math.sqrt((x - cx) ** 2 + (z - cz) ** 2) + edge));
         land = smooth(0.95, 0.78, far + wob * 0.6); hill = 0.5 + open * (rough * 3 + (2 + rough * 4) * (f < 0.68 ? smooth(0, 0.68, f) : smooth(1, 0.68, f)) * (1 - Math.min(1, top / 6))) + top;
       }
       else if (this.map === 'frost') {      // one big mountain with sharp ribs, two shoulders and a smaller brother, low hills around it, and frozen lakes
@@ -237,7 +239,7 @@ export class World {
         land = smooth(0.96, 0.8, far + wob * 0.7); hill = 0.8 + rough * 6 + 4 * smooth(0.55, 0.85, noise(x * 0.035 + 3, z * 0.035 + 8)) + 42 * up ** 1.25 + 9 * (1 - rib) * smooth(0, 0.45, up) + 10 * hump(x, z, 42, 38, 23) + 9 * hump(x, z, -50, -35, 21) + 19 * hump(x, z, 92, 62, 30) * (1.25 - rib * 0.5) + 11 * hump(x, z, -104, -52, 24);
       }
       else if (this.map === 'tide') {      // a few hills far enough apart, and between them flats the sea takes
-        let up = 0; for (const [cx, cz, r, t] of [[-34, -24, 19, 9], [30, -32, 18, 8], [36, 22, 19, 10], [-20, 34, 20, 8], [3, 0, 15, 7]]) up = Math.max(up, t * hump(x, z, cx, cz, r)); land = smooth(0.98, 0.72, far + wob * 0.8); hill = rough * 3.4 + up;
+        let up = 0; for (const [cx, cz, r, t] of HILLS) up = Math.max(up, t * hump(x, z, cx, cz, r)); land = smooth(0.98, 0.72, far + wob * 0.8); hill = rough * 3.4 + up;
       }
       else if (this.map === 'wreck') {      // a bare shore around a bay full of reefs, tide pools behind it, and a broken ridge of black rock that shuts it in
         const d = far * HALF, bank = smooth(0.52, 0.72, noise(x * 0.04 + 12, z * 0.04 + 31) * 0.8 + noise(x * 0.1, z * 0.1 + 7) * 0.2), bay = 1 - smooth(0.6, 1, Math.sqrt((x / 70) ** 2 + ((z - 70) / 62) ** 2) + wob), pool = smooth(0.34, 0.5, noise(x * 0.03 + 77, z * 0.03 + 5)); land = smooth(0.97, 0.82, far + wob * 0.9) * (1 - bay * (1 - 0.5 - 0.44 * bank)) * (0.68 + 0.32 * Math.max(pool, bank));
@@ -249,10 +251,10 @@ export class World {
         const peak = 0.62 + 0.75 * smooth(0.25, 0.75, noise(x * 0.045 + 30, z * 0.02 + 60)); land = smooth(0.96, 0.84, far + wob * 0.5); hill = 1.6 + rough * 5 + 6 * Math.max(hump(x, z, 102, 22, 22), hump(x, z, -102, -20, 22)) + up ** 1.15 * (20 * peak + 10 * (1 - rib) * smooth(0, 0.4, up) + 4 * (1 - crag));
       }
       else if (this.map === 'twister') {      // two rings of islands around the middle, where nothing stands
-        land = 0; for (let n = 0; n < 15; n++) { const inner = n < 6, a = (inner ? n / 6 : (n - 6) / 9 + 0.05) * 6.28318, d = inner ? 55 : 112; land = Math.max(land, hump(x, z, Math.sin(a) * d, Math.cos(a) * d, (inner ? 28 : 41) + Math.sin(n * 2.4) * 3)); } land = smooth(0.08, 0.45, land + wob * 0.5) * smooth(20, 34, far * HALF); hill = rough * 12;
+        land = 0; for (const [cx, cz, r] of RINGS) land = Math.max(land, hump(x, z, cx, cz, r)); land = smooth(0.08, 0.45, land + wob * 0.5) * smooth(20, 34, far * HALF); hill = rough * 12;
       }
       else if (this.map === 'trench') {      // crooked ridges between the lines with a gap for the village, heights behind them, and gullies everywhere
-        let up = 0, all = 0; for (const [ax, az, bx, bz, q, t] of this.#front().hills) { const dx = bx - ax, dz = bz - az, f = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz))), px = x - ax - dx * f, pz = z - az - dz * f; if (px * px + pz * pz > q * q * 1.35) continue; const d = Math.sqrt(px * px + pz * pz) / q + (rough - 0.5) * 0.3; if (d < 1) { const v = t * (1 - smooth(0, 1, Math.max(0, d))); all += v; if (v > up) up = v; } }
+        let up = 0, all = 0; for (const [ax, az, bx, bz, q, t] of ridges) { const dx = bx - ax, dz = bz - az, f = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz))), px = x - ax - dx * f, pz = z - az - dz * f; if (px * px + pz * pz > q * q * 1.35) continue; const d = Math.sqrt(px * px + pz * pz) / q + (rough - 0.5) * 0.3; if (d < 1) { const v = t * (1 - smooth(0, 1, Math.max(0, d))); all += v; if (v > up) up = v; } }
         const gully = Math.abs(noise(x * 0.032 + 50, z * 0.032 + 11) * 2 - 1); land = smooth(0.96, 0.84, far + wob * 0.5); hill = 3 + rough * 5 + up + (all - up) * 0.35 + 6.5 * smooth(0, 0.55, gully) * smooth(16, 5, up);
       }
       else { land = smooth(0.92, 0.62, far + wob); hill = rough * 11 + 5 * hump(x, z, 4, -4, 26); }
@@ -261,7 +263,7 @@ export class World {
       if (teeth) { const k = j * N + i; this.h[k] = Math.max(this.h[k], BED + teeth * (4.5 + 2.5 * rough)); }      /* what they ran onto */
       if (this.map === 'desert') { const k = j * N + i, f = smooth(17, 8, Math.sqrt(x * x + z * z) + wob * 14); this.h[k] += (-1.5 - this.h[k]) * f; }
       if (this.ice) {      // the lakes, and floes in the sea around
-        const k = j * N + i; let f = 0; for (const [cx, cz, r] of [[88, -48, 27], [-86, 60, 30], [6, 108, 20]]) f = Math.max(f, smooth(r, r - 7, Math.sqrt((x - cx) ** 2 + (z - cz) ** 2) + wob * 22)); this.h[k] += (ICE - this.h[k]) * f; if (f > 0.97) this.ice[k] = 1;
+        const k = j * N + i; let f = 0; for (const [cx, cz, r] of LAKES) f = Math.max(f, smooth(r, r - 7, Math.sqrt((x - cx) ** 2 + (z - cz) ** 2) + wob * 22)); this.h[k] += (ICE - this.h[k]) * f; if (f > 0.97) this.ice[k] = 1;
         if (this.h[k] < -0.6 && far > 0.8 && far < 0.99 && noise(x * 0.11 + 60, z * 0.11 + 60) > 0.63) { this.h[k] = ICE; this.ice[k] = 1; }
       }
     }

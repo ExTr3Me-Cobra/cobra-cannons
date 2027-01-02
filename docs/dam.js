@@ -15,7 +15,7 @@ export function land(x, z, far, rough, wob, noise, high) {
   const lake = Math.sqrt((x / 78) ** 2 + ((z + 84) / 50) ** 2), vale = Math.sqrt((x / 100) ** 2 + ((z - 50) / 82) ** 2), gorge = z > -74 && z < 8 ? Math.abs(x) / 42 : 9, crag = Math.abs(noise(x * 0.11 + 7, z * 0.11 + 50) * 2 - 1);
   const near = Math.abs(z + 30) < 34 ? 0.4 : 1, into = Math.min(lake, vale, gorge) + (wob * 0.45 + (crag - 0.5) * 0.07) * near, north = smooth(70, -14, z), rim = 15.5 + north * 22 + rough * 8 + crag * 3 * north, down = smooth(-34, -24, z);
   const floor = (7 + rough * 4) * (1 - down) + down * (FOOT - 1 + rough * 4.5 * smooth(-24, 20, z) + smooth(0.3, 0.9, vale) * 2), step = 0.48 * smooth(0.83, 0.93, into) + 0.52 * smooth(0.985, 1.08, into);      // a ledge half way up
-  let y = floor + (rim - floor) * step; for (const q of high) { const X = x - q.x, Z = z - q.z, d = Math.sqrt((X * q.c + Z * q.s) ** 2 + (Z * q.C - X * q.S) ** 2) + (noise(x * 0.16, z * 0.16) - 0.5) * 6; y = Math.max(y, floor + (q.y + rough * 1.2 - floor) * (0.3 * smooth(q.r + 11, q.r + 5, d) + 0.7 * smooth(q.r + 4, q.r, d))); }
+  let y = floor + (rim - floor) * step; const edge = (noise(x * 0.16, z * 0.16) - 0.5) * 6; for (const q of high) { const X = x - q.x, Z = z - q.z, d = Math.sqrt((X * q.c + Z * q.s) ** 2 + (Z * q.C - X * q.S) ** 2) + edge; y = Math.max(y, floor + (q.y + rough * 1.2 - floor) * (0.3 * smooth(q.r + 11, q.r + 5, d) + 0.7 * smooth(q.r + 4, q.r, d))); }
   return y;
 }
 
