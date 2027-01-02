@@ -1,8 +1,9 @@
 // What someone built: the wrecks of the Shipwreck Graveyard, and the forts of Blackpowder Fort, board by board and stone by stone. Their shape is that of
 // the ground in sim.js (#ships, #forts, #village), which is what balls hit and cannons stand on. A piece is gone once the ground under it has been shot away.
 import * as T from './lib/three.js?h=865732442';
-const BANDS = [[0.6, 0.2, 0.15], [0.17, 0.34, 0.44], [0.24, 0.38, 0.24], [0.7, 0.52, 0.22], [0.2, 0.19, 0.2]], GOLD = [0.86, 0.64, 0.24], BLACK = [0.09, 0.08, 0.08], mix = (a, b, f) => a + (b - a) * f;
-import { ground, PAD, COMPASS } from './isle.js?v=2701020431';
+const BANDS = [[0.42, 0.25, 0.21], [0.26, 0.33, 0.36], [0.29, 0.34, 0.27], [0.47, 0.41, 0.28], [0.24, 0.23, 0.23]] /* paint the salt has eaten */, GOLD = [0.5, 0.43, 0.28], BLACK = [0.09, 0.08, 0.08], mix = (a, b, f) => a + (b - a) * f;
+import { rib, strake, RIB, THICK } from './adrift.js?v=2701020435';
+import { ground, PAD, COMPASS } from './isle.js?v=2701020435';
 let skin = null, rock = null, plaster = null;
 /** Planks: seams, butts, grain and nails, pale, so that every board can have its own color. 8 planks high. */
 function planks() {
@@ -16,13 +17,14 @@ function planks() {
 /** All the boards of a ship: { p: corners, t: where on the planks, c: color, k: the spot of the ground that holds it, y: how high it is }. */
 function boards(s, w, n) {
   let q = Math.abs(s.x * 73 + s.z * 179) * 97 + 9999 | 0; const r = () => (q = (q * 16807 + 11) % 2147483647) / 2147483647; for (let i = 0; i < 5; i++) r();
-  const out = [], { long, gap } = s, sin = Math.sin(s.a), cos = Math.cos(s.a), band = BANDS[n % BANDS.length], old = 0.84 + r() * 0.26, WOOD = [0.56 * old, 0.41 * old, 0.28 * old], DECK = [0.72 * old, 0.58 * old, 0.42 * old], DARK = [0.34 * old, 0.23 * old, 0.16 * old];
+  const out = [], { long, gap } = s, sin = Math.sin(s.a), cos = Math.cos(s.a), band = BANDS[n % BANDS.length], old = 0.84 + r() * 0.26, WOOD = [0.47 * old, 0.4 * old, 0.33 * old], DECK = [0.6 * old, 0.54 * old, 0.46 * old], DARK = [0.28 * old, 0.22 * old, 0.18 * old];
   const tier = u => u < -0.56 ? 2.3 : u > 0.66 ? 1.2 : 0, wide = u => s.wide * (u > 0 ? 1 - Math.min(1, u) ** 2.4 : 1 - 0.4 * u ** 4), slim = y => y > -0.8 ? 1 : 1 - 0.5 * ((-0.8 - y) / 6.7) ** 1.8, split = u => gap != null && u > gap ? -1.3 : 0;
   /** A spot of the ship in the world. half: which part it belongs to, when it broke. */
   const at = (u, v, y, half) => { const a = u * long - s.lean * y, b = v - s.roll * y; return [s.x + sin * a + cos * b, s.y + s.roll * v + s.lean * u * long + half + y, s.z + cos * a - sin * b]; };
   const spot = (x, z) => Math.round((z + w.HALF) / 0.8) * w.N + Math.round((x + w.HALF) / 0.8), base = (u, v) => spot(s.x + sin * u * long + cos * v, s.z + cos * u * long - sin * v);
   const put = (p, c, t, k, hold = 0) => { const f = 0.93 + r() * 0.14; out.push({ p, t, k, y: (p[0][1] + p[2][1]) / 2 - hold, c: c.map((v, i) => { let x = v * f; const wet = Math.max(0, Math.min(0.75, (1.3 - (p[0][1] + p[2][1]) / 2) / 2.4)); return mix(x, [0.2, 0.27, 0.16][i], wet); }) }); };
   const plain = [[0.1, 0.1], [0.2, 0.1], [0.2, 0.105], [0.1, 0.105]], box = (a, b, e, f, c, k) => put([a, b, e, f], c, plain, k);      // a corner each
+  if (s.kind === 'bones') return ribs(s, w, at, base, put, out);
   // Where the boards meet along the ship; closer together at the bow, where it gets round, and at a break
   const marks = [-1, -0.9, -0.79, -0.68, -0.56, -0.46, -0.36, -0.26, -0.16, -0.06, 0.04, 0.14, 0.24, 0.34, 0.44, 0.55, 0.66, 0.74, 0.81, 0.87, 0.92, 0.96, 0.985, 1]; const us = (gap == null ? marks : [...marks.filter(u => Math.abs(u - gap) > 0.2 || Math.abs(u) > 0.5), gap - 0.19, gap - 0.145, gap - 0.1, gap + 0.1, gap + 0.145, gap + 0.19]).sort((a, b) => a - b);
   const torn = new Map(), broke = (u, row) => { if (gap == null) return false; const side = u > gap ? 1 : 0, id = row + '_' + side; if (!torn.has(id)) torn.set(id, 0.1 + [0, 0.045, 0.09][Math.floor(r() * 3)]); return Math.abs(u - gap) < torn.get(id); };
@@ -30,7 +32,7 @@ function boards(s, w, n) {
     const u0 = us[i], u1 = us[i + 1], um = (u0 + u1) / 2, h = split(um), top = tier(um), b0 = wide(u0), b1 = wide(u1), hole = gap != null && Math.abs(um - gap) < 0.1;
     for (const e of [-1, 1]) {
       const k = base(um, e * Math.max(0, (b0 + b1) / 2 - 1)), rows = [...(top === 2.3 ? [3.2, 2.1] : top ? [2.1] : []), 0.9, 0.1, -0.8, -1.75, -2.8, -4, -5.5, -7.5], side = (u, b, y, o = 0) => at(u, e * (b * slim(y) + o), y, h);
-      for (let j = 0; j + 1 < rows.length; j++) { const a = rows[j], d = rows[j + 1]; if (broke(um, e + ' ' + j) || (a < -0.5 && r() < 0.035)) continue;      // here and there one has come off
+      for (let j = 0; j + 1 < rows.length; j++) { const a = rows[j], d = rows[j + 1]; if (broke(um, e + ' ' + j) || (a < -0.5 && r() < 0.05)) continue;      // here and there one has come off
         put([side(u0, b0, a), side(u1, b1, a), side(u1, b1, d), side(u0, b0, d)], a <= 0.9 && a > 0 ? band : a === 0.1 ? band : a < -5 ? DARK : WOOD, [[u0 * long / 6.4, a / 3.2], [u1 * long / 6.4, a / 3.2], [u1 * long / 6.4, d / 3.2], [u0 * long / 6.4, d / 3.2]], k); }
       if (hole) continue;
       for (const [y, c, o, t] of [[top + 0.98, DARK, 0.14, 0.24], [0.02, top ? GOLD : DARK, 0.13, 0.16], [-0.8, GOLD, 0.12, 0.14], [-1.9, DARK, 0.16, 0.3]]) { if (broke(um, e + ' w' + y)) continue; const A = side(u0, b0, y, o), B = side(u1, b1, y, o), C = side(u1, b1, y - t, o), D = side(u0, b0, y - t, o); box(A, B, C, D, c, k); box(side(u0, b0, y, -0.02), side(u1, b1, y, -0.02), B, A, c, k); }      // rails and wales, standing out a little
@@ -55,6 +57,17 @@ function boards(s, w, n) {
   const beam = (A, B, a, b, c, k) => { const d = [B[0] - A[0], B[1] - A[1], B[2] - A[2]], l = Math.hypot(...d), x = [d[2] / l, 0, -d[0] / l], xl = Math.hypot(x[0], x[2]) || 1, X = [x[0] / xl, 0, x[2] / xl], Y = [d[1] * X[2] / l, (d[2] * X[0] - d[0] * X[2]) / l, -d[1] * X[0] / l]; for (let i = 0; i < 6; i++) { const p = (P, t, R) => P.map((v, n) => v + (X[n] * Math.cos(t) + Y[n] * Math.sin(t)) * R), t = i / 6 * 6.2832, u = (i + 1) / 6 * 6.2832; box(p(A, t, a), p(B, t, b), p(B, u, b), p(A, u, a), c, k); } };
   const bow = base(0.9, 0), hb = sh(1), m = 1 / long; beam(at(1, 0, -7, hb), at(1 + m * 0.5, 0, 0.5, hb), 0.3, 0.34, DARK, bow); beam(at(1 + m * 0.5, 0, 0.4, hb), at(1 + m * 1.5, 0, 2.5, hb), 0.34, 0.3, GOLD, bow); beam(at(0.84, 0, 1.5, hb), at(1 + m * 7.5, 0, 4.7, hb), 0.3, 0.13, DARK, bow);
   for (const e of [-1, 1]) beam(at(-1, e * (bs - 0.1), 3.1, 0), at(-1, e * (bs - 0.1), 4, 0), 0.16, 0.2, GOLD, base(-0.96, e * (bs - 1)));
+  return out;
+}
+/** A ship of which only the keel, some of its ribs and a few planks are left, white with salt. */
+function ribs(s, w, at, base, put, out) {
+  const { long } = s, PALE = [0.66, 0.62, 0.55], GREY = [0.5, 0.45, 0.39], wide = u => s.wide * (u > 0 ? 1 - Math.min(1, u) ** 2.4 : 1 - 0.4 * u ** 4), slim = y => 1 - 0.5 * (Math.max(0, -0.8 - y) / 6.7) ** 1.8, t4 = [[0, 0.02], [0.5, 0.02], [0.5, 0.11], [0, 0.11]], low = -6;
+  const four = (A, B, a, b, c, k) => { const o = [[-1, -1], [1, -1], [1, 1], [-1, 1]]; for (let i = 0; i < 4; i++) { const [p, q] = o[i], [x, y] = o[(i + 1) % 4]; put([at(A[0] + p * a / long, A[1] + q * a, A[2], 0), at(A[0] + x * a / long, A[1] + y * a, A[2], 0), at(B[0] + x * b / long, B[1] + y * b, B[2], 0), at(B[0] + p * b / long, B[1] + q * b, B[2], 0)], c, t4, k); } };
+  for (let i = -Math.ceil(long / RIB); i <= long / RIB; i++) for (const e of [-1, 1]) {
+    const u = (i * RIB + THICK / 2) / long, h = rib(s, i, e), b = Math.abs(u) < 0.95 ? wide(u) : 0, k = base(u, e * Math.max(0, b - 0.65)); if (h != null && w.stuff[k]) { const n = 6, p = j => { const y = low + (h - low) * j / n; return [u, e * (b * slim(y) - 0.5 - 0.5 * (1 - j / n) ** 2 * b * 0.5), y]; }; for (let j = 0; j < n; j++) four(p(j), p(j + 1), 0.36 - j * 0.02, 0.34 - j * 0.025, (i + j) % 2 ? PALE : GREY, k); }
+    const c = strake(s, i, e), u1 = (i * RIB + RIB) / long, u0 = i * RIB / long; if (c == null || Math.abs(u) >= 0.9) continue; for (let j = 0; j < 4; j++) { const a = c - j * 0.8, d = a - 0.72, v = (u, y) => e * (wide(u) * slim(y) - 0.12), q = base((u0 + u1) / 2, e * (wide((u0 + u1) / 2) - 0.6)); if (w.stuff[q]) put([at(u0, v(u0, a), a, 0), at(u1, v(u1, a), a, 0), at(u1, v(u1, d), d, 0), at(u0, v(u0, d), d, 0)], j % 2 ? GREY : PALE, [[u0 * long / 6.4, a / 3.2], [u1 * long / 6.4, a / 3.2], [u1 * long / 6.4, d / 3.2], [u0 * long / 6.4, d / 3.2]], q); }
+  }
+  for (const [u, h] of [[0.96, 3.6], [-0.965, 2.8]]) for (let j = 0; j < 5; j++) { const y = f => low + (h - low) * f / 5; four([u * (0.93 + 0.07 * j / 5), 0, y(j)], [u * (0.93 + 0.07 * (j + 1) / 5), 0, y(j + 1)], 0.5 - j * 0.03, 0.47 - j * 0.03, j % 2 ? GREY : PALE, base(u, 0)); }
   return out;
 }
 /** Stone blocks: 6 rows, each block a little different. */
