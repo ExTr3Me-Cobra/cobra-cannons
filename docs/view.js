@@ -1,15 +1,15 @@
 // Draws the island, the sea, the cannons and the explosions, and shows the list of events the host sends (see sim.js).
-import { Stones } from './stones.js?v=2701020642';
-import { Herd, fuse, free } from './herd.js?v=2701020642';
+import { Stones } from './stones.js?v=2701020649';
+import { Herd, fuse, free } from './herd.js?v=2701020649';
 import * as T from './lib/three.js?h=865732442';
-import { Shots } from './shots.js?v=2701020642';
-import { Built, mast as rig } from './built.js?v=2701020642';
-import { gear } from './adrift.js?v=2701020642';
-import { laid } from './isle.js?v=2701020642';
-import { War } from './war.js?v=2701020642';
-import { Lava } from './lava.js?v=2701020642';
-import { N, SIZE, CELL, HALF, color, sides, BED, seat, points, muzzle, lowest, rng, INSTANT, weapon, kill, KILL_S, QUICK, THUUMP, REAL_TWISTER, sandstorm } from './sim.js?v=2701020642';
-import { play as sound } from './sound.js?v=2701020642';
+import { Shots } from './shots.js?v=2701020649';
+import { Built, mast as rig } from './built.js?v=2701020649';
+import { gear } from './adrift.js?v=2701020649';
+import { laid } from './isle.js?v=2701020649';
+import { War } from './war.js?v=2701020649';
+import { Lava } from './lava.js?v=2701020649';
+import { N, SIZE, CELL, HALF, color, sides, BED, seat, points, muzzle, lowest, rng, INSTANT, weapon, kill, KILL_S, QUICK, THUUMP, REAL_TWISTER, sandstorm } from './sim.js?v=2701020649';
+import { play as sound } from './sound.js?v=2701020649';
 
 // The three kinds of weather: the sky from top to horizon, the three layers of a cloud, the haze, the light, and the sea (shallow, deep).
 const LOOKS = {

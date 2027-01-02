@@ -1,8 +1,8 @@
 // What flies: a model for every kind of ammunition, its little picture for the list, and the big effects of the experimental ones.
 // A model looks along +z. how: 'fly' (nose first), 'back' (backspin) or 'swim' (upright, looks where it goes). spin: turns about its own nose, as a thrown football does; slow; up, down: the nose is that end of the model.
 import * as T from './lib/three.js?h=865732442';
-import { play as sound } from './sound.js?v=2701020642';
-import { WEAPONS, reach, ROD } from './sim.js?v=2701020642';
+import { play as sound } from './sound.js?v=2701020649';
+import { WEAPONS, reach, ROD } from './sim.js?v=2701020649';
 const V = (x, y, z) => new T.Vector3(x, y, z), mats = new Map(), TAU = 6.28319;
 const mat = (c, kind = 'dull') => { const id = c + kind; if (!mats.has(id)) mats.set(id, kind === 'glow' ? new T.MeshBasicMaterial({ color: c }) : kind === 'shine' ? new T.MeshPhongMaterial({ color: c, shininess: 90, specular: 0x8890a0 }) : new T.MeshLambertMaterial({ color: c, side: kind === 'thin' ? T.DoubleSide : 0 })); return mats.get(id); };
 const put = (g, geo, m, x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0, s = null) => { const o = new T.Mesh(geo, m); o.position.set(x, y, z); o.rotation.set(rx, ry, rz); if (s) o.scale.set(...s); o.castShadow = true; g.add(o); return o; };
@@ -11,6 +11,11 @@ const IRON = 0x2a2e38, STEEL = 0xa9b4c2, WOOD = 0x9a5f2c, GOLD = 0xf2b632, RED =
 /** A fuse with a glowing end. */
 const fuse = (g, x, y, z) => { put(g, rod(0.035, 0.035, 0.3, 6), mat(0xe9dcb8), x, y + 0.12, z, 0.3); put(g, ball(0.09, 8), mat(0xffd84a, 'glow'), x, y + 0.28, z + 0.05); };
 const fins = (g, n, c, z, r, size) => { for (let i = 0; i < n; i++) { const a = i / n * TAU, f = put(g, box(size, 0.05, size * 1.1), mat(c), Math.cos(a) * r, Math.sin(a) * r, z); f.rotation.z = a; } };
+/** The case of a grenade, made once: olive paint with black letters all the way round. */
+let paint = null; function stencil() {
+  if (paint) return paint; const c = document.createElement('canvas'); c.width = 512; c.height = 128; const x = c.getContext('2d'); x.fillStyle = '#59663a'; x.fillRect(0, 0, 512, 128); x.fillStyle = '#14160e'; x.textAlign = 'center';
+  for (const u of [128, 384]) { x.font = 'bold 46px Arial, sans-serif'; x.fillText('40 MM', u, 62); x.font = 'bold 24px Arial, sans-serif'; x.fillText('COBRA 1', u, 98); for (const d of [-118, 118]) x.fillRect(u + d - 5, 14, 10, 20); }
+  const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; return paint = new T.MeshPhongMaterial({ map: t, shininess: 60, specular: 0x50584a }); }
 /** The skin of a basketball, made once: pebbled orange leather with its eight panels. Two seams go all the way round and cross in front and behind; to the left and right of that a curved one bends toward them. */
 let hide = null; function leather() {
   if (hide) return hide; const W = 640, Y = 320, c = document.createElement('canvas'); c.width = W; c.height = Y; const g = c.getContext('2d'), im = g.createImageData(W, Y), d = im.data;
@@ -31,11 +36,12 @@ const MAKE = {
   sliver(g) { put(g, rod(0.03, 0.14, 0.9, 4), mat(GOLD, 'shine'), 0, 0, 0.3, H); put(g, rod(0.14, 0.05, 0.35, 4), mat(STEEL, 'shine'), 0, 0, -0.32, H); return 'fly spin'; },
   bounce(g) { put(g, ball(0.5, 32), leather()); return 'back'; },      // a basketball
   rocket(g) { missile(g); return 'fly spin slow'; },
-  /** A fat green grenade: ribs all round so one sees it spin, a yellow band, and a brass foot. */
+  /** A 40 mm grenade as it really looks: a golden dome, a bare metal neck with a collar, and an olive case with stencilled letters and a rim at its foot. */
   keg(g) {
-    const green = mat(0x4f8f2f, 'shine'), dark = mat(0x24451a), P = [[0.001, 0.86], [0.1, 0.84], [0.22, 0.75], [0.33, 0.58], [0.4, 0.36], [0.42, 0.14], [0.42, -0.42], [0.36, -0.46]].reverse().map(([r, z]) => new T.Vector2(r, z)); put(g, new T.LatheGeometry(P, 26), green, 0, 0, 0, H);
-    for (const z of [0.1, -0.08, -0.26]) put(g, hoop(0.418, 0.022, 26), dark, 0, 0, z); for (let i = 0; i < 8; i++) { const a = i / 8 * TAU; put(g, box(0.03, 0.03, 0.56), dark, Math.cos(a) * 0.418, Math.sin(a) * 0.418, -0.12, 0, 0, a); }
-    put(g, rod(0.428, 0.428, 0.09, 26), mat(0xf2c230), 0, 0, 0.26, H); put(g, rod(0.37, 0.37, 0.3, 26), mat(0xc9973a, 'shine'), 0, 0, -0.58, H); put(g, rod(0.43, 0.43, 0.07, 26), mat(0xa87a2a, 'shine'), 0, 0, -0.75, H); put(g, ball(0.1, 12), mat(0xc9973a, 'shine'), 0, 0, 0.84); return 'fly spin'; },
+    const turned = (m, ...P) => put(g, new T.LatheGeometry(P.map(([r, z]) => new T.Vector2(r, z)), 30), m, 0, 0, 0, H), gold = mat(0xc58d1c, 'shine'), metal = mat(0xa8966a, 'shine'), olive = mat(0x59663a, 'shine'), dark = mat(0x2b2f20);
+    const dome = [[0.4, 0.46], [0.4, 0.62]]; for (let i = 1; i <= 10; i++) { const a = i / 10 * TAU / 4; dome.push([Math.max(0.001, Math.cos(a) * 0.4), 0.62 + Math.sin(a) * 0.4]); } turned(gold, ...dome); for (let i = 0; i < 4; i++) { const a = (i + 0.5) * TAU / 4; put(g, ball(0.045, 10), dark, Math.cos(a) * 0.265, Math.sin(a) * 0.265, 0.882); }
+    turned(dark, [0.37, 0.4], [0.37, 0.48]); turned(metal, [0.38, 0.02], [0.385, 0.27], [0.41, 0.285], [0.415, 0.42], [0.39, 0.445], [0.3, 0.445]); for (let i = 0; i < 6; i++) { const a = i / 6 * TAU; put(g, box(0.012, 0.05, 0.13), dark, Math.cos(a) * 0.413, Math.sin(a) * 0.413, 0.352, 0, 0, a); }      // notches round the collar
+    turned(metal, [0.38, 0.08], [0.41, 0.06], [0.4, 0.035], [0.415, 0.01], [0.4, -0.03]); put(g, rod(0.41, 0.41, 0.74, 30), stencil(), 0, 0, -0.39, H); turned(olive, [0.001, -0.95], [0.43, -0.95], [0.44, -0.935], [0.44, -0.895], [0.43, -0.88], [0.37, -0.86], [0.37, -0.82], [0.41, -0.755]); put(g, rod(0.16, 0.16, 0.02, 20), gold, 0, 0, -0.955, H); return 'fly spin'; },
   cask(g) { const pts = []; for (let i = 0; i <= 8; i++) { const y = i / 8 * 2 - 1; pts.push(new T.Vector2(0.56 - 0.15 * y * y, y * 0.72)); } put(g, new T.LatheGeometry(pts, 14), mat(WOOD)); for (let i = 0; i < 14; i++) { const a = i / 14 * TAU; put(g, box(0.03, 0.66, 0.03), mat(0x6b3f1b), Math.cos(a) * 0.53, 0, Math.sin(a) * 0.53); } for (const y of [-0.46, -0.16, 0.16, 0.46]) put(g, hoop(0.565 - 0.15 * (y / 0.72) ** 2, 0.045, 20), mat(IRON, 'shine'), 0, y, 0, H); for (const e of [-1, 1]) put(g, rod(0.4, 0.4, 0.05, 14), mat(0xb87a3d), 0, e * 0.7); put(g, box(0.5, 0.34, 0.03), mat(RED), 0, 0, 0.56); fuse(g, 0, 0.72, 0); },
   charge(g) {      // what flies on: a canister with bands, fins and a lamp
     put(g, rod(0.3, 0.3, 0.82, 22), mat(0xc8382c), 0, 0, -0.5, H); for (const z of [-0.86, -0.5, -0.14]) put(g, rod(0.325, 0.325, 0.08, 22), mat(IRON, 'shine'), 0, 0, z, H); for (const z of [-0.68, -0.32]) put(g, rod(0.306, 0.306, 0.1, 22), mat(0xf2c230), 0, 0, z, H); put(g, rod(0.16, 0.28, 0.18, 18), mat(IRON), 0, 0, -0.99, H); put(g, ball(0.1, 12), mat(0xff5a3c, 'glow'), 0, 0, -1.1);
@@ -126,7 +132,7 @@ const made = new Map();
 function model(kind) { if (!made.has(kind)) { const g = new T.Group(), id = kind.split('/'); const how = (MAKE[id[0]] || MAKE.ball)(g, +id[1]) || 'fly spin'; made.set(kind, { g, how }); } const m = made.get(kind), g = m.g.clone(); return { g, how: m.how }; }
 /** What to draw for a ball of this kind, fired with that weapon. */
 const PLAIN = new Set(['digger', 'bigdig', 'keg']);
-const SIZE = { ball: 1, keg: 1.2, bigdig: 1.05, digger: 1.1, bounce: 1.05, mound: 1.1, nuke: 1.35, rock: 4.6, chunk: 2.3, void: 1.15, bomb: 1 };
+const SIZE = { ball: 1, keg: 1.15, bigdig: 1.05, digger: 1.1, bounce: 1.05, mound: 1.1, nuke: 1.35, rock: 4.6, chunk: 2.3, void: 1.15, bomb: 1 };
 const TRAIL = { keg: ['#e8f0df', '#a9b3a0', 0.3, 0.8], sliver: ['#ffe9a8', '#ffb84a', 0.16, 0.04], rocket: ['#ffb340', '#8a8078', 0.45, 1.1], seek: ['#9fe6ff', '#d8dde2', 0.35, 0.9], warp: ['#c79aff', '#7a3fe0', 0.4, 0.7], void: ['#b24bff', '#1a0a30', 0.5, 0.2], rock: ['#ff8a1f', '#3a302e', 4, 10], chunk: ['#ff9a2a', '#3a302e', 1, 2.6], ember: ['#ffb02e', '#ff4a1a', 0.75, 0.15], firework: ['#ffe680', '#ff8a3a', 0.4, 0.5], meteor: ['#ff9a1f', '#4a3a36', 0.5, 1.1], laser: ['#45f0ff', '#2f62d9', 0.25, 0.1], quake: ['#ff8a3a', '#6a5a4c', 0.25, 0.5], mound: ['#9a7444', '#5b3a1b', 0.22, 0.45], drill: ['#ffffff', '#b8c4d2', 0.24, 0.5], charge: ['#ffb340', '#8a8078', 0.24, 0.6], broad: ['#ff6a5a', '#b04038', 0.5, 1.5], nuke: ['#f4f4f4', '#9a9a9a', 0.5, 1.4], rod: null, wall: ['#ffffff', '#b9b4ab', 0.45, 1.1] };
 export class Shots {
   constructor(view) { this.v = view; this.fx = []; this.glides = new Map(); }
