@@ -1,12 +1,12 @@
 // Draws the island, the sea, the cannons and the explosions, and shows the list of events the host sends (see sim.js).
 import * as T from './lib/three.js?h=865732442';
-import { Shots } from './shots.js?v=2701020335';
-import { Built, mast as rig } from './built.js?v=2701020335';
-import { laid } from './isle.js?v=2701020335';
-import { War } from './war.js?v=2701020335';
-import { Lava } from './lava.js?v=2701020335';
-import { N, SIZE, CELL, HALF, color, sides, BED, seat, points, muzzle, lowest, rng, INSTANT, weapon, kill, KILL_S, QUICK, REAL_TWISTER, sandstorm } from './sim.js?v=2701020335';
-import { play as sound } from './sound.js?v=2701020335';
+import { Shots } from './shots.js?v=2701020412';
+import { Built, mast as rig } from './built.js?v=2701020412';
+import { laid } from './isle.js?v=2701020412';
+import { War } from './war.js?v=2701020412';
+import { Lava } from './lava.js?v=2701020412';
+import { N, SIZE, CELL, HALF, color, sides, BED, seat, points, muzzle, lowest, rng, INSTANT, weapon, kill, KILL_S, QUICK, REAL_TWISTER, sandstorm } from './sim.js?v=2701020412';
+import { play as sound } from './sound.js?v=2701020412';
 
 // The three kinds of weather: the sky from top to horizon, the three layers of a cloud, the haze, the light, and the sea (shallow, deep).
 const LOOKS = {
@@ -19,6 +19,8 @@ const paint = (w, h, draw) => { const c = document.createElement('canvas'); c.wi
 const turnTo = (a, b, f) => a + Math.atan2(Math.sin(b - a), Math.cos(b - a)) * f;
 
 /** The middle of where the bombs come down. */
+/** The wind for rain and streaks: near the twister it is too hard to draw. */
+const gentle = a => { const f = Math.hypot(a.x, a.z); return f > 14 ? { x: a.x / f * 14, z: a.z / f * 14 } : a; };
 const over = o => { const l = o.ev.filter(e => e.k === 'boom'), sum = k => l.reduce((a, e) => a + e[k], 0) / (l.length || 1); return { x: sum('x'), z: sum('z') }; };
 const ODD = new Set(['tide', 'wreck', 'fort', 'twister', 'trench', 'isle']);
 /** What lies on the ground of Epstein's Island, by the numbers of laid in isle.js. */
@@ -139,7 +141,7 @@ export class View {
   windHere() { const c = (this.focus && this.cannons.get(this.focus)) || this.eye; return this.w.windAt(c.x, c.z); }
   /** The wind in the world: streaks that blow past. */
   #wind(dt) {
-    const w = this.w && this.w.players.length ? this.w.windAt(this.eye.x, this.eye.z) : { x: 0, z: 0 }, force = Math.hypot(w.x, w.z), yaw = Math.atan2(w.x, w.z);
+    const w = this.w && this.w.players.length ? gentle(this.w.windAt(this.eye.x, this.eye.z)) : { x: 0, z: 0 }, force = Math.hypot(w.x, w.z), yaw = Math.atan2(w.x, w.z);
     this.wisps.visible = force > 0.3 && !(this.w.den && this.w.inside(this.eye.x, this.eye.z, this.eye.y)); if (!this.wisps.visible) return; const o = this.tmp, e = this.eye; o.rotation.set(0, yaw, 0); const wrap = v => ((v % 50) + 50) % 50 - 25, slow = 2 + force * 2.2;
     this.airs.forEach((p, i) => { p[0] += w.x / force * slow * dt; p[2] += w.z / force * slow * dt; const x = wrap(p[0] - e.x), z = wrap(p[2] - e.z), y = Math.max(this.w.at(e.x + x, e.z + z, 99), 0) + p[1], near = Math.hypot(x, z); o.position.set(e.x + x, y + Math.sin(this.time + i) * 0.2, e.z + z); o.scale.set(1, 1, near < 6 || near > 24 ? 0 : 0.6 + force * 0.35); o.updateMatrix(); this.wisps.setMatrixAt(i, o.matrix); }); this.wisps.instanceMatrix.needsUpdate = true;
   }
@@ -149,7 +151,7 @@ export class View {
     const a = this.time * 0.035, R = 92 * (this.big || 1), s = this.ship; s.position.set(Math.sin(a) * R, Math.sin(this.time * 0.9) * 0.25 - 0.2, Math.cos(a) * R); s.rotation.set(Math.sin(this.time * 0.7) * 0.03, a + Math.PI / 2, Math.sin(this.time * 0.8) * 0.05);
     for (const b of this.gulls) { const q = b.a + this.time * b.v; b.g.visible = this.now !== 'storm' && this.now !== 'glitch'; b.g.position.set(Math.sin(q) * b.r, b.h + Math.sin(this.time + b.a) * 1.5, Math.cos(q) * b.r); b.g.rotation.y = q + Math.PI / 2; const f = Math.sin(this.time * 7 + b.a * 5) * 0.5 * (Math.sin(this.time * 0.6 + b.a) > -0.2 ? 1 : 0.1); b.wings[0].rotation.z = -f; b.wings[1].rotation.z = f; }
     if (this.now === 'storm' || this.snowing) {
-      const o = this.tmp, e = this.eye, w = this.w ? this.w.windAt(e.x, e.z) : { x: 0, z: 0 }; o.rotation.set(w.z * 0.05, 0, -w.x * 0.05); if (this.snowing) { const covered = this.w.inside(e.x, e.z, e.y), mad = this.veil > 0.3 || this.sandy, heavy = mad || this.now === 'storm'; o.rotation.set(0, 0, 0); this.drops.forEach((d, i) => { d[1] -= (mad ? 9 : heavy ? 5 : 2.4) * dt; if (mad) { d[0] += 26 * dt; d[2] += 9 * dt; } d[0] += (w.x * 0.5 + Math.sin(this.time + i) * 0.4) * dt; d[2] += w.z * 0.5 * dt; if (d[1] < -8) d[1] += 24; for (const q of [0, 2]) if (Math.abs(d[q]) > 22) d[q] -= Math.sign(d[q]) * 44; o.position.set(e.x + d[0], e.y + d[1], e.z + d[2]); const near = covered || Math.hypot(d[0], d[2]) < 5 || (!heavy && i % 2); o.scale.set(near ? 0 : 6.5, near ? 0 : 0.15, near ? 0 : 6.5); o.updateMatrix(); this.rain.setMatrixAt(i, o.matrix); }); } else this.drops.forEach((d, i) => { d[1] -= 30 * dt; if (d[1] < -8) d[1] += 24; o.position.set(e.x + d[0], e.y + d[1], e.z + d[2]); o.scale.setScalar(Math.hypot(d[0], d[2]) < 8 ? 0 : 1); o.updateMatrix(); this.rain.setMatrixAt(i, o.matrix); }); this.rain.instanceMatrix.needsUpdate = true;
+      const o = this.tmp, e = this.eye, w = this.w ? gentle(this.w.windAt(e.x, e.z)) : { x: 0, z: 0 }; o.rotation.set(w.z * 0.05, 0, -w.x * 0.05); if (this.snowing) { const covered = this.w.inside(e.x, e.z, e.y), mad = this.veil > 0.3 || this.sandy, heavy = mad || this.now === 'storm'; o.rotation.set(0, 0, 0); this.drops.forEach((d, i) => { d[1] -= (mad ? 9 : heavy ? 5 : 2.4) * dt; if (mad) { d[0] += 26 * dt; d[2] += 9 * dt; } d[0] += (w.x * 0.5 + Math.sin(this.time + i) * 0.4) * dt; d[2] += w.z * 0.5 * dt; if (d[1] < -8) d[1] += 24; for (const q of [0, 2]) if (Math.abs(d[q]) > 22) d[q] -= Math.sign(d[q]) * 44; o.position.set(e.x + d[0], e.y + d[1], e.z + d[2]); const near = covered || Math.hypot(d[0], d[2]) < 5 || (!heavy && i % 2); o.scale.set(near ? 0 : 6.5, near ? 0 : 0.15, near ? 0 : 6.5); o.updateMatrix(); this.rain.setMatrixAt(i, o.matrix); }); } else this.drops.forEach((d, i) => { d[1] -= 30 * dt; if (d[1] < -8) d[1] += 24; o.position.set(e.x + d[0], e.y + d[1], e.z + d[2]); o.scale.setScalar(Math.hypot(d[0], d[2]) < 8 ? 0 : 1); o.updateMatrix(); this.rain.setMatrixAt(i, o.matrix); }); this.rain.instanceMatrix.needsUpdate = true;
     }
     if (this.now === 'storm') {
       if (this.time > this.nextFlash) { this.nextFlash = this.time + 7 + Math.random() * 12; this.flash = 1; if (this.w && this.w.players.length) sound.thunder(); } this.flash = Math.max(0, this.flash - dt * 2.2); this.air.intensity = LOOKS.storm.all + this.flash * 2.4; this.sky.material.color.setScalar(1 + this.flash * 0.9);
@@ -446,6 +448,7 @@ export class View {
       if (dry && w.at(e.e.x, e.e.z) < 0) { this.ripple(e.e.x, e.e.z); for (let i = 0; i < 16; i++) { const a = i * 0.39, r = e.e.r * 0.8; this.bit(e.e.x + Math.sin(a) * r, 0.2, e.e.z + Math.cos(a) * r, { c: i % 2 ? '#eafcff' : '#8fdcf0', a: 0.5, b: 1.1, life: 0.9, g: 9, vx: -Math.sin(a) * 4, vy: 3 + Math.random() * 2, vz: -Math.cos(a) * 4 }); } }      // the sea rushes in
       if (old) { sound.rumble(); this.rise = { f: 0, at: e.e, spots: [], gain: w.players.map((p, i) => w.at(p.x, p.z, p.y) - was[i]) }; for (let k = 0; k < old.length; k++) if (old[k] !== w.h[k]) this.rise.spots.push([k, old[k]]); this.#grow(0); } }
     else if (e.k === 'tide') { sound.rumble(); sound.splash(); }
+    else if (e.k === 'held') sound.howl();
     else if (e.k === 'twister') { w.twist.off = !e.on; w.calm = e.on ? 9 : 0; w.wind = e.wind; sound.howl(); if (e.on) sound.rumble(); }
     else if (e.k === 'blizzard') { w.blizzard = e.on; w.calm = e.on ? 0 : 9; sound.howl(); if (e.on) sound.rumble(); }
     else if (e.k === 'keg') { w.kegs[e.i].up = 0; this.setKegs(); }

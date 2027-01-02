@@ -1,16 +1,16 @@
 // The screens, the controls, and what each device does with what the host tells it.
-import { machine, party } from './slots.js?v=2701020335';
-import { cost, GROUPS, group, seat, DRIVE_FAST, reach, PUSH, WORLD, resettle, WEAPONS, INSTANT, weapon, MAPS, MEDIUM, LARGE, SKIES, COLORS, color, PUFFY, PUFFY_GOLD, path, newMatch, decoy, unpack, MAX_PITCH, lowest, points, sandstorm } from './sim.js?v=2701020335';
-import { note, pic, vitals, send as sendLog, on as logOn, setOn as setLog, BUILD } from './diag.js?v=2701020335';
-import { keepAwake, awakeState } from './awake.js?v=2701020335';
-import { freshen, newer, fetched, moveTo, settled, carry, carried } from './update.js?v=2701020335';
-import { View } from './view.js?v=2701020335';
-import { Host } from './host.js?v=2701020335';
-import { isPrivate, roomName, opens, HostRoom, joinRoom, takeLink, openRooms, sweepLeft, signIn, signedIn, who, invite, hasKey, canOnline, device, VERSION } from './net.js?v=2701020335';
-import { bells, enlist, people as crewOf, send as sendInvite, allow } from './invite.js?v=2701020335';
-import { skinStart } from './skin.js?v=2701020335';
-import { fill, inApp, ios, needsHome, addHome, keepInvite, keptInvite, tall } from './home.js?v=2701020335';
-import { play as sound, wake, muted, setMuted, music, setMusic, theme, inMatch, tuneState } from './sound.js?v=2701020335';
+import { machine, party } from './slots.js?v=2701020412';
+import { cost, GROUPS, group, seat, DRIVE_FAST, reach, PUSH, WORLD, resettle, WEAPONS, INSTANT, weapon, MAPS, MEDIUM, LARGE, SKIES, COLORS, color, PUFFY, PUFFY_GOLD, path, newMatch, decoy, unpack, MAX_PITCH, lowest, points, sandstorm } from './sim.js?v=2701020412';
+import { note, pic, vitals, send as sendLog, on as logOn, setOn as setLog, BUILD } from './diag.js?v=2701020412';
+import { keepAwake, awakeState } from './awake.js?v=2701020412';
+import { freshen, newer, fetched, moveTo, settled, carry, carried } from './update.js?v=2701020412';
+import { View } from './view.js?v=2701020412';
+import { Host } from './host.js?v=2701020412';
+import { isPrivate, roomName, opens, HostRoom, joinRoom, takeLink, openRooms, sweepLeft, signIn, signedIn, who, invite, hasKey, canOnline, device, VERSION } from './net.js?v=2701020412';
+import { bells, enlist, people as crewOf, send as sendInvite, allow } from './invite.js?v=2701020412';
+import { skinStart } from './skin.js?v=2701020412';
+import { fill, inApp, ios, needsHome, addHome, keepInvite, keptInvite, tall } from './home.js?v=2701020412';
+import { play as sound, wake, muted, setMuted, music, setMusic, theme, inMatch, tuneState } from './sound.js?v=2701020412';
 
 const $ = id => document.getElementById(id), el = (tag, text, cls) => { const e = document.createElement(tag); if (text != null) e.textContent = text; if (cls) e.className = cls; return e; };
 const SCREENS = ['home', 'menu', 'sign', 'online', 'list', 'lobby', 'hud', 'over', 'ask'], show = id => { for (const s of SCREENS) $(s).hidden = s !== id; $('arms').hidden = $('locked').hidden = $('alms').hidden = $('guests').hidden = $('bell').hidden = true; };
@@ -161,7 +161,7 @@ function lobby() {
   const r = room; if (r.host) for (const s of r.seats) if (s.team == null) s.team = r.seats.filter(q => q.team === 0).length <= r.seats.filter(q => q.team === 1).length ? 0 : 1; if ($('lobby').hidden) { peek(false); size = ''; } show('lobby'); $('lobby').classList.toggle('guest', !r.host); $('wait').hidden = r.host; theme(r.map); $('lTitle').textContent = r.solo ? 'You against a bot' : r.host ? roomName(r.net.dir) : r.title || 'Waiting for the host'; $('wFree').hidden = !r.free; $('codeBox').hidden = !isPrivate(r.code); $('code').textContent = r.code || '';
   const seats = r.seats.map((s, i) => { const d = el('div', null, 'seat'), dot = el('i'); dot.style.background = COLORS[sided(r) ? s.team : i]; d.append(dot, el('span', s.name + (s.id === r.me && s.name !== 'You' ? ' (you)' : ''))); if (r.host && sided(r)) { const t = el('button', s.team ? 'Blue' : 'Red', 'side' + (s.team ? ' blue' : '')); t.setAttribute('aria-label', s.name + ' is on the ' + t.textContent.toLowerCase() + ' team. Change it'); t.onclick = () => { s.team = s.team ? 0 : 1; seatsNow(); lobby(); }; d.append(t); } if (r.host && s.bot) { const k = el('div', null, 'pick level'); k.setAttribute('role', 'group'); k.setAttribute('aria-label', 'How good ' + s.name + ' is'); k.append(...LEVELS.map(([v, name]) => { const b = el('button', name); b.setAttribute('aria-pressed', (s.skill ?? 1) === v); b.onclick = () => { s.skill = v; seatsNow(); lobby(); }; return b; })); d.append(k); } if (r.host && s.bot) { const x = el('button', '×'); x.setAttribute('aria-label', 'Remove ' + s.name); x.onclick = () => { r.seats.splice(r.seats.indexOf(s), 1); seatsNow(); lobby(); }; d.append(x); } return d; });
   if (r.host && r.seats.length < MOST) { const d = el('div', null, 'seat add'), b = el('button', 'Add bot'); b.onclick = () => { r.seats.push(newBot(r.seats)); r.seats.sort((a, b) => a.id < b.id ? -1 : 1); seatsNow(); lobby(); }; d.append(b); if (r.net) { const g = el('button', 'Invite'); g.onclick = guests; d.append(g); } seats.push(d); }
-  $('seats').replaceChildren(...seats); sizes(r); picks('oSky', [['any', 'Any'], ...SKIES], r.sky, v => r.sky = v); $('skyBox').hidden = r.map === 'glitch'; picks('oBlind', [[true, 'On'], [false, 'Off']], r.blind !== false, v => r.blind = v); $('teamBox').hidden = r.seats.length < 3; picks('oTeams', [[false, 'Free for all'], [true, 'Teams']], !!r.teams, v => r.teams = v); picks('oFree', [[false, 'Normal'], [true, 'Creative']], !!r.free, v => { r.free = v; r.endless = undefined; }); picks('oLives', [[1, '1'], [2, '2'], [3, '3'], ...(mayEndless(r) ? [[0, '∞']] : [])], endless(r) ? 0 : r.lives, v => { r.endless = !v; if (v) r.lives = v; });
+  $('seats').replaceChildren(...seats); sizes(r); picks('oSky', [['any', 'Any'], ...SKIES], r.sky, v => r.sky = v); $('skyBox').hidden = r.map === 'glitch' || r.map === 'twister'; picks('oBlind', [[true, 'On'], [false, 'Off']], r.blind !== false, v => r.blind = v); $('teamBox').hidden = r.seats.length < 3; picks('oTeams', [[false, 'Free for all'], [true, 'Teams']], !!r.teams, v => r.teams = v); picks('oFree', [[false, 'Normal'], [true, 'Creative']], !!r.free, v => { r.free = v; r.endless = undefined; }); picks('oLives', [[1, '1'], [2, '2'], [3, '3'], ...(mayEndless(r) ? [[0, '∞']] : [])], endless(r) ? 0 : r.lives, v => { r.endless = !v; if (v) r.lives = v; });
   $('lStart').hidden = !r.host; $('lStart').disabled = !fair(r); $('lNote').textContent = r.host ? r.seats.length < 2 ? (isPrivate(r.code) ? 'Give the code to your friends, add a bot,' : 'Your friends see this room in their list. Add a bot,') + ' or start alone, with no time limit.' : !fair(r) ? 'Everyone is on the same team. Tap a team to change it.' : sided(r) ? 'Tap a team to change it.' : r.free ? 'Creative Mode: everything is free.' : '' : 'The match starts when the host presses Start.';
   const glitch = r.map === 'glitch'; if (glitch && r.host) r.seed ??= dice(); $('reroll').hidden = !glitch || !r.host;
   const sky = !glitch && r.sky && r.sky !== 'any' ? r.sky : 'day', shows = r.map + sky + (glitch ? r.seed : ''); if (shownMap !== shows) { shownMap = shows; view.open(glitch && !r.host ? decoy() : newMatch(glitch ? r.seed : 7, r.map, [], { sky })); } view.mode = 'spin'; view.focus = null;

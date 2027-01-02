@@ -1,7 +1,7 @@
 // The rules of the game, with no graphics and no network in them, so they can be tested on their own.
 // The host's device works out every shot here and sends everyone the list of what happened; the others only show it.
-import { isle, laid, HOUSES, PIER, TOWER, TREES, LEVEL } from './isle.js?v=2701020335';
-import { Flow, momentOf, unpack as lay } from './liquid.js?v=2701020335';
+import { isle, laid, HOUSES, PIER, TOWER, TREES, LEVEL } from './isle.js?v=2701020412';
+import { Flow, momentOf, unpack as lay } from './liquid.js?v=2701020412';
 /** A small map. Each World has its own N, SIZE and HALF (the squares of the ground stay as big): use those, these are only for a small one. */
 export const N = 161, SIZE = 128, CELL = SIZE / (N - 1), HALF = SIZE / 2;
 /** The wind on The Maelstrom. true: like a real twister, strongest near it, with a pull toward it and arrows on the little map. false: as it was first, the same everywhere. */
@@ -14,7 +14,7 @@ export const BED = -2.3;
 export const COLORS = ['#ff4d4d', '#2ea8ff', '#ffc52e', '#4fd662'];
 /** Whether a match is played in teams, and the color of a player: in teams that of the side, red or blue. */
 export const sides = all => new Set(all.map(p => p.team)).size < all.length, color = (p, all) => COLORS[sides(all) ? p.team : p.color];
-export const MAPS = [['cove', 'Cobra Cove'], ['twins', 'Twin Fangs'], ['isles', 'Broken Scales'], ['ridge', 'Serpent Spine'], ['volcano', 'Mount Venom'], ['desert', 'Sidewinder Dunes'], ['frost', 'Frostfang Peak'], ['tide', 'High Tide'], ['wreck', 'Shipwreck Graveyard'], ['fort', 'Blackpowder Fort'], ['twister', 'The Maelstrom'], ['trench', 'No Man\'s Land'], ['isle', 'Epstein\'s Island'], ['glitch', 'The Glitch']];
+export const MAPS = [['cove', 'Cobra Cove'], ['isles', 'Broken Scales'], ['ridge', 'Serpent Spine'], ['volcano', 'Mount Venom'], ['desert', 'Sidewinder Dunes'], ['frost', 'Frostfang Peak'], ['tide', 'High Tide'], ['wreck', 'Shipwreck Graveyard'], ['fort', 'Blackpowder Fort'], ['twister', 'The Maelstrom'], ['trench', 'No Man\'s Land'], ['isle', 'Epstein\'s Island'], ['glitch', 'The Glitch']];
 /** The maps that are bigger than small: how many squares to a side. medium: 264 across instead of 128. */
 export const MEDIUM = { desert: 331, wreck: 331, fort: 331 };
 /** And the biggest: 336 across. */
@@ -86,7 +86,7 @@ export const WEAPONS = [
   { id: 'nuke', x: 1, name: 'The Big One', cost: 2500, kind: 'nuke', blast: 15, hurt: 140, dig: 9, tip: 'Stand very, very far away' },
 ];
 /** Goes up by one when the same seed and the same changes give other ground than before: then a match that is going on gets the new ground, whole again, and everyone a safe spot on it: resettle (a test in tests/sim.test.mjs notices the change). */
-export const WORLD = 3;
+export const WORLD = 4;
 /** A packed match for a version that builds its map in another way: see WORLD. */
 export function resettle(d) {
   if (!MAPS.some(m => m[0] === d.map)) d = { ...d, map: 'cove', edits: [] };      // a map that is gone
@@ -113,13 +113,13 @@ export const ROD = 13;
 export class World {
   /** [cut]: only this part of it is needed, { x, z, r }, as a piece of The Glitch. */
   constructor(seed, map, sky = 'day', cut = null) {
-    const N = this.N = MEDIUM[map] || LARGE[map] || 161; this.ice = map === 'frost' ? new Uint8Array(N * N) : null; this.SIZE = (N - 1) * CELL; this.HALF = this.SIZE / 2; this.sky = sky; this.lava = map === 'volcano' ? { x: 0, z: 0, r: 8.5, y: 14, full: 14 } : null; this.seed = seed >>> 0; this.map = map; this.h = new Float32Array(N * N); this.dirt = new Float32Array(N * N); this.ash = new Float32Array(N * N); /** Lava on the ground, in the crater too: how deep it is on every spot, and how many spots have some. See liquid.js. */ this.melt = new Float32Array(N * N); this.burning = 0;
+    const N = this.N = MEDIUM[map] || LARGE[map] || 161; this.ice = map === 'frost' ? new Uint8Array(N * N) : null; this.SIZE = (N - 1) * CELL; this.HALF = this.SIZE / 2; this.sky = map === 'twister' ? 'storm' /* always */ : sky; this.lava = map === 'volcano' ? { x: 0, z: 0, r: 8.5, y: 14, full: 14 } : null; this.seed = seed >>> 0; this.map = map; this.h = new Float32Array(N * N); this.dirt = new Float32Array(N * N); this.ash = new Float32Array(N * N); /** Lava on the ground, in the crater too: how deep it is on every spot, and how many spots have some. See liquid.js. */ this.melt = new Float32Array(N * N); this.burning = 0;
     this.stuff = map === 'wreck' || map === 'fort' || map === 'isle' ? new Uint8Array(N * N) : null;      /* what someone built: 1 stone, 2 wood */ this.kegs = []; this.posts = null; this.tide = map === 'tide' ? { step: 0 } : null; this.sunk = 0; this.twist = map === 'twister' ? { x: 0, z: 0, r: 7, top: 66, off: false } : null;      /* off: it has died down for a round */
     /** Whether something other than the players gets a turn here: see nature. */ this.env = map === 'volcano' || map === 'tide' || map === 'frost' || map === 'desert' || map === 'twister' || map === 'trench'; /** Frostfang Peak and Sidewinder Dunes: whether a blizzard (there it is a sandstorm) blows, and how many rounds there are until the next one (on The Maelstrom: until the twister dies down). */ this.blizzard = false; this.calm = map === 'frost' || map === 'desert' || map === 'twister' || map === 'trench' ? 5 : 0;
     /** How many more rounds until the volcano erupts, if it can. */ this.boil = 5;
     this.fires = []; /* what a meteor has left burning: x, z, n (how many more turns), by */ this.rods = []; /* left standing by a Rod from God */ this.brick = null; this.edits = []; this.players = []; this.chests = []; this.wind = { x: 0, z: 0 }; this.fell = [];
     /** Ground with a gap under it, for every spot: whether (roof: 1 the cave, 2 shot open), from where (under) to where (over), and how much its top is dug up. Then h is the floor of the gap. */ this.roof = null; this.roofs = 0;
-    this.over = null; if (!cut) { this.over = new Float32Array(N * N); this.under = new Float32Array(N * N); this.top = new Float32Array(N * N); this.roof = new Uint8Array(N * N); } this.towers = null; this.houses = null; this.props = null; this.ways = new Map(); this.parts = null; if (map === 'glitch') { this.#sew(); this.#brew(); return; } this.#raise(cut); if (map === 'frost' && !cut) this.#cave(-6, 4); if (map === 'wreck') this.#ships(); if (map === 'fort') this.#forts(); if (map === 'isle') this.#village(); if (map === 'trench') this.#trenches(cut); this.#plant(); this.#brew();
+    this.over = null; if (!cut) { this.over = new Float32Array(N * N); this.under = new Float32Array(N * N); this.top = new Float32Array(N * N); this.roof = new Uint8Array(N * N); } this.towers = null; this.houses = null; this.props = null; this.ways = new Map(); this.parts = null; if (map === 'glitch') { this.#sew(); this.#brew(); this.#shore(); return; } this.#raise(cut); if (map === 'frost' && !cut) this.#cave(-6, 4); if (map === 'wreck') this.#ships(); if (map === 'fort') this.#forts(); if (map === 'isle') this.#village(); if (map === 'trench') this.#trenches(cut); this.#plant(); this.#brew(); this.#shore();
   }
   /** The crater is full of lava, all the way down. */
   #brew() { const { N, HALF, h, lava: l } = this; if (!l) return; for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) { const k = j * N + i; if (h[k] < l.y && (i * CELL - HALF - l.x) ** 2 + (j * CELL - HALF - l.z) ** 2 < l.r * l.r) this.melt[k] = l.y - h[k]; } this.#count(); }
@@ -214,8 +214,7 @@ export class World {
       const wob = (noise(x * 0.05 + 9, z * 0.05 + 9) - 0.5) * 0.3, rough = noise(x * 0.06, z * 0.06) * 0.65 + noise(x * 0.14 + 40, z * 0.14) * 0.35;
       if (this.map === 'isle') { this.h[j * N + i] = isle(x, z); continue; }      // a real island: see isle.js
       let land, hill;
-      if (this.map === 'twins') { land = Math.max(hump(x, z * 0.8, -26, 0, 34), hump(x, z * 0.8, 26, 0, 34), 0.75 * hump(x, z, 0, 0, 22)); land = smooth(0.12, 0.5, land + wob * 0.6); hill = rough * 5 + 13 * Math.max(hump(x, z, -27, 4, 20), hump(x, z, 27, -4, 20)); }
-      else if (this.map === 'isles') { land = 0; for (const [cx, cz, r] of [[0, 0, 19], [38, 4, 20], [20, 36, 18], [-19, 35, 20], [-39, 0, 18], [-20, -36, 20], [21, -35, 18]]) land = Math.max(land, hump(x, z, cx, cz, r)); land = smooth(0.08, 0.45, land + wob * 0.5); hill = rough * 8; }
+      if (this.map === 'isles') { land = 0; for (const [cx, cz, r] of [[0, 0, 19], [38, 4, 20], [20, 36, 18], [-19, 35, 20], [-39, 0, 18], [-20, -36, 20], [21, -35, 18]]) land = Math.max(land, hump(x, z, cx, cz, r)); land = smooth(0.08, 0.45, land + wob * 0.5); hill = rough * 8; }
       else if (this.map === 'ridge') { const q = x / 54, s = Math.abs(z - 44 * q * (1 - q * q)) + wob * 14; land = smooth(25, 13, s) * smooth(60, 48, Math.abs(x)); hill = rough * 5 + 11 * smooth(11, 0, s); }
       else if (this.map === 'volcano') { const d = Math.sqrt(x * x + z * z); land = smooth(0.95, 0.72, far + wob); hill = rough * 4 * smooth(6, 20, d) + 17 * smooth(32, 10, d) - 23 * smooth(8.5, 5, d); }      // the middle is a shaft full of lava, down to below the sea
       else if (this.map === 'desert') {      // long dunes with a steep side, flat-topped rocks, and a pool in the middle
@@ -576,10 +575,21 @@ export class World {
   /** On High Tide: too low to come back at, as the next tide would take it. */
   low(y) { return !!this.tide && y <= 1.2 + this.swell(); }
   /** The wind at this spot. Around the twister it always goes round and round, clockwise seen from above. */
-  windAt(x, z) {
-    const { s } = this.wind; if (!s) return this.wind; if (this.twist) { x -= this.twist.x; z -= this.twist.z; } const l = Math.sqrt(x * x + z * z) || 1; if (!REAL_TWISTER) { const f = s * Math.min(1, l / 25) / l; return { x: -z * f, z: x * f }; }
-    const f = s * Math.min(2, Math.pow(50 / l, 0.7)) / l, pull = 0.12 + 0.4 * smooth(60, 12, l); return { x: -z * f - x * f * pull, z: x * f - z * f * pull };      // stronger the nearer, and a pull toward it
+  windAt(x, z, mild = false) {
+    const { s } = this.wind, t = this.twist; if (!s) return this.wind; if (t) { x -= t.x; z -= t.z; } const l = Math.sqrt(x * x + z * z) || 1; if (!REAL_TWISTER) { const f = s * Math.min(1, l / 25) / l; return { x: -z * f, z: x * f }; }
+    const more = t && !mild && l < t.hold ? Math.exp(3 * (t.hold - Math.max(l, t.r)) / (t.hold - t.r)) : 1;      // past the last land it gets harder and harder, up to twenty times at the twister. mild: for what it has thrown out
+    const f = s * Math.min(2, Math.pow(50 / l, 0.7)) / l * more, pull = 0.12 + 0.4 * smooth(60, 12, l); return { x: -z * f - x * f * pull, z: x * f - z * f * pull };      // stronger the nearer, and a pull toward it
   }
+  /** Whether this is past the land nearest to the twister: from there nothing gets away from it. */
+  held(x, z) { const t = this.twist; return !!t && REAL_TWISTER && !t.off && (x - t.x) ** 2 + (z - t.z) ** 2 < t.hold * t.hold; }
+  /** One step of something the twister holds: round and round and inward, ever faster, whatever it weighs and however fast it came. b: x, y, z, vx, vy, vz. */
+  suck(b) {
+    const t = this.twist, x = b.x - t.x, z = b.z - t.z, l = Math.hypot(x, z) || 1, ux = x / l, uz = z / l, f = Math.max(0, Math.min(1, (t.hold - l) / (t.hold - t.r))), k = 1 - Math.exp(-2.4 * Math.exp(1.6 * f) * STEP);
+    let out = b.vx * ux + b.vz * uz, round_ = b.vz * ux - b.vx * uz; out += (-7 * Math.exp(1.7 * f) - out) * k; if (out > -2) out += (-2 - out) * 0.25; round_ += (11 * Math.exp(1.4 * f) - round_) * k;
+    b.vx = ux * out - uz * round_; b.vz = uz * out + ux * round_; b.vy += ((Math.max(6, Math.min(30, b.y)) - b.y) * 2 - b.vy) * k; if (b.y < 2 && b.vy < 1) b.vy = 1;
+  }
+  /** How far the land nearest to the twister is from it. */
+  #shore() { const t = this.twist, { N, HALF, h } = this; if (!t) return; let r = 36; for (let k = 0; k < N * N; k++) if (h[k] > 0) r = Math.min(r, Math.hypot((k % N) * CELL - HALF - t.x, Math.floor(k / N) * CELL - HALF - t.z)); t.hold = Math.max(18, r - 1); }
   /** Whether the twister is here. */
   caught(x, y, z) { const t = this.twist; return !!t && !t.off && y < t.top && Math.sqrt((x - t.x) ** 2 + (z - t.z) ** 2) < t.r + Math.max(0, y) * 0.16; }
   /** How hard the twister blows: the same for the whole match, harder in a storm. None while it has died down. */
@@ -603,8 +613,8 @@ export function reach(w, p, yaw, pitch) {
   const d = points(w, p, yaw, pitch), m = muzzle(w, p, yaw, pitch); let { x, y, z } = m, hit = false; while (!hit && y > -4 && y < 200 && Math.abs(x) < w.HALF && Math.abs(z) < w.HALF) { x += d.x * 0.4; y += d.y * 0.4; z += d.z * 0.4; hit = w.solid(x, y, z, 0, y - d.y * 0.4); } if (!hit && y > -4) { x += d.x * 600; y += d.y * 600; z += d.z * 600; } return { from: m, x, y, z, hit };
 }
 export function path(w, p, yaw, pitch, power, weaponId, secs) {
-  const d = points(w, p, yaw, pitch), m = muzzle(w, p, yaw, pitch), straight = weapon(weaponId).kind === 'rocket', v = straight ? ROCKET : SPEED_MIN + (SPEED_MAX - SPEED_MIN) * power, g = straight ? 0 : GRAVITY, out = []; let { x, y, z } = m, vy = d.y * v;
-  for (let n = 1; n <= secs * 60; n++) { vy -= g * STEP; x += d.x * v * STEP; y += vy * STEP; z += d.z * v * STEP; if (w.caught(x, y, z)) { out.push([x, y, z]); break; } if (w.solid(x, y, z, 0.2, y - vy * STEP)) { out.push([x, y, z]); break; } if (straight && w.beyond(x, y, z)) break; if (n % 4 === 0) out.push([x, y, z]); }
+  const d = points(w, p, yaw, pitch), m = muzzle(w, p, yaw, pitch), straight = weapon(weaponId).kind === 'rocket', v = straight ? ROCKET : SPEED_MIN + (SPEED_MAX - SPEED_MIN) * power, g = straight ? 0 : GRAVITY, out = [], b = { x: m.x, y: m.y, z: m.z, vx: d.x * v, vy: d.y * v, vz: d.z * v }; let held = false;
+  for (let n = 1; n <= secs * 60; n++) { if (held ||= w.held(b.x, b.z)) w.suck(b); else b.vy -= g * STEP; b.x += b.vx * STEP; b.y += b.vy * STEP; b.z += b.vz * STEP; const { x, y, z } = b; if (w.caught(x, y, z)) { out.push([x, y, z]); break; } if (w.solid(x, y, z, 0.2, y - b.vy * STEP)) { out.push([x, y, z]); break; } if (straight && w.beyond(x, y, z)) break; if (n % 4 === 0) out.push([x, y, z]); }
   return out;
 }
 /** The moment a shot takes a life, whoever's and however (one's own too: blown up, drowned, burned or crushed): just before it happens. null if it takes none, or if
@@ -791,6 +801,7 @@ export function fire(w, id, yaw, pitch, power, weaponId, r = Math.random, dry = 
     for (const b of balls.slice()) {
       if (n % 2 === 0 && !dry) { if (b.spark) b.pts.push(tenth(b.x), tenth(b.y), tenth(b.z)); else b.pts.push(round(b.x), round(b.y), round(b.z)); }
       const end = () => { b.pts.push(round(b.x), round(b.y), round(b.z)); b.over = true; balls.splice(balls.indexOf(b), 1); };
+      if (!b.held && !(b.free > n) && !b.whirl && !b.dug && w.held(b.x, b.z)) { b.held = true; b.rolling = 0; if (!dry) say('held', { x: round(b.x), y: round(b.y), z: round(b.z) }); }
       if (b.rolling) {
         const g = w.normal(b.x, b.z, b.y); b.vx += g.x * GRAVITY * STEP; b.vz += g.z * GRAVITY * STEP; const drag = w.slick(b.x, b.z) ? 0.9985 : 0.993; b.vx *= drag; b.vz *= drag;
         b.x += b.vx * STEP; b.z += b.vz * STEP; b.y = w.at(b.x, b.z, b.y) + 0.5; b.rolling += STEP; b.slow = Math.sqrt(b.vx * b.vx + b.vz * b.vz) < 1.2 ? (b.slow || 0) + STEP : 0;
@@ -801,16 +812,16 @@ export function fire(w, id, yaw, pitch, power, weaponId, r = Math.random, dry = 
       if (b.dug) { if ((b.dug += STEP) > 0.8) { end(); blast(b.x, w.at(b.x, b.z, b.through ? undefined : b.y + 1) + (b.through ? 0.5 : -0.3), b.z, arm); } continue; }
       if (b.whirl) {      // the twister has it: round and up, and out again wherever that ends
         const q = b.whirl; q.a += 8 * STEP; b.y += 11 * STEP; const R = w.twist.r + b.y * 0.16; b.x = w.twist.x + Math.cos(q.a) * R; b.z = w.twist.z + Math.sin(q.a) * R; if ((q.t -= STEP) > 0) continue;
-        const a = q.a + (r() - 0.5) * 2.6, v = 20 + r() * 26, e = -0.1 + r() * 0.9; b.vx = Math.cos(a) * Math.cos(e) * v; b.vz = Math.sin(a) * Math.cos(e) * v; b.vy = Math.sin(e) * v; b.whirl = null; b.free = n + 70; continue;
+        const a = q.a + (r() - 0.5) * 2.6, v = 20 + r() * 26, e = -0.1 + r() * 0.9; b.vx = Math.cos(a) * Math.cos(e) * v; b.vz = Math.sin(a) * Math.cos(e) * v; b.vy = Math.sin(e) * v; b.whirl = null; b.held = false; b.free = 1e9 /* out it goes, and not in again */; continue;
       }
       if (!(b.free > n) && w.caught(b.x, b.y, b.z)) { if (dry) { down = { x: b.x, y: b.y, z: b.z, t }; end(); continue; } b.whirl = { a: Math.atan2(b.z - w.twist.z, b.x - w.twist.x), t: 0.5 + r() * 0.9 }; say('fling', { x: round(b.x), y: round(b.y), z: round(b.z) }); continue; }
-      if (b.kind === 'seek' && !dry && t - b.t0 > 0.7) {      // steers, for a while, and has no weight then
+      if (b.held) w.suck(b); else if (b.kind === 'seek' && !dry && t - b.t0 > 0.7) {      // steers, for a while, and has no weight then
         const p = prey(b.x, b.z); if (t - b.t0 > 8) { end(); blast(b.x, b.y, b.z, arm); continue; }
         if (p) { const v = Math.max(22, Math.min(34, Math.hypot(b.vx, b.vy, b.vz))), dx = p.x - b.x, dy = p.y + 1 - b.y, dz = p.z - b.z, d = Math.hypot(dx, dy, dz) || 1, f = 0.055, lift = d > 18 && w.at(b.x + dx / d * 7, b.z + dz / d * 7) > b.y - 2 ? 0.9 : 0; let X = b.vx / v * (1 - f) + dx / d * f, Y = b.vy / v * (1 - f) + (dy / d + lift) * f, Z = b.vz / v * (1 - f) + dz / d * f; const q = v / (Math.hypot(X, Y, Z) || 1); b.vx = X * q; b.vy = Y * q; b.vz = Z * q; b.led = true; } }
       const light = b.kind === 'rocket';
-      if (!b.led && !light) b.vy -= GRAVITY * (b.spark ? 0.8 : 1) * STEP; if (!light && !b.led && !STILL.has(b.kind)) { const a = w.windAt(b.x, b.z); b.vx += a.x * STEP; b.vz += a.z * STEP; }
+      if (b.held) ; else if (!b.led && !light) b.vy -= GRAVITY * (b.spark ? 0.8 : 1) * STEP; if (!light && !b.held && !b.led && !STILL.has(b.kind)) { const a = w.windAt(b.x, b.z, b.free > n); b.vx += a.x * STEP; b.vz += a.z * STEP; }
       b.x += b.vx * STEP; b.y += b.vy * STEP; b.z += b.vz * STEP;
-      if (b.kind === 'cross' && !dry && n > 9) {
+      if (b.kind === 'cross' && !dry && !b.held && n > 9) {
         const v = Math.hypot(b.vx, b.vy, b.vz) || 1, foe = w.up().filter(p => p !== me && p.team !== me.team && !p.lost && Math.hypot(p.x - b.x, p.y + 0.9 - b.y, p.z - b.z) < SPLIT && w.inside(p.x, p.z, p.y) === w.inside(b.x, b.z, b.y)).sort((p, q) => Math.hypot(p.x - b.x, p.z - b.z) - Math.hypot(q.x - b.x, q.z - b.z))[0];
         if (foe || [1, 2, 3, 4].some(q => { const k = SPLIT * q / 4 / v; return w.solid(b.x + b.vx * k, b.y + b.vy * k, b.z + b.vz * k); })) {      // three slivers close together and five around them, the way it flew, and turned toward whoever it is near
           const low = foe ? foe.y + 0.9 : w.at(b.x, b.z, b.y), left = Math.max(0.3, (b.vy + Math.sqrt(Math.max(0, b.vy * b.vy + 2 * GRAVITY * (b.y - low)))) / GRAVITY), wind = w.windAt(b.x, b.z);      // how long they still fly
