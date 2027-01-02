@@ -1,9 +1,9 @@
 // The picture of the lava: one smooth skin over all of it, in the crater, on the slopes and in pits. Made of tiles that are only there where lava is, so a big map costs no more than its lava.
 import * as T from './lib/three.js?h=865732442';
-import { CELL, course } from './sim.js?v=2701020649';
-import { Flow, stepAt } from './liquid.js?v=2701020649';
-import { fill } from './dam.js?v=2701020649';
-import { play as sound } from './sound.js?v=2701020649';
+import { CELL, course } from './sim.js?v=2701020654';
+import { Flow, stepAt } from './liquid.js?v=2701020654';
+import { fill } from './dam.js?v=2701020654';
+import { play as sound } from './sound.js?v=2701020654';
 
 const TILE = 16, NONE = -99;
 /** Clouds of crust (r), the cracks between plates (g) and fine grain (b); it repeats in both directions. */
@@ -32,7 +32,7 @@ export class Lava {
       vertexShader: `precision highp float; uniform sampler2D top,age,ground; uniform float cells,half_; varying vec3 p,nor; varying float gone,deep,at;
         float g(vec2 i){ return texture2D(top,(clamp(i,vec2(0.),vec2(cells-1.))+.5)/cells).r; }
         void main(){ vec2 i=(instanceMatrix*vec4(position,1.)).xz; i=min(i,vec2(cells-1.)); float y=g(i), a=g(i+vec2(1,0)), b=g(i-vec2(1,0)), c=g(i+vec2(0,1)), d=g(i-vec2(0,1)); gone=y<-50.?1.:0.; if(y<-50.) y=max(max(a,b),max(c,d)); if(a<-50.) a=y; if(b<-50.) b=y; if(c<-50.) c=y; if(d<-50.) d=y;
-          nor=normalize(vec3(b-a,${(2 * CELL).toFixed(4)},d-c)); vec2 uv=(i+.5)/cells; deep=y-texture2D(ground,uv).r; at=texture2D(age,uv).r; p=vec3(i.x*${CELL.toFixed(4)}-half_,y,i.y*${CELL.toFixed(4)}-half_); vec4 q=modelViewMatrix*vec4(p,1.); p=(modelMatrix*vec4(p,1.)).xyz; gl_Position=projectionMatrix*q; gl_Position.z-=.0004*gl_Position.w; }`,
+          nor=normalize(vec3(b-a,${(2 * CELL).toFixed(4)},d-c)); vec2 uv=(i+.5)/cells; deep=y-texture2D(ground,uv).r; at=texture2D(age,uv).r; p=vec3(i.x*${CELL.toFixed(4)}-half_,y,i.y*${CELL.toFixed(4)}-half_); vec4 q=modelViewMatrix*vec4(p,1.); p=(modelMatrix*vec4(p,1.)).xyz; gl_Position=projectionMatrix*q; ${w.water ? 'vec4 s=projectionMatrix*vec4(q.xyz*(1.-.1/max(1.,length(q.xyz))-.0006),1.); gl_Position.z=s.z/s.w*gl_Position.w; /* a hand nearer, no more, or the lake shines through its dam */' : 'gl_Position.z-=.0004*gl_Position.w;'} }`,
       // Two pictures of the crust slide downhill in turn, each fades out before it starts again: so it flows without end.
       fragmentShader: w.water ? `precision highp float; uniform sampler2D crust; uniform float time,veil; uniform vec3 eye,haze,pale,near0,off0; varying vec3 p,nor; varying float gone,deep,at;
         void main(){ if(gone>.01) discard; vec3 n=normalize(nor); float far=length(p-eye), calm=exp(-far*.009), fresh=exp(-max(0.,time-at)*.55), steep=smoothstep(.1,.45,1.-n.y);
@@ -59,7 +59,7 @@ export class Lava {
   #aim(list, h, d, warm) {
     const { goal, hot, top } = this, { N, roofs, roof, under } = this.w, R = [1, -1, N, -N, N + 1, N - 1, 1 - N, -1 - N], now = this.v.time;
     for (let a = 0; a < list.length; a++) {
-      const k = list[a]; let y = NONE, wet = d[k] > 0.03; if (wet && d[k] < 0.5) { let n = 0; for (let q = 0; q < 8; q++) if (d[k + R[q]] > 0.03) n++; wet = n > 3; } if (wet) { y = h[k] + d[k]; if (roofs && roof[k] && y > under[k] + 0.3) y = under[k] + 0.3; } else { for (let q = 0; q < 8; q++) { const n = k + R[q]; if (d[n] > 0.03) { const t = h[n] + d[n]; if (t > y) y = t; } } if (y > NONE) y = Math.min(y, h[k] - 0.12); }
+      const k = list[a]; let y = NONE, wet = d[k] > 0.03; if (wet && d[k] < 0.5) { let n = 0; for (let q = 0; q < 8; q++) if (d[k + R[q]] > 0.03) n++; wet = n > 3; } if (wet) { y = h[k] + d[k]; if (roofs && !this.w.water /* (flat there too: the rock hides it, or lies deeper) */ && roof[k] && y > under[k] + 0.3) y = under[k] + 0.3; } else { for (let q = 0; q < 8; q++) { const n = k + R[q]; if (d[n] > 0.03) { const t = h[n] + d[n]; if (t > y) y = t; } } if (y > NONE) y = Math.min(y, h[k] - 0.12); }
       if (warm && y > NONE && wet && (goal[k] === NONE || Math.abs(goal[k] - y) > 0.006)) hot[k] = now; goal[k] = y; if (y > NONE && top[k] === NONE) { top[k] = wet ? Math.min(y, Math.max(h[k] - 0.05, this.w.h[k] - 0.05)) : y; if (warm) hot[k] = now; } else if (y === NONE) top[k] = NONE;
     }
   }
@@ -81,8 +81,8 @@ export class Lava {
   }
   /** Water breaks out: the lake sinks, a wave runs through the valley, and the valley fills behind it. It knows from the host where everything ends, and the rest is a picture. */
   rush(e) {
-    if (!this.skin) this.#make(); const w = this.w, { N, h } = w, was = w.melt.slice(), now = fill(w, e.w, new Float32Array(N * N)), { at, far } = course(w, was, now, e.o), list = []; let top = 0, low = 99, rise = 0, end = 0, deep = 99; for (let k = 0; k < N * N; k++) { if (was[k] && h[k] + was[k] > top) top = h[k] + was[k]; if (was[k] && h[k] < deep) { deep = h[k]; end = h[k] + now[k]; } if (now[k] && !was[k]) { if (h[k] < low) low = h[k]; if (h[k] + now[k] > rise) rise = h[k] + now[k]; } }
-    const R = [0, 1, -1, N, -N, N + 1, N - 1, 1 - N, -1 - N], mark = new Uint8Array(N * N); for (let k = N + 1; k < N * N - N - 1; k++) if (was[k] || now[k] || at[k] >= 0 || this.goal[k] > NONE) for (const o of R) if (!mark[k + o]) { mark[k + o] = 1; list.push(k + o); } const front = list.filter(k => at[k] >= 0 && !was[k]).sort((a, b) => at[a] - at[b]);
+    if (!this.skin) this.#make(); const w = this.w, { N, h } = w, was = w.melt.slice(), now = fill(w, e.w, new Float32Array(N * N)), { at, far } = course(w, was, now, e.o), list = []; const land = []; let top = 0, low = 99, rise = 0, end = 0, deep = 99; for (let k = 0; k < N * N; k++) { if (was[k] && h[k] + was[k] > top) top = h[k] + was[k]; if (was[k] && h[k] < deep) { deep = h[k]; end = h[k] + now[k]; } if (now[k] && !was[k]) { land.push(h[k]); if (h[k] + now[k] > rise) rise = h[k] + now[k]; } }
+    if (land.length) low = Float32Array.from(land).sort()[Math.floor(land.length * 0.1)];      /* the floor of the valley, not of a pit in it */ const R = [0, 1, -1, N, -N, N + 1, N - 1, 1 - N, -1 - N], mark = new Uint8Array(N * N); for (let k = N + 1; k < N * N - N - 1; k++) if (was[k] || now[k] || at[k] >= 0 || this.goal[k] > NONE) for (const o of R) if (!mark[k + o]) { mark[k + o] = 1; list.push(k + o); } const front = list.filter(k => at[k] >= 0 && !was[k]).sort((a, b) => at[a] - at[b]);
     this.wave = { e, was, now, at, far, list: list.filter(k => k > N && k < N * N - N && k % N && k % N < N - 1), front, next: 0, t: 0, d: was.slice(), top, low, rise, end, beat: 0, tick: 0 }; this.live = null; this.hot.fill(-60); sound.splash(); if (e.b) sound.rumble();
   }
   #surge(raw) {
@@ -90,7 +90,7 @@ export class Lava {
     if ((q.tick ^= 1)) {
       const up = low + (rise - low) * f; let lake = 0; for (const k of q.list) {
         const a = was[k], b = now[k]; let n = 0; if (a) { const from = h[k] + a, to = from > top - 0.3 ? end : h[k] + b; n = from + (to - from) * sink; if (from > top - 0.3 && n > lake) lake = n; if (e.b && far[k] >= 0 && from > top - 0.3) n -= 2.6 * Math.exp(-far[k] / 13) * Math.sin(3.1416 * g); n = Math.max(0, n - h[k]); }
-        else { const s = at[k] * run + 0.1; if (at[k] >= 0 && t > s) { const young = Math.min(1, (t - s) * 3); if (b) n = Math.max(h[k] > up + 4 * (1 - g) ** 2 ? 0 : Math.min(b, e.b ? 1.1 + 0.5 * Math.sin(k * 0.7 + t * 9) * (1 - g) : 0.4) * young, Math.min(b, up - h[k])); else n = (e.b ? 1.3 : 0.4) * young * Math.min(1, Math.max(0, T * 0.85 - t)); if (e.b && lake && far[k] < 40) n = Math.max(n, young * Math.max(0, (lake - up) * 0.62 * Math.exp(-far[k] / 11) * (1 - g * g) - Math.max(0, h[k] - up))); } }
+        else { const s = at[k] * run + 0.1; if (at[k] >= 0 && t > s) { const young = Math.min(1, (t - s) * 3); if (b) n = Math.max(h[k] > up + 4 * (1 - g) ** 2 ? 0 : Math.min(b, e.b ? 1.1 + 0.5 * Math.sin(k * 0.7 + t * 9) * (1 - g) : 0.4) * young, Math.min(b, up - h[k], (t - s) * 7)); else n = (e.b ? 1.3 : 0.4) * young * Math.min(1, Math.max(0, T * 0.85 - t)); if (e.b && lake && far[k] < 40) n = Math.max(n, young * Math.max(0, (lake - up) * 0.62 * Math.exp(-far[k] / 11) * (1 - g * g) - Math.max(0, h[k] - up))); } }
         d[k] = n;
       }
       this.goal.fill(NONE); this.#aim(q.list, h, d, false); const { top: seen, goal } = this; for (const k of q.list) { if (goal[k] > NONE) seen[k] = seen[k] === NONE ? goal[k] : seen[k] + (goal[k] - seen[k]) * 0.45; else seen[k] = NONE; } this.#tiles(q.list); this.pic.needsUpdate = true;

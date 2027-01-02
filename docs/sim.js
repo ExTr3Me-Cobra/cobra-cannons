@@ -1,9 +1,9 @@
 // The rules of the game, with no graphics and no network in them, so they can be tested on their own.
 // The host's device works out every shot here and sends everyone the list of what happened; the others only show it.
-import { isle, laid, HOUSES, PIER, TOWER, TREES, LEVEL } from './isle.js?v=2701020649';
-import { KINDS, vessel, holed, stove, bare, strand } from './adrift.js?v=2701020649';
-import { Flow, momentOf, unpack as lay } from './liquid.js?v=2701020649';
-import { ARC, LAKE, TOP, FOOT as TOE, wall, rocks, land as vale, settle as level, fill } from './dam.js?v=2701020649';
+import { isle, laid, HOUSES, PIER, TOWER, TREES, LEVEL } from './isle.js?v=2701020654';
+import { KINDS, vessel, holed, stove, bare, strand } from './adrift.js?v=2701020654';
+import { Flow, momentOf, unpack as lay } from './liquid.js?v=2701020654';
+import { ARC, LAKE, TOP, FOOT as TOE, wall, rocks, land as vale, settle as level, fill } from './dam.js?v=2701020654';
 /** A small map. Each World has its own N, SIZE and HALF (the squares of the ground stay as big): use those, these are only for a small one. */
 export const N = 161, SIZE = 128, CELL = SIZE / (N - 1), HALF = SIZE / 2;
 /** The wind on The Maelstrom. true: like a real twister, strongest near it, with a pull toward it and arrows on the little map. false: as it was first, the same everywhere. */
@@ -376,7 +376,10 @@ export class World {
   /** Whether any of the water lies this near. */
   wetNear(x, z, r) { const { N, HALF, melt } = this, lo = v => Math.max(0, Math.floor((v - r + HALF) / CELL)), hi = v => Math.min(N - 1, Math.ceil((v + r + HALF) / CELL)); for (let j = lo(z); j <= hi(z); j++) for (let i = lo(x); i <= hi(x); i++) if (melt[j * N + i] > 0) return true; return false; }
   /** Water finds its level: where it lies now (see settle in dam.js), or null if nothing has changed. Only the host works this out. */
-  drain() { const o = level(this), big = o.from.reduce((a, [was, now]) => Math.max(a, was - now), 0); return o.lost || big > 0.04 || o.from.some(([was, now]) => now - was > 0.04) ? { ...o, big } : null; }
+  drain() {
+    const o = level(this), big = o.from.reduce((a, [was, now]) => Math.max(a, was - now), 0); if (o.lost || big > 0.04 || o.from.some(([was, now]) => now - was > 0.04)) return { ...o, big };
+    const { h, melt } = this, now = fill(this, o.pools, new Float32Array(h.length)); let off = 0; for (let k = 0; k < h.length; k++) if (now[k] > 0.15 ? !(melt[k] > 0) : melt[k] > 0.15 && !now[k]) off++; return off > 2 ? { ...o, big } : null;      // a hollow next to the water, still dry
+  }
   /** What stands on Epstein's Island, each thing where it really is: level ground under it, and a block as high as its roof. What is seen of it is in built.js.
    *  houses: x, z, half as long (w), half as wide (d), turned (a), on ground f, walls so high (t), the roof so much more in the middle (up). */
   #village() {
@@ -472,7 +475,7 @@ export class World {
   }
   normal(x, z, y) { const e = 0.6, nx = this.at(x - e, z, y) - this.at(x + e, z, y), nz = this.at(x, z - e, y) - this.at(x, z + e, y), l = Math.sqrt(nx * nx + nz * nz + 4 * e * e); return { x: nx / l, y: 2 * e / l, z: nz / l }; }
   /** Changes the ground. shape: hole, mound, column (steep sides) or level (flat, at height d). */
-  edit(e) { if (!this.edits.length) this.#uproot(); this.fell = []; const was = this.burning && e.k !== 'pour' && e.k !== 'flood' && e.k !== 'tide' && this.h.slice(); this.#edit(e); if ((e.k === 'hole' && !e.s /* more of it is coming: what floats comes down a little later */) || (e.k === 'crack' && !e.s) || (e.k === 'level' && this.roofs)) this.#loose(); this.squares = null; if (was) this.#sunk(was, e); if (e.k !== 'clear') this.#uproot(); }
+  edit(e) { if (!this.edits.length) this.#uproot(); this.fell = []; const bed = this.water && e.k !== 'flood' && this.h.slice(); const was = this.burning && !this.water && e.k !== 'pour' && e.k !== 'flood' && e.k !== 'tide' && this.h.slice(); this.#edit(e); if ((e.k === 'hole' && !e.s /* more of it is coming: what floats comes down a little later */) || (e.k === 'crack' && !e.s) || (e.k === 'level' && this.roofs)) this.#loose(); this.squares = null; if (bed) { const { h, melt } = this; for (let k = 0; k < h.length; k++) if (melt[k] > 0 && h[k] !== bed[k]) melt[k] = Math.max(0, melt[k] + bed[k] - h[k]); /* water stays as high as it was, whatever happens to the ground under it */ this.#count(); } if (was) this.#sunk(was, e); if (e.k !== 'clear') this.#uproot(); }
   /** Earth that comes up in lava, or falls into it, takes its place: a thin layer is put out, in a deep one the top stays as high. */
   #sunk(was, e) {
     const { h, melt, N, HALF } = this, near = e.k === 'hole' || e.k === 'mound' || e.k === 'column' || e.k === 'level', lo = v => near ? Math.max(0, Math.floor((v - e.r + HALF) / CELL) - 2) : 0, hi = v => near ? Math.min(N - 1, Math.ceil((v + e.r + HALF) / CELL) + 2) : N - 1, j1 = hi(e.z), i0 = lo(e.x), i1 = hi(e.x); let drop = 0;
