@@ -1,8 +1,8 @@
 // What flies: a model for every kind of ammunition, its little picture for the list, and the big effects of the experimental ones.
 // A model looks along +z. how: 'fly' (nose first), 'back' (backspin) or 'swim' (upright, looks where it goes). spin: turns about its own nose, as a thrown football does; slow; up, down: the nose is that end of the model.
 import * as T from './lib/three.js?h=865732442';
-import { play as sound } from './sound.js?v=2701021258';
-import { WEAPONS, reach, ROD } from './sim.js?v=2701021258';
+import { play as sound } from './sound.js?v=2701021307';
+import { WEAPONS, reach, ROD } from './sim.js?v=2701021307';
 const V = (x, y, z) => new T.Vector3(x, y, z), mats = new Map(), TAU = 6.28319;
 const mat = (c, kind = 'dull') => { const id = c + kind; if (!mats.has(id)) mats.set(id, kind === 'glow' ? new T.MeshBasicMaterial({ color: c }) : kind === 'shine' ? new T.MeshPhongMaterial({ color: c, shininess: 90, specular: 0x8890a0 }) : new T.MeshLambertMaterial({ color: c, side: kind === 'thin' ? T.DoubleSide : 0 })); return mats.get(id); };
 const put = (g, geo, m, x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0, s = null) => { const o = new T.Mesh(geo, m); o.position.set(x, y, z); o.rotation.set(rx, ry, rz); if (s) o.scale.set(...s); o.castShadow = true; g.add(o); return o; };
@@ -157,7 +157,7 @@ export class Shots {
   ball(e, weapon, n) {
     const kind = e.kind === 'ball' && PLAIN.has(weapon) ? weapon : e.kind === 'shell' && weapon === 'bomb' ? 'bomb' : e.kind, { g, how } = model(kind); g.scale.setScalar(SIZE[kind] || 1); const b = { m: g, kind, how, n, trail: TRAIL[kind] === undefined ? ['#ffffff', '#cfcfd6', 0.35, 0.75] : TRAIL[kind], turn: Math.random() * 6 };
     if (kind.startsWith('star/')) { const c = SPARKS[+kind.slice(5)]; b.trail = [c, c, 0.55, 0.06]; }
-    if (kind === 'rock') { sound.meteor(); sound.jet(); } else if (kind === 'rod') { sound.fall(1); sound.jet(); } else if (kind === 'seek') sound.jet(); else if (kind === 'firework') sound.whistle(); else if (kind === 'keg') this.#eject(e); return b;
+    if (kind === 'rock') { sound.meteor(); sound.jet(); } else if (kind === 'rod') { sound.fall(1); sound.jet(); } else if (kind === 'firework') sound.whistle(); else if (kind === 'keg') this.#eject(e); return b;
   }
   /** The empty case of a grenade comes out right behind it, drops, lies there for half a second, and is gone through the ground in one go. */
   #eject(e) {

@@ -1,7 +1,8 @@
 // Every sound but the songs and the Grenade Launcher (launcher.wav) is made here. Nothing plays before the first tap: browsers do not allow it.
-import { fire, keep } from './guns.js?v=2701021258';
-import { THUUMP } from './sim.js?v=2701021258';
-import { note } from './diag.js?v=2701021258';
+import { fire, keep } from './guns.js?v=2701021307';
+import { THUUMP } from './sim.js?v=2701021307';
+import { note } from './diag.js?v=2701021307';
+import { air, sounding } from './flight.js?v=2701021307';
 // Songs (tools/song.js): one for the menu and one for each map, loaded when needed. Each file holds half a second of itself before and after one
 // full round, so the jump back is never heard. Here: the seconds of one round.
 export const ROUNDS = { menu: 69.888, cove: 47.52, isles: 55.2, ridge: 51.2, volcano: 52.8, desert: 1200 / 13, frost: 69.12, tide: 74.88, wreck: 96, fort: 58.8, twister: 66.304, trench: 104.34782608695653, isle: 75.2, dam: 80, glitch: 9600 / 94 }; const LEAD = 0.5;
@@ -99,6 +100,9 @@ export const play = {
   laser: humOn, laserOff: humOff,
   /** The Grenade Launcher, at its loudest [peak] seconds from now: starts later, or a little way in, and allows for the time a phone takes to let it out. false: cannot, so the usual shot has to do. */
   launcher(peak) { if (!ctx || muted || !grenade) { load(); return false; } const late = Math.min(0.09, ctx.outputLatency || ctx.baseLatency || 0), s = ctx.createBufferSource(), g = ctx.createGain(), wait = peak - THUUMP - late; s.buffer = grenade; g.gain.value = 1.4; s.connect(g); g.connect(out); s.start(ctx.currentTime + Math.max(0, wait), Math.max(0, -wait)); return true; },
+  /** Everything in the air, every frame: see flight.js. */
+  air(list, pace) { if (ctx && hiss && !document.hidden && ctx.state === 'running') air(ctx, out, hiss, list, pace); },
+  airs: sounding,
   shot() { noise(0.5, 0.9, 2400, 120); tone(150, 38, 0.4, 0.9); },
   boom(r) { noise(0.6 + r * 0.1, 1, 1400, 50); tone(95, 26, 0.5 + r * 0.06, 1); },
   splash() { noise(0.7, 0.5, 3500, 500, 'bandpass'); tone(420, 120, 0.2, 0.2); },

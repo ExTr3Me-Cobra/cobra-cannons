@@ -1,7 +1,7 @@
 // Signing in, and links between phones. This game has a key of its own. Cobra Keys is on the same github.io address and so shares the browser's
 // storage: its name (who) is only read, as a suggestion, and its key (libKey) is never touched. The key is never on the page itself.
 // Phones find each other through small files in the game's own private library, on a branch of its own, and then talk directly.
-import { note } from './diag.js?v=2701021258';
+import { note } from './diag.js?v=2701021307';
 const REPO = 'ExTr3Me-Cobra/cobra-cannons-library', BRANCH = 'rooms', ROOM_AGE = 45 * 60000;
 export const VERSION = 40;
 const ICE = { iceServers: [{ urls: 'stun:stun.l.google.com:19302' }, { urls: 'stun:stun.cloudflare.com:3478' }] };

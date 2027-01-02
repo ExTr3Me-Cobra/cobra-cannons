@@ -1,15 +1,15 @@
 // Draws the island, the sea, the cannons and the explosions, and shows the list of events the host sends (see sim.js).
-import { Stones } from './stones.js?v=2701021258';
-import { Herd, fuse, free } from './herd.js?v=2701021258';
+import { Stones } from './stones.js?v=2701021307';
+import { Herd, fuse, free } from './herd.js?v=2701021307';
 import * as T from './lib/three.js?h=865732442';
-import { Shots } from './shots.js?v=2701021258';
-import { Built, mast as rig } from './built.js?v=2701021258';
-import { gear } from './adrift.js?v=2701021258';
-import { laid } from './isle.js?v=2701021258';
-import { War } from './war.js?v=2701021258';
-import { Lava } from './lava.js?v=2701021258';
-import { N, SIZE, CELL, HALF, color, sides, BED, seat, points, muzzle, lowest, rng, INSTANT, weapon, kill, KILL_S, QUICK, THUUMP, REAL_TWISTER, sandstorm } from './sim.js?v=2701021258';
-import { play as sound } from './sound.js?v=2701021258';
+import { Shots } from './shots.js?v=2701021307';
+import { Built, mast as rig } from './built.js?v=2701021307';
+import { gear } from './adrift.js?v=2701021307';
+import { laid } from './isle.js?v=2701021307';
+import { War } from './war.js?v=2701021307';
+import { Lava } from './lava.js?v=2701021307';
+import { N, SIZE, CELL, HALF, color, sides, BED, seat, points, muzzle, lowest, rng, INSTANT, weapon, kill, KILL_S, QUICK, THUUMP, REAL_TWISTER, sandstorm } from './sim.js?v=2701021307';
+import { play as sound } from './sound.js?v=2701021307';
 
 // The three kinds of weather: the sky from top to horizon, the three layers of a cloud, the haze, the light, and the sea (shallow, deep).
 const LOOKS = {
@@ -528,6 +528,13 @@ export class View {
     this.lead = lead; if (r.t >= r.end) { for (const b of this.balls) this.stage.remove(b.m); this.balls = []; this.run = null; this.lead = this.seen = null; if (r.done) r.done(); }
   }
 
+  /** What flies is heard: how far it is from the eye, how fast, and whether it comes or goes. */
+  #whoosh(pace) {
+    const list = [], e = this.eye, a = this.look, l = Math.hypot(a.x - e.x, a.z - e.z) || 1, rx = -(a.z - e.z) / l, rz = (a.x - e.x) / l;
+    for (const b of this.balls) { const p = b.m.position, q = b.e.pts, k = b.e.rate || 30, n = q.length / 3 - 1; if (n < 1) continue; const i = Math.max(0, Math.min(n - 1, Math.floor((this.run.t - b.e.t) * k))) * 3, vx = (q[i + 3] - q[i]) * k, vy = (q[i + 4] - q[i + 1]) * k, vz = (q[i + 5] - q[i + 2]) * k, dx = p.x - e.x, dy = p.y - e.y, dz = p.z - e.z, far = Math.hypot(dx, dy, dz) || 1; list.push({ id: b.n, kind: b.open != null ? 'shovels' : b.kind.split('/')[0], far, speed: Math.hypot(vx, vy, vz), near: b === this.led ? 0 : -(vx * dx + vy * dy + vz * dz) / far, down: -vy, side: (dx * rx + dz * rz) / far }); }
+    const r = this.lead && this.balls.find(b => b.m.position === this.lead.p); this.led = r || null; this.airy = list.length > 0; sound.air(list, pace);      // (the camera flies along with one of them: that one neither comes nor goes)
+  }
+
   // ------------------------------------------------ every picture
   /** True while time stands still before a killing shot lands. */
   get frozen() { const k = this.run && this.run.kill; return !!k && k.f != null && k.f < 1; }
@@ -547,7 +554,7 @@ export class View {
     y = Math.min(y, m.y + 14); k.high = f < 1 ? mix(k.high, y, 1 - Math.exp(-7 * dt)) : mix(k.high, y + 2, 1 - Math.exp(-2 * dt)); this.eye.set(x, den ? Math.min(Math.max(m.y + 2, this.w.at(x, z, m.y) + 1.2), this.w.ground(x, z, m.y).c - 0.6) : Math.max(k.high, this.w.at(x, z, 99) + 1.2), z); k.look.lerp(m, 1 - Math.exp(-9 * dt)); this.look.copy(k.look);
   }
   frame(dt) {
-    const raw = dt, pace = this.#pace(raw); dt = Math.min(dt, 0.05) * pace; this.time += dt; if (this.run) this.#play(Math.min(raw, 0.25) * pace);      // keeps to real time on a slow phone too, or its replays fall behind the match
+    const raw = dt, pace = this.#pace(raw); dt = Math.min(dt, 0.05) * pace; this.time += dt; if (this.run) this.#play(Math.min(raw, 0.25) * pace); if (this.run || this.airy) this.#whoosh(pace);      // keeps to real time on a slow phone too, or its replays fall behind the match
    
     // A phone that cannot keep up gets a less sharp picture, then no shadows.
     this.slow = raw > 0.03 && raw < 0.5 ? this.slow + 1 : Math.max(0, this.slow - 2); if (this.slow > 60) { this.slow = 0; if (this.sharp > 1) { this.sharp = Math.max(1, this.sharp - 0.4); this.fit(); } else if (this.sun.castShadow) this.sun.castShadow = false; }
