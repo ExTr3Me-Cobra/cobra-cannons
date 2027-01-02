@@ -1,6 +1,6 @@
 // The rules of the game, with no graphics and no network in them, so they can be tested on their own.
 // The host's device works out every shot here and sends everyone the list of what happened; the others only show it.
-import { isle, laid, HOUSES, PIER, TOWER, TREES, LEVEL } from './isle.js?v=2701020120';
+import { isle, laid, HOUSES, PIER, TOWER, TREES, LEVEL } from './isle.js?v=2701020127';
 /** A small map. Each World has its own N, SIZE and HALF (the squares of the ground stay as big): use those, these are only for a small one. */
 export const N = 161, SIZE = 128, CELL = SIZE / (N - 1), HALF = SIZE / 2;
 /** The wind on The Maelstrom. true: like a real twister, strongest near it, with a pull toward it and arrows on the little map. false: as it was first, the same everywhere. */
@@ -88,7 +88,7 @@ export function resettle(d) {
 const tenth = v => Math.round(v * 10) / 10;      // sparks are many: less to send
 const STILL = new Set(['shell', 'rock', 'bomb', 'rod']);
 /** Scattershot: twenty feet before someone, or before what it is about to hit, it splits. */
-const SPLIT = 6.1;
+const SPLIT = 20 * FOOT, STEER = 0.4 /* how much of a miss the slivers make up for */, SPREAD = [0.8, 2.2] /* how far from the middle they come down: three, and five around them */;
 /** Used on the spot, with nothing to aim. */
 /** An Earthquake that comes down this near to an enemy goes right through them: a circle of ten feet around each. */
 export const QUAKE_LOCK = 5 * FOOT;
@@ -804,9 +804,10 @@ export function fire(w, id, yaw, pitch, power, weaponId, r = Math.random, dry = 
       if (b.kind === 'cross' && !dry && n > 9) {
         const v = Math.hypot(b.vx, b.vy, b.vz) || 1, foe = w.up().filter(p => p !== me && p.team !== me.team && !p.lost && Math.hypot(p.x - b.x, p.y + 0.9 - b.y, p.z - b.z) < SPLIT && w.inside(p.x, p.z, p.y) === w.inside(b.x, b.z, b.y)).sort((p, q) => Math.hypot(p.x - b.x, p.z - b.z) - Math.hypot(q.x - b.x, q.z - b.z))[0];
         if (foe || [1, 2, 3, 4].some(q => { const k = SPLIT * q / 4 / v; return w.solid(b.x + b.vx * k, b.y + b.vy * k, b.z + b.vz * k); })) {      // three slivers close together and five around them, the way it flew, and turned toward whoever it is near
-          let X = b.vx / v, Y = b.vy / v, Z = b.vz / v; if (foe) { const d = Math.hypot(foe.x - b.x, foe.y + 0.9 - b.y, foe.z - b.z) || 1; X += (foe.x - b.x) / d * 1.6; Y += (foe.y + 0.9 - b.y) / d * 1.6; Z += (foe.z - b.z) / d * 1.6; const l = Math.hypot(X, Y, Z) || 1; X /= l; Y /= l; Z /= l; }
-          const flat = Math.hypot(X, Z), ax = flat > 0.01 ? Z / flat : 1, az = flat > 0.01 ? -X / flat : 0, ux = Y * az, uy = Z * ax - X * az, uz = -Y * ax, fast = Math.max(16, v), turn = r() * 6.283; end(); say('puff', { x: round(b.x), y: round(b.y), z: round(b.z), s: 1 });
-          for (let i = 0; i < 8; i++) { const a = turn + (i < 3 ? i / 3 : (i - 3) / 5) * 6.283, o = (i < 3 ? 0.09 : 0.3) * (0.85 + r() * 0.3), c = Math.cos(a) * o, e = Math.sin(a) * o, k = { ...b, kind: 'sliver', vx: (X + ax * c + ux * e) * fast, vy: (Y + uy * e) * fast, vz: (Z + az * c + uz * e) * fast, t0: round(t), pts: [round(b.x), round(b.y), round(b.z)] }; balls.push(k); tracks.push(k); }
+          const low = foe ? foe.y + 0.9 : w.at(b.x, b.z, b.y), left = Math.max(0.3, (b.vy + Math.sqrt(Math.max(0, b.vy * b.vy + 2 * GRAVITY * (b.y - low)))) / GRAVITY), wind = w.windAt(b.x, b.z);      // how long they still fly
+          const bend = (to, at, by, air) => (to - at - by * left - air * left * left / 2) / left * STEER, VX = b.vx + (foe ? bend(foe.x, b.x, b.vx, wind.x) : 0), VY = b.vy, VZ = b.vz + (foe ? bend(foe.z, b.z, b.vz, wind.z) : 0);
+          const fast = Math.hypot(VX, VY, VZ) || 1, X = VX / fast, Y = VY / fast, Z = VZ / fast, flat = Math.hypot(X, Z), ax = flat > 0.01 ? Z / flat : 1, az = flat > 0.01 ? -X / flat : 0, ux = Y * az, uy = Z * ax - X * az, uz = -Y * ax, turn = r() * 6.283; end(); say('puff', { x: round(b.x), y: round(b.y), z: round(b.z), s: 1 });
+          for (let i = 0; i < 8; i++) { const a = turn + (i < 3 ? i / 3 : (i - 3) / 5) * 6.283, o = (i < 3 ? SPREAD[0] : SPREAD[1]) * (0.85 + r() * 0.3) / left, c = Math.cos(a) * o, e = Math.sin(a) * o, k = { ...b, kind: 'sliver', vx: VX + ax * c + ux * e, vy: VY + uy * e, vz: VZ + az * c + uz * e, t0: round(t), pts: [round(b.x), round(b.y), round(b.z)] }; balls.push(k); tracks.push(k); }
           continue; } }
       let hit = null; for (let q = 2; q >= 0 && !hit; q--) {      // also between two steps: a fast ball moves further than a barrel is thick
         const x = b.x - b.vx * STEP * q / 3, y = b.y - b.vy * STEP * q / 3, z = b.z - b.vz * STEP * q / 3; hit = w.up().find(p => (p !== me || n > 40) && (touches(w, p, x, y, z) || (b.spark && !p.lost && (p.x - x) ** 2 + (p.y + 0.9 - y) ** 2 + (p.z - z) ** 2 < 3.2))); if (hit) { b.x = x; b.y = y; b.z = z; } }
