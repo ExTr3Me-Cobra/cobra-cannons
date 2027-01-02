@@ -1,9 +1,9 @@
 // The rules of the game, with no graphics and no network in them, so they can be tested on their own.
 // The host's device works out every shot here and sends everyone the list of what happened; the others only show it.
-import { isle, laid, HOUSES, PIER, TOWER, TREES, LEVEL } from './isle.js?v=2701020528';
-import { KINDS, vessel, holed, stove, bare, strand } from './adrift.js?v=2701020528';
-import { Flow, momentOf, unpack as lay } from './liquid.js?v=2701020528';
-import { ARC, LAKE, TOP, FOOT as TOE, wall, rocks, land as vale, settle as level, fill } from './dam.js?v=2701020528';
+import { isle, laid, HOUSES, PIER, TOWER, TREES, LEVEL } from './isle.js?v=2701020547';
+import { KINDS, vessel, holed, stove, bare, strand } from './adrift.js?v=2701020547';
+import { Flow, momentOf, unpack as lay } from './liquid.js?v=2701020547';
+import { ARC, LAKE, TOP, FOOT as TOE, wall, rocks, land as vale, settle as level, fill } from './dam.js?v=2701020547';
 /** A small map. Each World has its own N, SIZE and HALF (the squares of the ground stay as big): use those, these are only for a small one. */
 export const N = 161, SIZE = 128, CELL = SIZE / (N - 1), HALF = SIZE / 2;
 /** The wind on The Maelstrom. true: like a real twister, strongest near it, with a pull toward it and arrows on the little map. false: as it was first, the same everywhere. */
@@ -62,11 +62,11 @@ export const WEAPONS = [
   { id: 'digger', g: 'use', name: 'Digger', cost: 20, blast: 4.5, hurt: 15, dig: 4, tip: 'A deep hole, little damage' },
   { id: 'tower', g: 'use', name: 'Tower', cost: 200, kind: 'tower', tip: 'Lifts your own cannon up high' },
   { id: 'bigdig', g: 'use', name: 'Mega Digger', cost: 200, blast: 8, hurt: 25, dig: 7, tip: 'Digs down to the sea' },
-  { id: 'cross', name: 'Scattershot', cost: 300, kind: 'cross', blast: 2.2, hurt: 12, dig: 0.8, tip: 'Splits into eight slivers halfway to where it lands' },
+  { id: 'cross', name: 'Scattershot', cost: 300, kind: 'cross', blast: 2.2, hurt: 15, dig: 0.8, tip: 'Splits into eight slivers halfway to where it lands' },
   { id: 'bounce', name: 'Bouncer', cost: 300, kind: 'bounce', blast: 3.4, hurt: 45, dig: 1, tip: 'Explodes on every bounce' },
   { id: 'rocket', name: 'Rocket', cost: 400, kind: 'rocket', blast: 5, hurt: 80, dig: 2, tip: 'Flies dead straight, whatever the wind' },
   { id: 'keg', name: 'Powder Keg', cost: 500, blast: 8.5, hurt: 110, dig: 3.5, tip: 'A very big explosion' },
-  { id: 'drill', name: 'Drill Bomb', cost: 300, kind: 'drill', blast: 5, hurt: 75, dig: 6, tip: 'Burrows in, then blows a pit' },
+  { id: 'drill', name: 'Drill Charge', cost: 300, kind: 'drill', blast: 5.4, hurt: 60, dig: 2.4, tip: 'Flies flat, drills through up to 10 ft, then blows up' },
   { id: 'broad', name: 'Broadside', cost: 700, kind: 'broad', blast: 3.2, hurt: 40, dig: 1.2, tip: 'A flare shows the ship where to fire its seven guns' },
   { id: 'rum', g: 'use', name: 'Barrel of Rum', cost: 250, kind: 'rum', tip: 'Heals you by 50' },
   { id: 'shield', g: 'use', name: 'Plasma Shield', cost: 350, kind: 'shield', tip: 'Stops the next hit you take' },
@@ -95,9 +95,15 @@ export function resettle(d) {
 }
 /** What falls from above, and no wind moves. */
 const tenth = v => Math.round(v * 10) / 10;      // sparks are many: less to send
+/** How much of the usual weight these have: they fly flatter. */
+const FLAT = { drill: 0.35, charge: 0.35 }, pull = kind => GRAVITY * (FLAT[kind] || 1);
+/** How wide the circle is that a Broadside's shells come down in. */
+const SALVO = 10;
+/** A Drill Charge: how long it sits on what it hit before it goes in, how fast it goes, and how far at most. */
+const BITE = 0.5, BORE = 13, DEEP = 10 * FOOT;
 const STILL = new Set(['shell', 'rock', 'bomb', 'rod', 'chunk']);
 /** Scattershot: twenty feet before someone, or before what it is about to hit, it splits. */
-const SPLIT = 20 * FOOT, STEER = 0.4 /* how much of a miss the slivers make up for */, SPREAD = [0.8, 2.2] /* how far from the middle they come down: three, and five around them */;
+const SPLIT = 20 * FOOT, STEER = 0.4 /* how much of a miss the slivers make up for */, SPREAD = [0.95, 3.2] /* how far from the middle they come down: three, and five around them */;
 /** How far from its landing an Earthquake leans towards the nearest enemy: right through them, if they are in that circle of ten feet. */
 export const QUAKE_LOCK = 5 * FOOT;
 export const INSTANT = new Set(['tower', 'hop', 'rum', 'shield', 'carve', 'push', 'drive']);
@@ -662,7 +668,7 @@ export function reach(w, p, yaw, pitch) {
   const d = points(w, p, yaw, pitch), m = muzzle(w, p, yaw, pitch); let { x, y, z } = m, hit = false; while (!hit && y > -4 && y < 200 && Math.abs(x) < w.HALF && Math.abs(z) < w.HALF) { x += d.x * 0.4; y += d.y * 0.4; z += d.z * 0.4; hit = w.solid(x, y, z, 0, y - d.y * 0.4); } if (!hit && y > -4) { x += d.x * 600; y += d.y * 600; z += d.z * 600; } return { from: m, x, y, z, hit };
 }
 export function path(w, p, yaw, pitch, power, weaponId, secs) {
-  const d = points(w, p, yaw, pitch), m = muzzle(w, p, yaw, pitch), straight = weapon(weaponId).kind === 'rocket', v = straight ? ROCKET : SPEED_MIN + (SPEED_MAX - SPEED_MIN) * power, g = straight ? 0 : GRAVITY, out = [], b = { x: m.x, y: m.y, z: m.z, vx: d.x * v, vy: d.y * v, vz: d.z * v }; let held = false;
+  const d = points(w, p, yaw, pitch), m = muzzle(w, p, yaw, pitch), straight = weapon(weaponId).kind === 'rocket', v = straight ? ROCKET : SPEED_MIN + (SPEED_MAX - SPEED_MIN) * power, g = straight ? 0 : pull(weapon(weaponId).kind), out = [], b = { x: m.x, y: m.y, z: m.z, vx: d.x * v, vy: d.y * v, vz: d.z * v }; let held = false;
   for (let n = 1; n <= secs * 60; n++) { if (held ||= w.held(b.x, b.z)) w.suck(b); else b.vy -= g * STEP; b.x += b.vx * STEP; b.y += b.vy * STEP; b.z += b.vz * STEP; const { x, y, z } = b; if (w.caught(x, y, z)) { out.push([x, y, z]); break; } if (w.solid(x, y, z, 0.2, y - b.vy * STEP)) { out.push([x, y, z]); break; } if (straight && w.beyond(x, y, z)) break; if (n % 4 === 0) out.push([x, y, z]); }
   return out;
 }
@@ -861,7 +867,11 @@ export function fire(w, id, yaw, pitch, power, weaponId, r = Math.random, dry = 
       if (n % 2 === 0 && !dry) { if (b.spark) b.pts.push(tenth(b.x), tenth(b.y), tenth(b.z)); else b.pts.push(round(b.x), round(b.y), round(b.z)); }
       const end = () => { b.pts.push(round(b.x), round(b.y), round(b.z)); b.over = true; balls.splice(balls.indexOf(b), 1); };
       if (!b.held && !(b.free > n) && !b.whirl && !b.dug && w.held(b.x, b.z)) { b.held = true; if (!dry && !b.one /* eight slivers, one howl */) say('held', { x: round(b.x), y: round(b.y), z: round(b.z) }); }
-      if (b.dug) { if ((b.dug += STEP) > 0.8) { end(); blast(b.x, w.at(b.x, b.z, b.through ? undefined : b.y + 1) + (b.through ? 0.5 : -0.3), b.z, arm); } continue; }
+      if (b.dug) {      // a Drill Charge: holds on, then goes straight on through the rock until it is out again, or ten feet in. What comes out is only the charge
+        if ((b.dug += STEP) < BITE) continue; const { x, y, z } = b.way, was = b.y, go = BORE * STEP; b.x += x * go; b.y += y * go; b.z += z * go; b.deep += go; const full = w.solid(b.x, b.y, b.z, 0, was); b.in ||= full || b.deep > 2.4; b.open = full || !b.in /* still in the dent it made */ ? 0 : (b.open || 0) + go;
+        const out = b.open > 0.5 && b.deep > 1.4, floor = b.y < -2; if (!out && !floor && b.deep < DEEP) continue; end(); if (b.bore) b.bore.d = round(t - b.bore.t);
+        if (out) { const k = { ...b, kind: 'charge', over: false, dug: 0, deep: 0, open: 0, in: false, bore: null, t0: round(t), pts: [round(b.x), round(b.y), round(b.z)] }; if (!dry) { change({ k: 'hole', x: b.x - x * 0.8, y: b.y - y * 0.8, z: b.z - z * 0.8, r: 1.7, d: 1.2 }); say('bored', { x: round(b.x), y: round(b.y), z: round(b.z), dx: round(x), dy: round(y), dz: round(z) }); } balls.push(k); tracks.push(k); continue; }
+        if (dry) { down = { x: b.x, y: b.y, z: b.z, t }; continue; } const top = w.at(b.x, b.z), far = top - b.y > 16; say('gush', far ? { x: b.bore.x, y: b.bore.y, z: b.bore.z } : { x: round(b.x), y: round(top), z: round(b.z) }); blast(b.x, b.y, b.z, arm); if (!far && top - b.y > 4 && !(w.stuff && w.stuff[Math.round((b.z + w.HALF) / CELL) * w.N + Math.round((b.x + w.HALF) / CELL)])) change({ k: 'hole', x: b.x, y: w.at(b.x, b.z), z: b.z, r: 4.6, d: 2.2 });      /* the ground over it sinks in */ continue; }
       if (b.whirl) {      // the twister has it: round and up, and out again wherever that ends
         const q = b.whirl; q.a += 8 * STEP; b.y += 11 * STEP; const R = w.twist.r + b.y * 0.16; b.x = w.twist.x + Math.cos(q.a) * R; b.z = w.twist.z + Math.sin(q.a) * R; if ((q.t -= STEP) > 0) continue;
         let a = q.a + (r() - 0.5) * 2.6, v = 20 + r() * 26, e = -0.1 + r() * 0.9;
@@ -875,7 +885,7 @@ export function fire(w, id, yaw, pitch, power, weaponId, r = Math.random, dry = 
         const p = prey(b.x, b.z); if (t - b.t0 > 8) { end(); blast(b.x, b.y, b.z, arm); continue; }
         if (p) { const v = Math.max(22, Math.min(34, Math.hypot(b.vx, b.vy, b.vz))), dx = p.x - b.x, dy = p.y + 1 - b.y, dz = p.z - b.z, d = Math.hypot(dx, dy, dz) || 1, f = 0.055, lift = d > 18 && w.at(b.x + dx / d * 7, b.z + dz / d * 7) > b.y - 2 ? 0.9 : 0; let X = b.vx / v * (1 - f) + dx / d * f, Y = b.vy / v * (1 - f) + (dy / d + lift) * f, Z = b.vz / v * (1 - f) + dz / d * f; const q = v / (Math.hypot(X, Y, Z) || 1); b.vx = X * q; b.vy = Y * q; b.vz = Z * q; b.led = true; } }
       const light = b.kind === 'rocket';
-      if (b.held) ; else if (!b.led && !light) b.vy -= GRAVITY * (b.spark ? 0.8 : 1) * STEP; if (!light && !b.held && !b.led && !STILL.has(b.kind)) { const a = w.windAt(b.x, b.z, b.free > n); b.vx += a.x * STEP; b.vz += a.z * STEP; }
+      if (b.held) ; else if (!b.led && !light) b.vy -= pull(b.kind) * (b.spark ? 0.8 : 1) * STEP; if (!light && !b.held && !b.led && !STILL.has(b.kind)) { const a = w.windAt(b.x, b.z, b.free > n); b.vx += a.x * STEP; b.vz += a.z * STEP; }
       b.x += b.vx * STEP; b.y += b.vy * STEP; b.z += b.vz * STEP;
       if (b.kind === 'cross' && !dry && b.to && t >= b.to.t / 2) {      // halfway to where it comes down, or to where the twister gets it: three slivers close together and five around them, and a little toward whoever is near that place
         const { to } = b, left = Math.max(0.3, to.t - t), foe = to.caught ? null : w.up().filter(p => p !== me && p.team !== me.team && !p.lost && Math.hypot(p.x - to.x, p.y + 0.9 - to.y, p.z - to.z) < SPLIT && w.inside(p.x, p.z, p.y) === w.inside(to.x, to.z, to.y)).sort((p, q) => Math.hypot(p.x - to.x, p.z - to.z) - Math.hypot(q.x - to.x, q.z - to.z))[0];
@@ -890,15 +900,17 @@ export function fire(w, id, yaw, pitch, power, weaponId, r = Math.random, dry = 
       const spot = w.ground(b.x, b.z, b.y, b.y - b.vy * STEP), ceiling = b.y > spot.c - 0.2, ground = spot.y, pool = w.liquid(b.x, b.z, b.y), lava = pool > 0 ? pool : null;
       dip(b);
       if (!hit && !ceiling && b.y > ground + 0.2) { if (b.y < -20 || (light && w.beyond(b.x, b.y, b.z))) end(); continue; }
+      if (b.kind === 'drill' && (!hit || hit.thing)) {      // holds on to whatever it is, its point in it
+        const v = Math.hypot(b.vx, b.vy, b.vz) || 1, x = b.vx / v, y = b.vy / v, z = b.vz / v, e = { x: round(b.x), y: round(b.y), z: round(b.z) }; b.dug = STEP; b.deep = 0; b.way = { x, y, z }; if (!dry) { say('bore', { ...e, dx: round(x), dy: round(y), dz: round(z), d: 1 }); b.bore = ev[ev.length - 1]; change({ k: 'hole', ...e, r: 1.7, d: 1.2 }); } b.x -= x * 0.7; b.y -= y * 0.7; b.z -= z * 0.7; b.deep = -0.7; continue; }
       if (dry) { down = { x: b.x, y: b.y, z: b.z, t }; end(); continue; }
       if (ceiling && !hit && b.y < spot.c + 1.3 /* not into the side of it */ && (b.kind === 'mound' || b.kind === 'warp')) { b.y = spot.c - 0.3; b.vy = Math.min(0, -b.vy * 0.3); b.vx *= 0.7; b.vz *= 0.7; continue; }      // these come down again and work on the floor
       if (odd(b, end, hit, ground, pool)) continue;
-      if (b.kind === 'broad') {      // the ship's seven guns, one after the other, along the way the marker flew
+      if (b.kind === 'broad') {      // the ship's seven guns, one after the other, anywhere in a circle around the marker. If that hit someone, the first one comes down right on them
         end(); const l = Math.hypot(b.vx, b.vz) || 1, ux = b.vx / l, uz = b.vz / l; say('broad', { x: round(b.x), y: round(Math.max(ground, 0)), z: round(b.z) });
-        for (let i = 0; i < 7; i++) { const a = (i - 3) * 3.4 + r() * 2 - 1, c = r() * 5 - 2.5; later.push({ at: t + 1.1 + i * 0.22, b: { x: b.x + ux * (a - 22) - uz * c, y: Math.max(ground, 0) + 45, z: b.z + uz * (a - 22) + ux * c, vx: ux * 12, vy: -10, vz: uz * 12 } }); } continue; }
+        const fall = 45, T = (Math.sqrt(100 + 2 * GRAVITY * fall) - 10) / GRAVITY, on = hit && hit.id ? hit : null;
+        for (let i = 0; i < 7; i++) { const a = r() * 6.28318, R = on && !i ? 0 : SALVO * Math.sqrt(r()), X = (R ? b.x : on.x) + Math.cos(a) * R, Z = (R ? b.z : on.z) + Math.sin(a) * R, y = R ? Math.max(ground, 0) : on.y + 1; later.push({ at: t + 1.1 + i * 0.22, b: { x: X - ux * 12 * T, y: y + fall, z: Z - uz * 12 * T, vx: ux * 12, vy: -10, vz: uz * 12 } }); } continue; }
       if (b.kind === 'mound') { end(); change({ k: 'mound', x: b.x, y: ground + 0.1, z: b.z, r: 6.5, d: 4.5 }); say('puff', { x: round(b.x), y: round(b.y), z: round(b.z) }); }
       else if (b.kind === 'warp') { end(); say('puff', { x: me.x, y: me.y, z: me.z }); if (lava != null) drown(b, lava); else if (ground < 0.1) drown(b, 0); else if (spot.s || (w.den && ground > b.y + 1.5)) { const to = w.room(b.x, b.z, b.y); if (w.liquid(to.x, to.z, to.y) != null || w.at(to.x, to.z, to.y) < 0.1) drown(to, Math.max(0, w.liquid(to.x, to.z, to.y) || 0)); else arrive({ x: round(to.x), y: to.y, z: round(to.z) }); } else arrive({ x: round(b.x), y: (spot.low ? w.at(b.x, b.z) : ground) + 0.1, z: round(b.z) }); }
-      else if (b.kind === 'drill' && !hit && !ceiling && !spot.low) { b.dug = STEP; b.through = !!spot.s && spot.y === spot.s.o;      /* through the roof, into the cave */ b.y = ground - 1; say('puff', { x: round(b.x), y: round(ground), z: round(b.z) }); }
       else if (b.kind === 'bounce' && !hit && b.left-- > 0) {
         const g = ceiling ? { x: 0, y: -1, z: 0 } : w.normal(b.x, b.z, b.y), s = b.vx * g.x + b.vy * g.y + b.vz * g.z; blast(b.x, b.y, b.z, arm);
         b.vx = (b.vx - 1.7 * s * g.x) * 0.75; b.vy = ceiling ? -Math.abs(b.vy) * 0.6 : Math.max(6, (b.vy - 1.7 * s * g.y) * 0.85); b.vz = (b.vz - 1.7 * s * g.z) * 0.75; b.y = ceiling ? spot.c - 0.6 : Math.max(b.y, (spot.low ? ground : w.at(b.x, b.z, b.y)) + 0.6);

@@ -1,6 +1,6 @@
 // Every sound but the song is made here, so there are no other sound files. Nothing plays before the first tap: browsers do not allow it.
-import { fire, keep } from './guns.js?v=2701020528';
-import { note } from './diag.js?v=2701020528';
+import { fire, keep } from './guns.js?v=2701020547';
+import { note } from './diag.js?v=2701020547';
 // Songs (tools/song.js): one for the menu and one for each map, loaded when needed. Each file holds half a second of itself before and after one
 // full round, so the jump back is never heard. Here: the seconds of one round.
 export const ROUNDS = { menu: 69.888, cove: 47.52, isles: 55.2, ridge: 51.2, volcano: 52.8, desert: 1200 / 13, frost: 69.12, tide: 74.88, wreck: 96, fort: 58.8, twister: 66.304, trench: 104.34782608695653, isle: 75.2, dam: 80, glitch: 9600 / 94 }; const LEAD = 0.5;
@@ -123,6 +123,9 @@ export const play = {
   /** Something catches fire. */
   catch() { const now = performance.now(); if (now - (this.caught || 0) < 90) return; this.caught = now; noise(0.7, 0.45, 500, 2600, 'bandpass'); for (let i = 0; i < 4; i++) setTimeout(() => noise(0.05, 0.5, 4200, 1500), 120 + i * 90 + Math.random() * 60); },
   push() { tone(60, 190, 0.22, 0.5, 'triangle'); noise(1.5, 1, 260, 2600, 'bandpass'); noise(0.9, 0.7, 900, 60); tone(150, 24, 1.3, 1); tone(75, 20, 1.5, 0.8, 'triangle', 0.05); },
+  /** A drill that bites into rock for that long, and the clank as the bit falls off the charge. */
+  drill(d = 1) { tone(90, 210, 0.45, 0.25, 'sawtooth'); noise(0.45, 0.3, 900, 2600, 'bandpass'); const q = Math.max(0.1, d - 0.4); tone(210, 150, q, 0.3, 'sawtooth', 0.4); tone(317, 240, q, 0.16, 'square', 0.4); for (let i = 0; i < q / 0.07; i++) tone(70 + Math.random() * 40, 50, 0.06, 0.4, 'square', 0.4 + i * 0.07); noise(d, 0.35, 2200, 700, 'bandpass'); },
+  clank() { tone(1250, 880, 0.18, 0.3, 'triangle'); tone(2130, 1700, 0.12, 0.2, 'square'); noise(0.35, 0.5, 1600, 300); },
   quake() { for (let i = 0; i < 5; i++) { tone(30 + i * 4, 24, 1, 0.9, 'sawtooth', i * 0.7); tone(58, 30, 0.8, 0.7, 'triangle', i * 0.7 + 0.3); } noise(3.6, 0.8, 240, 60); noise(1.2, 0.5, 1800, 200, 'bandpass'); },
   rod() { noise(0.25, 1, 9000, 300); noise(3.4, 1, 700, 30); tone(70, 18, 3, 1); [523, 1187, 1871, 2793].forEach((f, i) => tone(f, f * 0.995, 2.8 - i * 0.5, 0.14 / (i + 1), 'sine', 0.05)); },
   shock() { noise(0.7, 1, 400, 4000, 'bandpass'); tone(210, 30, 0.7, 1); },
