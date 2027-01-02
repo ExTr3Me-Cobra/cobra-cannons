@@ -1,16 +1,16 @@
 // The screens, the controls, and what each device does with what the host tells it.
-import { machine, party } from './slots.js?v=2701020412';
-import { cost, GROUPS, group, seat, DRIVE_FAST, reach, PUSH, WORLD, resettle, WEAPONS, INSTANT, weapon, MAPS, MEDIUM, LARGE, SKIES, COLORS, color, PUFFY, PUFFY_GOLD, path, newMatch, decoy, unpack, MAX_PITCH, lowest, points, sandstorm } from './sim.js?v=2701020412';
-import { note, pic, vitals, send as sendLog, on as logOn, setOn as setLog, BUILD } from './diag.js?v=2701020412';
-import { keepAwake, awakeState } from './awake.js?v=2701020412';
-import { freshen, newer, fetched, moveTo, settled, carry, carried } from './update.js?v=2701020412';
-import { View } from './view.js?v=2701020412';
-import { Host } from './host.js?v=2701020412';
-import { isPrivate, roomName, opens, HostRoom, joinRoom, takeLink, openRooms, sweepLeft, signIn, signedIn, who, invite, hasKey, canOnline, device, VERSION } from './net.js?v=2701020412';
-import { bells, enlist, people as crewOf, send as sendInvite, allow } from './invite.js?v=2701020412';
-import { skinStart } from './skin.js?v=2701020412';
-import { fill, inApp, ios, needsHome, addHome, keepInvite, keptInvite, tall } from './home.js?v=2701020412';
-import { play as sound, wake, muted, setMuted, music, setMusic, theme, inMatch, tuneState } from './sound.js?v=2701020412';
+import { machine, party } from './slots.js?v=2701020431';
+import { cost, GROUPS, group, seat, DRIVE_FAST, reach, PUSH, WORLD, resettle, WEAPONS, INSTANT, weapon, MAPS, MEDIUM, LARGE, SKIES, COLORS, color, PUFFY, PUFFY_GOLD, path, newMatch, decoy, unpack, MAX_PITCH, lowest, points, sandstorm } from './sim.js?v=2701020431';
+import { note, pic, vitals, send as sendLog, on as logOn, setOn as setLog, BUILD } from './diag.js?v=2701020431';
+import { keepAwake, awakeState } from './awake.js?v=2701020431';
+import { freshen, newer, fetched, moveTo, settled, carry, carried } from './update.js?v=2701020431';
+import { View } from './view.js?v=2701020431';
+import { Host } from './host.js?v=2701020431';
+import { isPrivate, roomName, opens, HostRoom, joinRoom, takeLink, openRooms, sweepLeft, signIn, signedIn, who, invite, hasKey, canOnline, device, VERSION } from './net.js?v=2701020431';
+import { bells, enlist, people as crewOf, send as sendInvite, allow } from './invite.js?v=2701020431';
+import { skinStart } from './skin.js?v=2701020431';
+import { fill, inApp, ios, needsHome, addHome, keepInvite, keptInvite, tall } from './home.js?v=2701020431';
+import { play as sound, wake, muted, setMuted, music, setMusic, theme, inMatch, tuneState } from './sound.js?v=2701020431';
 
 const $ = id => document.getElementById(id), el = (tag, text, cls) => { const e = document.createElement(tag); if (text != null) e.textContent = text; if (cls) e.className = cls; return e; };
 const SCREENS = ['home', 'menu', 'sign', 'online', 'list', 'lobby', 'hud', 'over', 'ask'], show = id => { for (const s of SCREENS) $(s).hidden = s !== id; $('arms').hidden = $('locked').hidden = $('alms').hidden = $('guests').hidden = $('bell').hidden = true; };
@@ -140,7 +140,7 @@ async function getBack(code, why, nap = false) {
 function lost(r, why = 'The connection was lost. If the match is still going, you can rejoin it.', going = true) { if (moving || room !== r) return; if (r.soon) return guestMoves(r); note('lost', why); const again = going && r.me && r.code; if (again && G) mine = { ...own(), seed: G.w.seed }; leave(); back = ''; if (again) getBack(r.code, why, r.nap); else menu(why); }
 function fromHost(r, m) { if (r !== room) { if (!room) room = r; else return; } if (m.t === 'no') return lost(r, String(m.why), false); if (m.t === 'bye') return lost(r, 'The host closed the room.', false); if (m.t === 'you') { r.me = m.id; r.code = m.code; } else if (m.t === 'soon') fetched(String(m.build)).then(ok => { if (ok && r.link) r.link.send({ t: 'ready', build: m.build }); }); else if (m.t === 'update') { r.soon = String(m.build); fetched(r.soon); setTimeout(() => guestMoves(r), 9000); } else if (m.t === 'now') guestMoves(r); else if (m.t === 'nap') { r.nap = m.on === true; } else if (m.t === 'lobby') { G = null; queue = []; lobby(); } else if (m.t === 'room') { Object.assign(r, { seats: m.seats, map: m.map, lives: m.lives, skill: m.skill, sky: m.sky, teams: m.teams, free: m.free, title: m.title }); if (G && !$('hud').hidden) people(); else if ($('over').hidden) lobby(); } else hear(m); }
 function leave() { roomLook++; const r = room; room = null; G = null; queue = []; if (!r) return; if (r.engine) r.engine.stop(); if (r.net) r.net.close(); if (r.link) r.link.close(); }
-function picks(id, list, now, set) { $(id).replaceChildren(...list.map(([v, name]) => { const b = el('button', name); b.setAttribute('aria-pressed', v === now); b.disabled = !room.host; b.onclick = () => { set(v); seatsNow(); lobby(); }; return b; })); }
+function picks(id, list, now, set) { $(id).replaceChildren(...list.map(([v, name]) => { const b = el('button', name); b.dataset.v = v; b.setAttribute('aria-pressed', v === now); b.disabled = !room.host; b.onclick = () => { set(v); seatsNow(); lobby(); }; return b; })); }
 let shownMap = '';
 /** The eye in the room: hides everything but itself, so the island can be seen. For the host and for guests, each on their own screen. */
 const peek = on => { $('lobby').classList.toggle('peek', on); $('eye').setAttribute('aria-pressed', on); $('eye').setAttribute('aria-label', on ? 'Show the room again' : 'Hide this and look at the island'); };
@@ -153,6 +153,10 @@ function sizes(r) {
   const now = SIZES.find(([id]) => id === size); $('oMap').hidden = !now; if (now) picks('oMap', MAPS.filter(now[2]), r.map, v => { r.map = v; keep('cannonMap', v); size = ''; });
 }
 $('lobby').addEventListener('pointerdown', e => { if (size && room && !e.target.closest('#mapBox')) { size = ''; sizes(room); } });
+/** Looking at the map in the room: a finger turns it, each on their own screen. Let go, and it goes round by itself again. */
+{ const l = $('lobby'); let id = null, x = 0, y = 0; const off = ev => { if (ev.pointerId === id) { id = null; view.hand = false; } };
+  l.addEventListener('pointerdown', ev => { if (id != null || !/peek|guest/.test(l.className) || ev.target.closest('button,#mapBox,input')) return; id = ev.pointerId; x = ev.clientX; y = ev.clientY; view.hand = true; try { l.setPointerCapture(id); } catch (e) {} });
+  l.addEventListener('pointermove', ev => { if (ev.pointerId !== id) return; view.turned -= (ev.clientX - x) * 0.007; view.lift = Math.max(0.35, Math.min(2.2, view.lift + (ev.clientY - y) * 0.006)); x = ev.clientX; y = ev.clientY; }); for (const t of ['pointerup', 'pointercancel', 'lostpointercapture']) l.addEventListener(t, off); }
 /** With three or four, the host can put each on the red or the blue side. Whoever is new goes to the smaller one. */
 /** Lives without end: in Creative Mode, which begins with them (r.endless undefined), or picked alone in the room. */
 const mayEndless = r => !!r.free || r.seats.length === 1, endless = r => mayEndless(r) && (r.endless ?? !!r.free);
@@ -294,7 +298,8 @@ function told(e, p) {
   else if (e.k === 'heal') { feed(p.name + (p.name === 'You' ? ' drink up' : ' drinks up')); people(); } else if (e.k === 'shield') { feed(e.on ? p.name + (p.name === 'You' ? ' put up a Plasma Shield' : ' puts up a Plasma Shield') : (p.name === 'You' ? 'Your' : p.name + '\'s') + ' Plasma Shield took the hit'); people(); }
   else if (e.k === 'nuke') banner('The Big One!');
   else if (e.k === 'quake') banner('Earthquake!');
-  else if (e.k === 'lost') { feed(e.why === 'sea' ? p.name + ' fell into the sea!' : e.why === 'tide' ? p.name + ' was swept away by the tide!' : e.why === 'lava' ? p.name + ' fell into the lava!' : e.why === 'sand' ? p.name + ' was buried by the sandstorm!' : e.why === 'crush' ? p.name + ' was crushed against the ceiling!' : e.why === 'burn' ? p.name + ' was caught by the lava!' : e.why === 'chunk' ? p.name + ' was hit by lava rock!' : e.why === 'fire' ? p.name + ' burned up!' : G.shown && G.shown.o.env === 'raid' ? p.name + ' was bombed!' : p.name + ' was blown up!'); if (!e.lives) banner(p.name + ' is out'); else if (p.id === room.me) feed('You come back on your next turn'); people(); }
+  else if (e.k === 'breach') banner('The dam breaks!');
+  else if (e.k === 'lost') { feed(e.why === 'sea' ? p.name + ' fell into the sea!' : e.why === 'tide' ? p.name + ' was swept away by the tide!' : e.why === 'lava' ? p.name + ' fell into the lava!' : e.why === 'sand' ? p.name + ' was buried by the sandstorm!' : e.why === 'crush' ? p.name + ' was crushed against the ceiling!' : e.why === 'flood' ? p.name + ' was swept away by the flood!' : e.why === 'burn' ? p.name + ' was caught by the lava!' : e.why === 'chunk' ? p.name + ' was hit by lava rock!' : e.why === 'fire' ? p.name + ' burned up!' : G.shown && G.shown.o.env === 'raid' ? p.name + ' was bombed!' : p.name + ' was blown up!'); if (!e.lives) banner(p.name + ' is out'); else if (p.id === room.me) feed('You come back on your next turn'); people(); }
 }
 let bannerOff = 0; function banner(t) { $('banner').textContent = t; $('banner').classList.add('on'); clearTimeout(bannerOff); bannerOff = setTimeout(() => $('banner').classList.remove('on'), 1700); }
 function feed(t) { const d = el('div', t); $('feed').append(d); while ($('feed').children.length > 4) $('feed').firstChild.remove(); setTimeout(() => d.remove(), 2200); }

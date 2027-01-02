@@ -1,8 +1,9 @@
 // The picture of the lava: one smooth skin over all of it, in the crater, on the slopes and in pits. Made of tiles that are only there where lava is, so a big map costs no more than its lava.
 import * as T from './lib/three.js?h=865732442';
-import { CELL } from './sim.js?v=2701020412';
-import { Flow, stepAt } from './liquid.js?v=2701020412';
-import { play as sound } from './sound.js?v=2701020412';
+import { CELL, course } from './sim.js?v=2701020431';
+import { Flow, stepAt } from './liquid.js?v=2701020431';
+import { fill } from './dam.js?v=2701020431';
+import { play as sound } from './sound.js?v=2701020431';
 
 const TILE = 16, NONE = -99;
 /** Clouds of crust (r), the cracks between plates (g) and fine grain (b); it repeats in both directions. */
@@ -21,19 +22,24 @@ export class Lava {
   constructor(view) { this.v = view; }
   /** For a new match. */
   open(w) {
-    this.close(); this.w = w; this.flow = this.last = this.spout = null; this.live = null; if (!w.lava && !w.burning) return; this.#make(); this.sync(true);
+    this.close(); this.w = w; this.flow = this.last = this.spout = this.wave = null; this.live = null; if (!w.lava && !w.burning) return; this.#make(); this.sync(true);
   }
   close() { if (this.skin) { this.skin.parent?.remove(this.skin); this.skin.geometry.dispose(); this.skin.material.dispose(); this.skin.dispose(); this.pic.dispose(); this.age.dispose(); } this.skin = null; }
   #make() {
     const w = this.w, { N, HALF } = w, pic = (a) => { const t = new T.DataTexture(a, N, N, T.RedFormat, T.FloatType); t.minFilter = t.magFilter = T.NearestFilter; return t; }, u = this.v.water.material.uniforms; this.top = new Float32Array(N * N).fill(NONE); this.hot = new Float32Array(N * N).fill(-60); this.goal = new Float32Array(N * N).fill(NONE); this.pic = pic(this.top); this.age = pic(this.hot);
     const geo = new T.PlaneGeometry(TILE, TILE, TILE, TILE).rotateX(-Math.PI / 2).translate(TILE / 2, 0, TILE / 2), side = this.side = Math.ceil((N - 1) / TILE);
-    this.skin = new T.InstancedMesh(geo, new T.ShaderMaterial({ side: T.DoubleSide, uniforms: { top: { value: this.pic }, age: { value: this.age }, ground: { value: this.v.deep }, crust: { value: Lava.crust ||= crust() }, cells: { value: N }, half_: { value: HALF }, time: { value: 0 }, eye: u.eye, haze: u.haze, pale: u.pale, veil: u.veil },
+    this.skin = new T.InstancedMesh(geo, new T.ShaderMaterial({ side: T.DoubleSide, transparent: !!w.water, uniforms: { top: { value: this.pic }, age: { value: this.age }, ground: { value: this.v.deep }, crust: { value: Lava.crust ||= crust() }, cells: { value: N }, half_: { value: HALF }, time: { value: 0 }, eye: u.eye, haze: u.haze, pale: u.pale, veil: u.veil, near0: u.near0, off0: u.off0 },
       vertexShader: `precision highp float; uniform sampler2D top,age,ground; uniform float cells,half_; varying vec3 p,nor; varying float gone,deep,at;
         float g(vec2 i){ return texture2D(top,(clamp(i,vec2(0.),vec2(cells-1.))+.5)/cells).r; }
         void main(){ vec2 i=(instanceMatrix*vec4(position,1.)).xz; i=min(i,vec2(cells-1.)); float y=g(i), a=g(i+vec2(1,0)), b=g(i-vec2(1,0)), c=g(i+vec2(0,1)), d=g(i-vec2(0,1)); gone=y<-50.?1.:0.; if(y<-50.) y=max(max(a,b),max(c,d)); if(a<-50.) a=y; if(b<-50.) b=y; if(c<-50.) c=y; if(d<-50.) d=y;
           nor=normalize(vec3(b-a,${(2 * CELL).toFixed(4)},d-c)); vec2 uv=(i+.5)/cells; deep=y-texture2D(ground,uv).r; at=texture2D(age,uv).r; p=vec3(i.x*${CELL.toFixed(4)}-half_,y,i.y*${CELL.toFixed(4)}-half_); vec4 q=modelViewMatrix*vec4(p,1.); p=(modelMatrix*vec4(p,1.)).xyz; gl_Position=projectionMatrix*q; gl_Position.z-=.0004*gl_Position.w; }`,
       // Two pictures of the crust slide downhill in turn, each fades out before it starts again: so it flows without end.
-      fragmentShader: `precision highp float; uniform sampler2D crust; uniform float time,veil; uniform vec3 eye,haze,pale; varying vec3 p,nor; varying float gone,deep,at;
+      fragmentShader: w.water ? `precision highp float; uniform sampler2D crust; uniform float time,veil; uniform vec3 eye,haze,pale,near0,off0; varying vec3 p,nor; varying float gone,deep,at;
+        void main(){ if(gone>.01) discard; vec3 n=normalize(nor); float far=length(p-eye), calm=exp(-far*.009), fresh=exp(-max(0.,time-at)*.55), steep=smoothstep(.1,.45,1.-n.y);
+          float a=texture2D(crust,p.xz*.045+time*vec2(.011,.007)).r, b=texture2D(crust,p.zx*.11-time*vec2(.013,.019)).r, f=texture2D(crust,p.xz*.083+time*vec2(-.03,.021)).b, w=a*.6+b*.4;
+          vec3 c=mix(mix(near0,vec3(.34,.47,.42),.45),mix(off0,vec3(.05,.2,.27),.4),smoothstep(.0,7.,deep)); c+=(w-.5)*.2*calm; vec3 d=normalize(eye-p); float sky=pow(1.-clamp(d.y,0.,1.),3.); c=mix(c,haze,sky*.45); c+=smoothstep(.66,.78,a*.5+b*.5+f*.12)*.4*calm;
+          float wall=texture2D(crust,vec2((p.x+p.z)*.09,p.y*.05+time*.55)).r, foam=max(smoothstep(.5,.1,deep+(f-.5)*.3)*.7, fresh*smoothstep(.42,.62,b*.6+f*.4+fresh*.22)); foam=max(foam,steep*(.45+wall*.6)); c=mix(c,vec3(.96,.99,1.),clamp(foam,0.,.95));
+          c=mix(c,haze,1.-exp(-far*.0030)); c=mix(c,pale,veil*smoothstep(6.,46.,far)); gl_FragColor=vec4(c,max(mix(.55,.94,smoothstep(0.,3.,deep)),max(foam,sky*.9))); }` : `precision highp float; uniform sampler2D crust; uniform float time,veil; uniform vec3 eye,haze,pale; varying vec3 p,nor; varying float gone,deep,at;
         vec3 both(vec2 u,vec2 v,float a,float b,float w){ return mix(texture2D(crust,u-v*a).rgb,texture2D(crust,u+.37-v*b).rgb,w); }
         void main(){ if(gone>.01) discard; vec3 n=normalize(nor); float fresh=exp(-max(0.,time-at)*.16), steep=clamp(1.-n.y,0.,1.), rate=.1+.12*fresh; float a=fract(time*rate), b=fract(a+.5), w=abs(1.-2.*a);
           vec2 down=n.xz/max(.25,n.y); vec2 run=down*(.05+.16*fresh)+.012*vec2(sin(p.z*.11+time*.05),cos(p.x*.13-time*.04));
@@ -59,7 +65,7 @@ export class Lava {
   }
   /** The land or the lava has changed: the skin follows, at once or softly. */
   sync(now) {
-    const w = this.w; if (!w) return; if (!this.skin) { if (!w.burning) return; this.#make(); } if (this.flow) return; const { N, melt, h } = w, mark = new Uint8Array(N * N), list = [], R = [0, 1, -1, N, -N, N + 1, N - 1, 1 - N, -1 - N]; this.embers = []; this.vents = [];
+    const w = this.w; if (!w) return; if (!this.skin) { if (!w.burning) return; this.#make(); } if (this.flow || this.wave) return; const { N, melt, h } = w, mark = new Uint8Array(N * N), list = [], R = [0, 1, -1, N, -N, N + 1, N - 1, 1 - N, -1 - N]; this.embers = []; this.vents = [];
     for (let k = N + 1; k < N * N - N - 1; k++) { if (this.goal[k] > NONE && !mark[k]) { mark[k] = 1; list.push(k); } if (!melt[k]) continue; if (melt[k] > 0.03) this.embers.push(k); for (let q = 0; q < 9; q++) { const n = k + R[q]; if (!mark[n]) { mark[n] = 1; list.push(n); } } if (h[k + 1] < 0 && !melt[k + 1] || h[k - 1] < 0 && !melt[k - 1] || h[k + N] < 0 && !melt[k + N] || h[k - N] < 0 && !melt[k - N]) this.vents.push(k); }
     this.skin.material.uniforms.ground.value = this.v.deep; this.#aim(list, h, melt); this.#tiles(list); this.live = list; this.soft = now ? 0 : 1.2; if (now) { for (const k of list) this.top[k] = this.goal[k]; this.pic.needsUpdate = this.age.needsUpdate = true; this.live = null; }
   }
@@ -73,6 +79,25 @@ export class Lava {
   land(e) {
     const f = this.flow, w = this.w; if (!f || f.t > f.T - 0.15) return false; f.from = f.from.slice(); f.land = f.land.slice(); const up = w.palms.map(p => p.up); w.edit(e); this.last = e; this.felled = []; w.palms.forEach((p, i) => { if (up[i] && !p.up) { this.felled.push(i); p.up = up[i]; } }); return true;
   }
+  /** Water breaks out: the lake sinks, a wave runs through the valley, and the valley fills behind it. It knows from the host where everything ends, and the rest is a picture. */
+  rush(e) {
+    if (!this.skin) this.#make(); const w = this.w, { N, h } = w, was = w.melt.slice(), now = fill(w, e.w, new Float32Array(N * N)), { at, far } = course(w, was, now, e.o), list = []; let top = 0, low = 99, rise = 0, end = 0, deep = 99; for (let k = 0; k < N * N; k++) { if (was[k] && h[k] + was[k] > top) top = h[k] + was[k]; if (was[k] && h[k] < deep) { deep = h[k]; end = h[k] + now[k]; } if (now[k] && !was[k]) { if (h[k] < low) low = h[k]; if (h[k] + now[k] > rise) rise = h[k] + now[k]; } }
+    const R = [0, 1, -1, N, -N, N + 1, N - 1, 1 - N, -1 - N], mark = new Uint8Array(N * N); for (let k = N + 1; k < N * N - N - 1; k++) if (was[k] || now[k] || at[k] >= 0 || this.goal[k] > NONE) for (const o of R) if (!mark[k + o]) { mark[k + o] = 1; list.push(k + o); } const front = list.filter(k => at[k] >= 0 && !was[k]).sort((a, b) => at[a] - at[b]);
+    this.wave = { e, was, now, at, far, list: list.filter(k => k > N && k < N * N - N && k % N && k % N < N - 1), front, next: 0, t: 0, d: was.slice(), top, low, rise, end, beat: 0, tick: 0 }; this.live = null; this.hot.fill(-60); sound.splash(); if (e.b) sound.rumble();
+  }
+  #surge(raw) {
+    const q = this.wave, { e, was, now, at, far, d, top, low, rise, end } = q, w = this.w, { N, HALF, h } = w, v = this.v, R = Math.random, T = e.s; q.t += raw; if (q.t >= T) { this.wave = null; this.sync(true); this.v.mapOld = true; return; } const t = q.t, g = Math.min(1, t / T), f = g * g * (3 - 2 * g), sink = 1 - Math.pow(1 - g, 1.7), run = T * 0.6;
+    if ((q.tick ^= 1)) {
+      const up = low + (rise - low) * f; let lake = 0; for (const k of q.list) {
+        const a = was[k], b = now[k]; let n = 0; if (a) { const from = h[k] + a, to = from > top - 0.3 ? end : h[k] + b; n = from + (to - from) * sink; if (from > top - 0.3 && n > lake) lake = n; if (e.b && far[k] >= 0 && from > top - 0.3) n -= 2.6 * Math.exp(-far[k] / 13) * Math.sin(3.1416 * g); n = Math.max(0, n - h[k]); }
+        else { const s = at[k] * run + 0.1; if (at[k] >= 0 && t > s) { const young = Math.min(1, (t - s) * 3); if (b) n = Math.max(h[k] > up + 4 * (1 - g) ** 2 ? 0 : Math.min(b, e.b ? 1.1 + 0.5 * Math.sin(k * 0.7 + t * 9) * (1 - g) : 0.4) * young, Math.min(b, up - h[k])); else n = (e.b ? 1.3 : 0.4) * young * Math.min(1, Math.max(0, T * 0.85 - t)); if (e.b && lake && far[k] < 40) n = Math.max(n, young * Math.max(0, (lake - up) * 0.62 * Math.exp(-far[k] / 11) * (1 - g * g) - Math.max(0, h[k] - up))); } }
+        d[k] = n;
+      }
+      this.goal.fill(NONE); this.#aim(q.list, h, d, false); const { top: seen, goal } = this; for (const k of q.list) { if (goal[k] > NONE) seen[k] = seen[k] === NONE ? goal[k] : seen[k] + (goal[k] - seen[k]) * 0.45; else seen[k] = NONE; } this.#tiles(q.list); this.pic.needsUpdate = true;
+    }
+    const spot = k => [(k % N) * CELL - HALF, Math.floor(k / N) * CELL - HALF]; let many = 0; while (q.next < q.front.length && at[q.front[q.next]] * run + 0.1 < t) { const k = q.front[q.next++]; this.hot[k] = v.time; if (e.b && R() < 0.07 && many++ < 9) { const [x, z] = spot(k); v.bit(x, h[k] + 1.2, z, { c: '#f4fdff', c2: '#bfe6ee', a: 1.1, b: 3, life: 0.9, g: 5, vx: R() * 4 - 2, vy: 4 + R() * 4, vz: R() * 4 }); } } this.age.needsUpdate = true;
+    if (!e.b || e.o < 0) return; v.shake = Math.max(v.shake, 0.28 * (1 - g)); if ((q.beat -= raw) < 0) { q.beat = 0.75; sound.rumble(); sound.torrent(1 - g); } const [X, Z] = spot(e.o), y = h[e.o]; for (let n = raw * 60 * (1 - g) + R(); n >= 1; n--) v.bit(X + R() * 16 - 8, y + R() * 9 * (1 - g), Z + 2 + R() * 16, { c: '#ffffff', c2: '#cfeaf0', a: 1.6, b: 5.5, life: 1.3, g: 3, vx: R() * 8 - 4, vy: 3 + R() * 6, vz: 7 + R() * 10 });
+  }
   /** The volcano erupts: fountains out of the top and out of every opening, for a while. */
   erupt(e) { this.spout = { at: e.at, t: 0, beat: 0.9 }; }
   #spout(raw) {
@@ -82,7 +107,7 @@ export class Lava {
       for (let n = raw * 9 * big * force + R(); n >= 1; n--) v.bit(x + R() * 5 - 2.5, y + 2, z + R() * 5 - 2.5, { c: R() < 0.3 ? '#ff8a3a' : '#5a4c4a', c2: '#2c2626', a: 3 * big, b: 11 * big, life: 2.6, vx: R() * 5 - 2.5, vy: 16 + R() * 12, vz: R() * 5 - 2.5 }); });
   }
   frame(dt, raw) {
-    if (!this.skin) return; const w = this.w, v = this.v, { N, HALF } = w, R = Math.random, at = k => [(k % N) * CELL - HALF, Math.floor(k / N) * CELL - HALF], f = this.flow; this.skin.material.uniforms.time.value = v.time; if (this.spout) this.#spout(raw); if (f && this.last && f.t >= f.T + 0.2) return this.end();
+    if (!this.skin) return; if (this.wave) this.#surge(raw); const w = this.w, v = this.v, { N, HALF } = w, R = Math.random, at = k => [(k % N) * CELL - HALF, Math.floor(k / N) * CELL - HALF], f = this.flow; this.skin.material.uniforms.time.value = v.time; if (this.spout) this.#spout(raw); if (f && this.last && f.t >= f.T + 0.2) return this.end();
     if (f) {
       f.t += raw; const to = stepAt(f.t, f.T, f.S), until = performance.now() + 9; let on = true; while (f.steps < to && on && performance.now() < until) { on = f.step(); for (let i = 0; i < 3 && f.steps < to && on; i++) on = f.step(); }
       const ring = [0, 1, -1, N, -N, N + 1, N - 1, 1 - N, -1 - N], fresh = []; for (; this.done < f.all.length; this.done++) { const k = f.all[this.done]; if (f.came[k] > 0) fresh.push(k); for (const o of ring) if (!this.seen[k + o]) { this.seen[k + o] = 1; this.live.push(k + o); } } const grew = fresh.length; this.#aim(this.live, f.h, f.d, true); if (grew) this.#tiles(this.live);
@@ -93,6 +118,6 @@ export class Lava {
     if (this.burns && this.burns.length) { this.burns = this.burns.filter(b => { b[1] += dt; const p = w.palms[b[0]]; if (!p) return false; if (R() < dt * 24) v.bit(p.x + R() - 0.5, w.at(p.x, p.z) + R() * (1 + b[1] * 2.4), p.z + R() - 0.5, { c: R() < 0.5 ? '#ffc02e' : '#ff6a1a', c2: '#3a3030', a: 0.7, b: 1.7, life: 0.8, vy: 3.4 }); if (b[1] < 1.6) return true; if (p.up) { p.up = false; v.setPalms(); } return false; }); }
     if (this.black && this.black.size && (this.beat -= raw) < 0) { this.beat = 0.1; const c = v.geo.attributes.color, a = c.array; for (const k of this.black) { const q = 0.4; a[k * 3] += (0.052 - a[k * 3]) * q; a[k * 3 + 1] += (0.036 - a[k * 3 + 1]) * q; a[k * 3 + 2] += (0.042 - a[k * 3 + 2]) * q; } c.clearUpdateRanges(); c.needsUpdate = true; if (!f) this.black.clear(); }
     if (this.live) { const { top, goal } = this, q = 1 - Math.exp(-raw * (f ? 14 : 5)); for (const k of this.live) if (goal[k] > NONE && top[k] !== goal[k]) top[k] += (goal[k] - top[k]) * q; this.pic.needsUpdate = true; if (f) this.age.needsUpdate = true; if (!f && (this.soft -= raw) < 0) { for (const k of this.live) top[k] = goal[k]; this.live = null; } }
-    const e = this.embers; if (!f && e && e.length) { if (R() < dt * 5) { const k = e[R() * e.length | 0], [x, z] = at(k), y = w.h[k] + w.melt[k]; if (!(w.roof && w.roof[k])) { v.bit(x, y + 0.3, z, { c: '#ffb52e', c2: '#5a4848', a: 0.4, b: 2.1, life: 2.2, vx: 0.4, vy: 2.6 + R() * 1.6 }); for (let i = 0; i < 3; i++) v.bit(x, y + 0.1, z, { look: 'hard', c: '#ffcf52', c2: '#ff4a10', a: 0.12, b: 0.04, life: 0.8, g: 9, vx: (R() - 0.5) * 3, vy: 3 + R() * 2, vz: (R() - 0.5) * 3 }); } } if (this.vents.length && R() < dt * Math.min(9, this.vents.length * 0.5)) { const k = this.vents[R() * this.vents.length | 0], [x, z] = at(k); v.bit(x, Math.max(0, w.h[k]) + 0.5, z, { c: '#ffffff', c2: '#c9d2d8', a: 0.6, b: 2.6, life: 2.2, vx: R() - 0.3, vy: 1.6, vz: R() - 0.5 }); } }
+    const e = this.embers; if (!f && !w.water && e && e.length) { if (R() < dt * 5) { const k = e[R() * e.length | 0], [x, z] = at(k), y = w.h[k] + w.melt[k]; if (!(w.roof && w.roof[k])) { v.bit(x, y + 0.3, z, { c: '#ffb52e', c2: '#5a4848', a: 0.4, b: 2.1, life: 2.2, vx: 0.4, vy: 2.6 + R() * 1.6 }); for (let i = 0; i < 3; i++) v.bit(x, y + 0.1, z, { look: 'hard', c: '#ffcf52', c2: '#ff4a10', a: 0.12, b: 0.04, life: 0.8, g: 9, vx: (R() - 0.5) * 3, vy: 3 + R() * 2, vz: (R() - 0.5) * 3 }); } } if (this.vents.length && R() < dt * Math.min(9, this.vents.length * 0.5)) { const k = this.vents[R() * this.vents.length | 0], [x, z] = at(k); v.bit(x, Math.max(0, w.h[k]) + 0.5, z, { c: '#ffffff', c2: '#c9d2d8', a: 0.6, b: 2.6, life: 2.2, vx: R() - 0.3, vy: 1.6, vz: R() - 0.5 }); } }
   }
 }

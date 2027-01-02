@@ -1,0 +1,10 @@
+// The processors are shared by everything that checks the game on this machine, also by several copies of it: no more runs at once than there are processors, so each takes as long as it must and no longer.
+// node tools/slot.mjs <how many> <command ...>     waits for that many, and runs it
+import fs from 'node:fs'; import os from 'node:os'; import path from 'node:path'; import { spawn } from 'node:child_process';
+const dir = path.join(os.tmpdir(), 'cannon-slots'), many = Math.max(2, os.cpus().length); fs.mkdirSync(dir, { recursive: true });
+const alive = f => { try { process.kill(+fs.readFileSync(f, 'utf8'), 0); return true; } catch (e) { return e.code === 'EPERM'; } };
+const grab = n => { const f = path.join(dir, String(n)); try { fs.writeFileSync(f, String(process.pid), { flag: 'wx' }); return f; } catch (e) { try { if (!alive(f) && Date.now() - fs.statSync(f).mtimeMs > 2000) fs.unlinkSync(f); } catch (e) {} return null; } };
+const rest = () => new Promise(ok => setTimeout(ok, 60 + Math.random() * 60)), drop = f => { try { fs.unlinkSync(f); } catch (e) {} };
+/** Waits for n of them. One at a time stands at the gate and collects what comes free, so whoever needs more than one is not passed by for ever. Gives a function that hands them back. */
+export async function take(n = 1) { n = Math.min(n, many); let gate; while (!(gate = grab('gate'))) await rest(); const got = []; for (;;) { for (let i = 0; i < many && got.length < n; i++) { const f = grab(i); if (f) got.push(f); } if (got.length === n) break; await rest(); } drop(gate); return () => { for (const f of got.splice(0)) drop(f); }; }
+if (process.argv[1] === import.meta.filename) { const [n, cmd, ...rest] = process.argv.slice(2), back = await take(+n), c = spawn(cmd, rest, { stdio: 'inherit' }); for (const s of ['SIGTERM', 'SIGINT']) process.on(s, () => c.kill(s)); const stop = process.env.STOP && setInterval(() => { try { if (fs.readdirSync(process.env.STOP).some(f => f.startsWith('bad'))) c.kill(); } catch (e) { c.kill(); } }, 1000);      /* (another check of the same release failed) */ c.on('close', code => { back(); clearInterval(stop); process.exit(code ?? 1); }); }
