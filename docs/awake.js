@@ -1,7 +1,7 @@
 // Keeps the screen on while someone is in a room or a match, also when they only watch.
 // The phone's own way (wakeLock) is asked for again at every tap, as an iPhone may refuse it at any other moment. On an iPhone before iOS 18.4
 // it has no effect in an app on the Home Screen; there, and wherever it is missing or refused, a tiny silent film plays instead, which does.
-import { note } from './diag.js?v=2701020552';
+import { note } from './diag.js?v=2701020635';
 const os = /(?:iPhone|iPad|iPod).* OS (\d+)_(\d+)/.exec(navigator.userAgent), old = !!os && navigator.standalone === true && (+os[1] < 18 || (+os[1] === 18 && +os[2] < 4));
 let want = () => false, lock = null, asking = false, film = null, refused = !navigator.wakeLock || old, said = '';
 const say = s => { if (s !== said) { said = s; note('awake', s); } };

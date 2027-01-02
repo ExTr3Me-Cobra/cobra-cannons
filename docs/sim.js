@@ -1,9 +1,9 @@
 // The rules of the game, with no graphics and no network in them, so they can be tested on their own.
 // The host's device works out every shot here and sends everyone the list of what happened; the others only show it.
-import { isle, laid, HOUSES, PIER, TOWER, TREES, LEVEL } from './isle.js?v=2701020552';
-import { KINDS, vessel, holed, stove, bare, strand } from './adrift.js?v=2701020552';
-import { Flow, momentOf, unpack as lay } from './liquid.js?v=2701020552';
-import { ARC, LAKE, TOP, FOOT as TOE, wall, rocks, land as vale, settle as level, fill } from './dam.js?v=2701020552';
+import { isle, laid, HOUSES, PIER, TOWER, TREES, LEVEL } from './isle.js?v=2701020635';
+import { KINDS, vessel, holed, stove, bare, strand } from './adrift.js?v=2701020635';
+import { Flow, momentOf, unpack as lay } from './liquid.js?v=2701020635';
+import { ARC, LAKE, TOP, FOOT as TOE, wall, rocks, land as vale, settle as level, fill } from './dam.js?v=2701020635';
 /** A small map. Each World has its own N, SIZE and HALF (the squares of the ground stay as big): use those, these are only for a small one. */
 export const N = 161, SIZE = 128, CELL = SIZE / (N - 1), HALF = SIZE / 2;
 /** The wind on The Maelstrom. true: like a real twister, strongest near it, with a pull toward it and arrows on the little map. false: as it was first, the same everywhere. */
@@ -34,6 +34,8 @@ export const MORE = 0.8;
 /** High Tide: how far a pillar for someone who comes back stands out of the water after the next rise, and how near to someone else the land may be before they get one. */
 export const PILLAR = 2.4, APART = 36;
 /** Blackpowder Fort: what a barrel does when it goes up. */
+/** Seconds from the start of docs/launcher.wav to its loudest sample: a grenade leaves the barrel right then. A new recording has to keep to it. */
+export const THUUMP = 0.16;
 const KEG = { blast: 5.5, hurt: 65, dig: 2 };
 /** What the bombers on No Man's Land drop, how many of them come, and how many bombs each has. */
 /** An eruption: the burning rocks it throws, and how far from its middle the wall of the crater is at its highest. */
@@ -65,7 +67,7 @@ export const WEAPONS = [
   { id: 'cross', name: 'Scattershot', cost: 300, kind: 'cross', blast: 2.2, hurt: 15, dig: 0.8, tip: 'Splits into eight slivers halfway to where it lands' },
   { id: 'bounce', name: 'Bouncer', cost: 300, kind: 'bounce', blast: 3.4, hurt: 45, dig: 1, tip: 'Explodes on every bounce' },
   { id: 'rocket', name: 'Rocket', cost: 400, kind: 'rocket', blast: 5, hurt: 80, dig: 2, tip: 'Flies dead straight, whatever the wind' },
-  { id: 'keg', name: 'Powder Keg', cost: 500, blast: 8.5, hurt: 110, dig: 3.5, tip: 'A very big explosion' },
+  { id: 'keg', name: 'Grenade Launcher', cost: 500, blast: 8.5, hurt: 110, dig: 3.5, tip: 'A very big explosion' },
   { id: 'drill', name: 'Drill Charge', cost: 300, kind: 'drill', blast: 5.4, hurt: 60, dig: 2.4, tip: 'Flies flat, drills through up to 10 ft, then blows up' },
   { id: 'broad', name: 'Broadside', cost: 700, kind: 'broad', blast: 3.2, hurt: 40, dig: 1.2, tip: 'A flare shows the ship where to fire its seven guns' },
   { id: 'rum', g: 'use', name: 'Barrel of Rum', cost: 250, kind: 'rum', tip: 'Heals you by 50' },
@@ -856,7 +858,8 @@ export function fire(w, id, yaw, pitch, power, weaponId, r = Math.random, dry = 
   else if (arm.kind === 'shield' && !dry) { t = 0.4; me.shield = true; say('shield', { p: id, on: true }); }
   else {
     const d = points(w, me, yaw, pitch), m = muzzle(w, me, yaw, pitch), v = arm.kind === 'rocket' ? ROCKET : SPEED_MIN + (SPEED_MAX - SPEED_MIN) * Math.max(0, Math.min(1, power));
-    balls.push({ kind: arm.kind || 'ball', x: m.x, y: m.y, z: m.z, vx: d.x * v, vy: d.y * v, vz: d.z * v, t0: 0, pts: [], left: 4, ...(arm.kind === 'cross' && !dry ? { to: fire(w, id, yaw, pitch, power, weaponId, r, true) } : {}) /* where it will end, known before it flies */ }); if (!dry) say('shot', { p: id, w: arm.id });
+    if (arm.id === 'keg') { if (!dry) say('load', { p: id, w: arm.id }); t = THUUMP; }      // its sound swells first, and the grenade leaves at its loudest
+    balls.push({ kind: arm.kind || 'ball', x: m.x, y: m.y, z: m.z, vx: d.x * v, vy: d.y * v, vz: d.z * v, t0: t, pts: [], left: 4, ...(arm.kind === 'cross' && !dry ? { to: fire(w, id, yaw, pitch, power, weaponId, r, true) } : {}) /* where it will end, known before it flies */ }); if (!dry) say('shot', { p: id, w: arm.id });
   }
   /** Water and lava do not stop a shot: it goes in with a splash, and on to the ground below. */
   const dip = b => { const top = dry || b.spark ? null : w.liquid(b.x, b.z, b.y); if (top == null) b.dipped = false; else if (!b.dipped && b.y < top + (top > 0 && !w.water ? 0.6 : 0)) { b.dipped = true; say('splash', { x: round(b.x), y: round(top - b.y > 1.5 ? b.y : top) /* into the side of the lava */, z: round(b.z) }); } };

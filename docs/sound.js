@@ -1,6 +1,7 @@
-// Every sound but the song is made here, so there are no other sound files. Nothing plays before the first tap: browsers do not allow it.
-import { fire, keep } from './guns.js?v=2701020552';
-import { note } from './diag.js?v=2701020552';
+// Every sound but the songs and the Grenade Launcher (launcher.wav) is made here. Nothing plays before the first tap: browsers do not allow it.
+import { fire, keep } from './guns.js?v=2701020635';
+import { THUUMP } from './sim.js?v=2701020635';
+import { note } from './diag.js?v=2701020635';
 // Songs (tools/song.js): one for the menu and one for each map, loaded when needed. Each file holds half a second of itself before and after one
 // full round, so the jump back is never heard. Here: the seconds of one round.
 export const ROUNDS = { menu: 69.888, cove: 47.52, isles: 55.2, ridge: 51.2, volcano: 52.8, desert: 1200 / 13, frost: 69.12, tide: 74.88, wreck: 96, fort: 58.8, twister: 66.304, trench: 104.34782608695653, isle: 75.2, dam: 80, glitch: 9600 / 94 }; const LEAD = 0.5;
@@ -15,7 +16,10 @@ export function wake() {
     if (ctx.state !== 'running') { nudge(ctx); ctx.resume().catch(e => note('sound', 'the phone refused: ' + e.message)); } startTune();
   } catch (e) { note('sound', e); }
 }
-function begin(made) { ctx = made; note('sound', 'made, ' + ctx.state); listen(ctx); out = ctx.createGain(); out.gain.value = muted ? 0 : 0.7; const c = ctx.createDynamicsCompressor(); out.connect(c); c.connect(ctx.destination);
+let grenade = null, fetching = false;
+/** The one recording, fetched once and kept unpacked. */
+async function load() { if (grenade || fetching || !ctx) return; fetching = true; const c = ctx; try { const r = await fetch('launcher.wav?v=1'); if (!r.ok) throw new Error('status ' + r.status); const got = await r.arrayBuffer(); grenade = await new Promise((yes, no) => c.decodeAudioData(got, yes, no)); } catch (e) { note('sound', 'no launcher: ' + e.message); } fetching = false; }
+function begin(made) { ctx = made; load(); note('sound', 'made, ' + ctx.state); listen(ctx); out = ctx.createGain(); out.gain.value = muted ? 0 : 0.7; const c = ctx.createDynamicsCompressor(); out.connect(c); c.connect(ctx.destination);
       hiss = ctx.createBuffer(1, ctx.sampleRate * 2, ctx.sampleRate); const d = hiss.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
 }
 const nudge = c => { const s = c.createBufferSource(); s.buffer = c.createBuffer(1, 1, 22050); s.connect(c.destination); s.start(0); };
@@ -52,7 +56,7 @@ for (const t of ['pageshow', 'focus']) addEventListener(t, go);
 function afresh(why) { note('sound', why + ', so it starts again'); if (tune) startAt = (startAt + ctx.currentTime - began) % ROUNDS[playing]; const old = ctx; ctx = tune = tuneOut = null; playing = ''; broken = false; old.close().catch(() => {}); }
 function listen(c) { c.addEventListener('statechange', () => { if (c !== ctx) return; note('sound', c.state); if (c.state === 'interrupted') broken = true; }); }
 // The next version of the game goes on with the same sound, so the song does not stop.
-const L = window.LIVE, was = L && L.hand.sound; if (was && was.is === 1 && was.ctx) { ({ ctx, tune, tuneOut, out, hiss, song, songName, startName, startAt, began, playing, want, calm, broken } = was); listen(ctx); startTune(); }
+const L = window.LIVE, was = L && L.hand.sound; if (was && was.is === 1 && was.ctx) { ({ ctx, tune, tuneOut, out, hiss, song, songName, startName, startAt, began, playing, want, calm, broken } = was); listen(ctx); startTune(); load(); }
 if (L) L.off(() => { L.hand.sound = { is: 1, ctx, tune, tuneOut, out, hiss, song, songName, startName, startAt, began, playing, want, calm, broken }; ctx = null; });
 export const tuneState = () => ({ ready: !!tune, song: playing, running: ctx && ctx.state, clock: ctx && Math.round(ctx.currentTime), level: tuneOut && tuneOut.gain.value });
 function noise(long, loud, from, to, kind = 'lowpass') { if (!ctx || muted) return; const s = ctx.createBufferSource(), f = ctx.createBiquadFilter(), g = ctx.createGain(), t = ctx.currentTime; s.buffer = hiss; f.type = kind; f.frequency.setValueAtTime(from, t); f.frequency.exponentialRampToValueAtTime(to, t + long); g.gain.setValueAtTime(loud, t); g.gain.exponentialRampToValueAtTime(0.001, t + long); s.connect(f); f.connect(g); g.connect(into || out); s.start(t, Math.random()); s.stop(t + long); }
@@ -93,6 +97,8 @@ function humOff() {
 }
 export const play = {
   laser: humOn, laserOff: humOff,
+  /** The Grenade Launcher, at its loudest [peak] seconds from now: starts later, or a little way in, and allows for the time a phone takes to let it out. false: cannot, so the usual shot has to do. */
+  launcher(peak) { if (!ctx || muted || !grenade) { load(); return false; } const late = Math.min(0.09, ctx.outputLatency || ctx.baseLatency || 0), s = ctx.createBufferSource(), g = ctx.createGain(), wait = peak - THUUMP - late; s.buffer = grenade; g.gain.value = 1.4; s.connect(g); g.connect(out); s.start(ctx.currentTime + Math.max(0, wait), Math.max(0, -wait)); return true; },
   shot() { noise(0.5, 0.9, 2400, 120); tone(150, 38, 0.4, 0.9); },
   boom(r) { noise(0.6 + r * 0.1, 1, 1400, 50); tone(95, 26, 0.5 + r * 0.06, 1); },
   splash() { noise(0.7, 0.5, 3500, 500, 'bandpass'); tone(420, 120, 0.2, 0.2); },
